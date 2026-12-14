@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Folix",
+  "short_name": "Folix",
+  "description": "Simple digital tools for service businesses.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/folix-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
