@@ -23,7 +23,25 @@ class Client extends Model
     {
         return [
             'metadata' => 'array',
+            'archived_at' => 'datetime',
         ];
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function archive(): void
+    {
+        if (! $this->isArchived()) {
+            $this->forceFill(['archived_at' => now()])->save();
+        }
+    }
+
+    public function restoreFromArchive(): void
+    {
+        $this->forceFill(['archived_at' => null])->save();
     }
 
     public function intakeSubmissions(): HasMany

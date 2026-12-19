@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToOrganization;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
+
+class IntakeFormVersion extends Model
+{
+    use BelongsToOrganization, HasUlids;
+
+    public $timestamps = false;
+
+    // Consent configuration uses text, required, and signature_required keys.
+    protected $fillable = [
+        'version_number',
+        'name',
+        'definition',
+        'consent_config',
+        'published_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'version_number' => 'integer',
+            'definition' => 'array',
+            'consent_config' => 'array',
+            'published_at' => 'datetime',
+            'created_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (): void {
+            throw new LogicException('Published form versions cannot be changed.');
+        });
+
+        static::deleting(function (): void {
+            throw new LogicException('Published form versions cannot be deleted.');
+        });
+    }
+
+    public function intakeForm(): BelongsTo
+    {
+        return $this->belongsTo(IntakeForm::class);
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(IntakeSubmission::class, 'form_version_id');
+    }
+}
