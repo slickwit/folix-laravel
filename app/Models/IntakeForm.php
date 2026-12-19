@@ -22,6 +22,11 @@ class IntakeForm extends Model
 
     public const STATUS_CLOSED = 'closed';
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'status' => self::STATUS_DRAFT,
+    ];
+
     protected bool $changingPublication = false;
 
     protected $fillable = [

@@ -2,24 +2,31 @@
 
 namespace Database\Seeders;
 
+use App\Models\Organization;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
+    public const EMPTY_ORGANIZATION_SLUG = 'matina-family-dental';
 
     /**
      * Seed the application's database.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(DentalClinicSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $emptyOrganization = Organization::query()->create([
+            'name' => 'Matina Family Dental',
+            'slug' => self::EMPTY_ORGANIZATION_SLUG,
+            'timezone' => 'Asia/Manila',
+            'default_currency' => 'PHP',
+        ]);
+
+        User::factory()->memberOf($emptyOrganization, 'owner')->create([
+            'name' => 'Dr. Marco Soriano',
+            'email' => 'empty-org@example.com',
         ]);
     }
 }

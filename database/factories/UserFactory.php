@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -46,6 +47,14 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * Attach the user to an organization with the given membership role.
+     */
+    public function memberOf(Organization $organization, string $role = 'member'): static
+    {
+        return $this->hasAttached($organization, ['role' => $role], 'organizations');
     }
 
     /* @chisel-2fa */
