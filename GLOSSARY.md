@@ -14,35 +14,47 @@ An individual or business served by an **Organization**. Clients may share conta
 
 **Archived Client**
 
-A **Client** set aside while their intake, service, and payment history remains available.
+A **Client** set aside while their history remains available. The Client must be restored before new services or intake links are added, and payments for existing services can still be recorded.
 
 **IntakeForm**
 
-A configurable set of questions and optional consent requirements that an **Organization** shares for intake. Draft changes leave the published version available, and the QR link stays the same when an update is published. Closed or expired forms stop accepting submissions.
+A configurable set of questions and consent requirements that an **Organization** shares for intake. Draft changes leave the published version available, and the QR link stays the same when an update is published. Closed or expired forms stop accepting submissions, and required consent and signatures must be provided.
 
 **IntakeSubmission**
 
-A completed response to an **IntakeForm** that preserves the questions and consent wording shown to the respondent, including when a newer version was published during completion. Staff can link it to a **Client** or correct a mistaken link while retaining who made the change and when. A **Client** can submit the same form again, and corrections become new submissions while the original response stays unchanged.
+A completed response to an **IntakeForm** that preserves the questions and consent wording shown to the respondent. A response to an earlier version can be submitted while the form remains open. Staff can link it to a **Client** or correct a mistaken link while retaining who made the change and when. A **Client** can submit the same form again, and corrections become new submissions while the original response stays unchanged.
 
 **Signer**
 
 An individual who provides consent for a **Client**. A Signer may be the Client or a representative whose relationship to the Client is recorded.
 
+**Preset**
+
+An optional set of industry specific templates that an **Organization** can copy and edit. Later changes to a Preset leave existing copies unchanged.
+
 **ServiceRecord**
 
-A record of one service that occurred for a **Client**. A **Client** can have several **ServiceRecords** on the same day. The service date can precede the entry date. Corrections retain the previous values and who made the change.
+A record of one service that occurred for a **Client**. A **Client** can have several **ServiceRecords** on the same day. The service date can precede the entry date. Corrections retain the previous values and who made the change. An **IntakeSubmission** alone does not establish that a service occurred.
 
 **Payment**
 
-Money received or awaiting confirmation for a **Client**, including money from a third party. Each **Payment** uses one currency, defaulting to the **Organization**'s currency when configured. A **Payment** may relate to one **ServiceRecord** for the same **Client**. A **ServiceRecord** may have several **Payments**.
+A record of money received or attempted for a **Client**, including money from a third party. Each **Payment** has a positive amount and one currency, defaulting to the **Organization**'s currency when configured. A **Payment** may relate to one **ServiceRecord** for the same **Client**. A **ServiceRecord** may have several **Payments**.
+
+**Payer**
+
+The person or business that provides the money for a **Payment** on a **Client**'s behalf.
+
+**Payment method**
+
+The means used to make a **Payment**, such as cash or bank transfer.
 
 **Pending Payment**
 
-A **Payment** awaiting confirmation.
+A **Payment** awaiting confirmation. It can become confirmed or failed.
 
 **Confirmed Payment**
 
-A **Payment** whose receipt has been confirmed.
+A **Payment** whose receipt has been confirmed on a recorded date. That date determines its reporting period.
 
 **Failed Payment**
 
@@ -50,7 +62,7 @@ A **Payment** attempt that did not succeed.
 
 **Voided Payment**
 
-A **Payment** marked as an erroneous entry.
+A **Payment** marked as an erroneous entry. Correcting a confirmed Payment retains who voided it, when, and why, and creates a replacement.
 
 **Received total**
 
