@@ -1,4 +1,5 @@
 import type { PropsWithChildren } from 'react';
+import AppLogoIcon from '@/Components/app-logo-icon';
 
 export type IntakeOrganizationSummary = {
     name: string;
@@ -51,13 +52,19 @@ export default function IntakeLayout({
 
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:gap-5">
                 <header className="flex items-start gap-3.5 px-1 sm:px-0">
-                    <div
-                        aria-hidden="true"
-                        translate="no"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-xs"
-                    >
-                        {monogram}
-                    </div>
+                    {organization ? (
+                        <div
+                            aria-hidden="true"
+                            translate="no"
+                            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-xs"
+                        >
+                            {monogram}
+                        </div>
+                    ) : (
+                        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 shadow-xs dark:bg-slate-800">
+                            <AppLogoIcon className="size-6" aria-hidden="true" />
+                        </div>
+                    )}
 
                     <div className="min-w-0 flex-1">
                         <p
@@ -84,8 +91,12 @@ export default function IntakeLayout({
 
                 <footer className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
                     <span>Encrypted digital intake</span>
-                    <span translate="no" className="font-medium">
-                        Folix
+                    <span
+                        translate="no"
+                        className="inline-flex items-center gap-1.5 font-medium text-foreground"
+                    >
+                        <AppLogoIcon className="size-4" aria-hidden="true" />
+                        <span>Folix</span>
                     </span>
                 </footer>
             </div>
