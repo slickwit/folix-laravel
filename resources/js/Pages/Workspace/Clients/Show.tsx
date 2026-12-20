@@ -707,8 +707,8 @@ export default function ClientShow({
                                     <Badge
                                         variant={
                                             client.isArchived
-                                                ? 'outline'
-                                                : 'secondary'
+                                                ? 'warning'
+                                                : 'success'
                                         }
                                     >
                                         {client.isArchived
@@ -1008,7 +1008,7 @@ export default function ClientShow({
                                                         </h3>
                                                         {submission.versionNumber && (
                                                             <Badge
-                                                                variant="secondary"
+                                                                variant="info"
                                                                 className="tabular-nums"
                                                             >
                                                                 v

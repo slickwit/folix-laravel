@@ -176,10 +176,12 @@ export default function Dashboard({
                             <CardTitle className="text-sm font-medium text-muted-foreground">
                                 Today’s Check-Ins
                             </CardTitle>
-                            <ClipboardList
-                                aria-hidden="true"
-                                className="size-4 text-muted-foreground"
-                            />
+                            <span className="flex size-9 items-center justify-center rounded-xl bg-status-info text-status-info-foreground">
+                                <ClipboardList
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            </span>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-2">
                             <div className="text-3xl font-semibold tracking-tight tabular-nums">
@@ -192,7 +194,7 @@ export default function Dashboard({
                                     className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-foreground underline-offset-4 hover:underline"
                                 >
                                     <Badge
-                                        variant="secondary"
+                                        variant="warning"
                                         className="tabular-nums"
                                     >
                                         {summary.unlinkedIntakeCount} unlinked
@@ -212,10 +214,12 @@ export default function Dashboard({
                             <CardTitle className="text-sm font-medium text-muted-foreground">
                                 Today’s {labels.serviceRecords}
                             </CardTitle>
-                            <Stethoscope
-                                aria-hidden="true"
-                                className="size-4 text-muted-foreground"
-                            />
+                            <span className="flex size-9 items-center justify-center rounded-xl bg-status-success text-status-success-foreground">
+                                <Stethoscope
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            </span>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-2">
                             <div className="text-3xl font-semibold tracking-tight tabular-nums">
@@ -236,10 +240,9 @@ export default function Dashboard({
                             <CardTitle className="text-sm font-medium text-muted-foreground">
                                 Confirmed Received Today
                             </CardTitle>
-                            <Wallet
-                                aria-hidden="true"
-                                className="size-4 text-muted-foreground"
-                            />
+                            <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                <Wallet aria-hidden="true" className="size-4" />
+                            </span>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-3">
                             <div>
@@ -257,7 +260,7 @@ export default function Dashboard({
                                 </p>
                             </div>
 
-                            <div className="space-y-1 border-t pt-2.5 text-xs">
+                            <div className="space-y-1.5 border-t border-dashed pt-2.5 text-xs">
                                 {summary.byMethod.map((item) => (
                                     <div
                                         key={item.key}
@@ -276,11 +279,19 @@ export default function Dashboard({
                                 ))}
 
                                 {summary.pendingCount > 0 && (
-                                    <div className="flex items-center justify-between gap-2 border-t pt-1.5 text-muted-foreground">
-                                        <span>
-                                            Pending ({summary.pendingCount})
+                                    <div className="flex items-center justify-between gap-2 border-t border-dashed pt-1.5">
+                                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                                            <Badge
+                                                variant="warning"
+                                                className="px-1.5 py-0 text-[11px]"
+                                            >
+                                                Pending
+                                            </Badge>
+                                            <span className="tabular-nums">
+                                                ({summary.pendingCount})
+                                            </span>
                                         </span>
-                                        <span className="font-medium tabular-nums">
+                                        <span className="font-medium text-foreground tabular-nums">
                                             {formatMinorAmount(
                                                 summary.pendingTotalMinor,
                                                 summary.currency,
@@ -345,7 +356,7 @@ export default function Dashboard({
                                     No intake submissions yet.
                                 </p>
                             ) : (
-                                <ul className="divide-y">
+                                <ul className="divide-y divide-dashed divide-border/80">
                                     {summary.recentSubmissions.map(
                                         (submission) => (
                                             <li
@@ -364,8 +375,8 @@ export default function Dashboard({
                                                         <Badge
                                                             variant={
                                                                 submission.linkedClient
-                                                                    ? 'secondary'
-                                                                    : 'outline'
+                                                                    ? 'success'
+                                                                    : 'warning'
                                                             }
                                                         >
                                                             {submission.linkedClient

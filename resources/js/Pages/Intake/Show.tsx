@@ -203,24 +203,24 @@ function UnavailableView({
 
     return (
         <div className="flex flex-col gap-5 p-6 sm:p-9">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-[#F2F6F5] text-[#0F766E] dark:bg-[#1C2A28] dark:text-teal-400">
+            <div className="flex size-12 items-center justify-center rounded-xl bg-status-info text-status-info-foreground">
                 <Clock aria-hidden="true" className="size-6" />
             </div>
 
             <div className="flex flex-col gap-2">
-                <h1 className="text-2xl font-semibold tracking-tight text-balance text-[#10201E] dark:text-[#ECF3F2]">
+                <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">
                     {isExpired
                         ? 'This Intake Link Has Expired'
                         : 'This Form Is Currently Closed'}
                 </h1>
 
-                <p className="max-w-[60ch] text-base leading-relaxed text-[#4E6360] dark:text-[#97ACA8]">
-                    <span translate="no" className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
+                    <span translate="no" className="font-medium text-foreground">
                         {form.name}
                     </span>{' '}
                     is no longer accepting new responses online. Please check in
                     directly with the front desk at{' '}
-                    <span translate="no" className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                    <span translate="no" className="font-medium text-foreground">
                         {organization.name}
                     </span>
                     .
@@ -231,11 +231,11 @@ function UnavailableView({
                 <div className="pt-1">
                     <a
                         href={`tel:${organization.phone.replace(/\s+/g, '')}`}
-                        className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-xl border border-[#C5D3D0] bg-white px-4 py-2.5 text-sm font-medium text-[#10201E] transition-colors hover:bg-[#F2F6F5] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#141E1D] dark:text-[#ECF3F2] dark:hover:bg-[#1C2A28]"
+                        className="inline-flex min-h-11 touch-manipulation items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                     >
                         <Phone
                             aria-hidden="true"
-                            className="size-4 text-[#0F766E] dark:text-teal-400"
+                            className="size-4 text-primary"
                         />
                         <span>Call {organization.phone}</span>
                     </a>
@@ -285,20 +285,20 @@ function CheckedInView({
             aria-live="polite"
             className="flex flex-col gap-6 p-6 sm:p-10"
         >
-            <div className="flex size-14 items-center justify-center rounded-2xl bg-[#0F766E]/10 text-[#0F766E] dark:bg-teal-500/15 dark:text-teal-400">
+            <div className="flex size-14 items-center justify-center rounded-2xl bg-status-success text-status-success-foreground">
                 <CheckCircle2 aria-hidden="true" className="size-8" />
             </div>
 
             <div className="flex flex-col gap-2.5">
-                <h1 className="text-2xl font-semibold tracking-tight text-balance text-[#10201E] sm:text-3xl dark:text-[#ECF3F2]">
+                <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground sm:text-3xl">
                     {checkedIn.respondentName
                         ? `Thank You, ${checkedIn.respondentName} — You’re Checked In`
                         : 'Thank You — You’re Checked In'}
                 </h1>
 
-                <p className="max-w-[60ch] text-base leading-relaxed text-[#4E6360] dark:text-[#97ACA8]">
+                <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
                     Your signed intake response has been saved for{' '}
-                    <span translate="no" className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                    <span translate="no" className="font-medium text-foreground">
                         {organization.name}
                     </span>
                     . Please have a seat and wait for a team member to call your
@@ -306,15 +306,15 @@ function CheckedInView({
                 </p>
 
                 {formattedTime && (
-                    <p className="text-sm text-[#4E6360] tabular-nums dark:text-[#97ACA8]">
+                    <p className="text-sm text-muted-foreground tabular-nums">
                         Recorded {formattedTime}
                     </p>
                 )}
             </div>
 
-            <div className="border-t border-[#E6ECEB] pt-5 dark:border-[#243331]">
+            <div className="border-t border-dashed border-border/80 pt-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs leading-relaxed text-[#4E6360] dark:text-[#97ACA8]">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                         Using a shared waiting-room device? Reset the screen for
                         the next person.
                     </p>
@@ -323,7 +323,7 @@ function CheckedInView({
                         type="button"
                         onClick={onNextClient}
                         disabled={isResetting}
-                        className="inline-flex min-h-12 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 py-3 text-base font-medium text-white transition-colors hover:bg-[#0D655E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
+                        className="inline-flex min-h-12 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-base font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {isResetting ? (
                             <Loader2
@@ -525,23 +525,23 @@ export default function Show({
                     noValidate
                     className="flex flex-col"
                 >
-                    <div className="border-b border-[#E6ECEB] px-5 py-6 sm:px-8 sm:py-7 dark:border-[#243331]">
+                    <div className="border-b border-dashed border-border/80 px-5 py-6 sm:px-8 sm:py-7">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <h1 className="text-2xl font-semibold tracking-tight text-balance text-[#10201E] sm:text-[1.65rem] dark:text-[#ECF3F2]">
+                            <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground sm:text-[1.65rem]">
                                 {version.name}
                             </h1>
 
                             {version.sections.length > 1 && (
-                                <span className="text-xs font-medium text-[#4E6360] tabular-nums dark:text-[#97ACA8]">
+                                <span className="text-xs font-medium text-muted-foreground tabular-nums">
                                     {version.sections.length} sections
                                 </span>
                             )}
                         </div>
 
-                        <p className="mt-1.5 max-w-[65ch] text-sm leading-relaxed text-[#4E6360] dark:text-[#97ACA8]">
+                        <p className="mt-1.5 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                             Complete the details below to check in. Fields
                             marked with{' '}
-                            <span className="font-medium text-[#B91C1C] dark:text-red-400">
+                            <span className="font-medium text-destructive">
                                 *
                             </span>{' '}
                             are required.
@@ -551,7 +551,7 @@ export default function Show({
                             <div
                                 role="alert"
                                 aria-live="polite"
-                                className="mt-4 flex items-start gap-3 rounded-xl border border-[#B91C1C]/30 bg-[#FEF2F2] p-4 text-sm text-[#991B1B] dark:border-red-500/35 dark:bg-red-950/30 dark:text-red-200"
+                                className="mt-4 flex items-start gap-3 rounded-xl border border-destructive/20 bg-status-danger p-4 text-sm text-status-danger-foreground"
                             >
                                 <AlertCircle
                                     aria-hidden="true"
@@ -567,7 +567,7 @@ export default function Show({
                         )}
                     </div>
 
-                    <div className="divide-y divide-[#E6ECEB] dark:divide-[#243331]">
+                    <div className="divide-y divide-dashed divide-border/80">
                         {version.sections.map((section, sectionIndex) => (
                             <section
                                 key={section.key}
@@ -577,7 +577,7 @@ export default function Show({
                                 <div className="mb-5">
                                     <h2
                                         id={`section-${section.key}`}
-                                        className="scroll-mt-6 text-lg font-semibold tracking-tight text-balance text-[#10201E] dark:text-[#ECF3F2]"
+                                        className="scroll-mt-6 text-lg font-semibold tracking-tight text-balance text-foreground"
                                     >
                                         {version.sections.length > 1
                                             ? `${sectionIndex + 1}. ${section.title}`
@@ -585,7 +585,7 @@ export default function Show({
                                     </h2>
 
                                     {section.description && (
-                                        <p className="mt-1 max-w-[65ch] text-sm text-[#4E6360] dark:text-[#97ACA8]">
+                                        <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
                                             {section.description}
                                         </p>
                                     )}
@@ -620,12 +620,12 @@ export default function Show({
                                                     aria-describedby={errorId}
                                                     className={`flex flex-col gap-2 ${spanClass}`}
                                                 >
-                                                    <legend className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                                                    <legend className="text-sm font-medium text-foreground">
                                                         {field.label}
                                                         {field.required && (
                                                             <span
                                                                 aria-hidden="true"
-                                                                className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                                className="ml-1 text-destructive"
                                                             >
                                                                 *
                                                             </span>
@@ -652,10 +652,10 @@ export default function Show({
                                                                         key={
                                                                             optionLabel
                                                                         }
-                                                                        className={`flex min-h-12 cursor-pointer touch-manipulation items-center justify-center rounded-xl border px-4 py-2.5 text-base font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-1 ${
+                                                                        className={`flex min-h-12 cursor-pointer touch-manipulation items-center justify-center rounded-xl border px-4 py-2.5 text-base font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ${
                                                                             selected
-                                                                                ? 'border-[#0F766E] bg-[#0F766E] text-white dark:border-teal-500 dark:bg-teal-600'
-                                                                                : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#F2F6F5] dark:border-[#2D403D] dark:bg-[#101817] dark:text-[#ECF3F2] dark:hover:bg-[#1C2A28]'
+                                                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                                                : 'border-input bg-card text-foreground hover:bg-muted'
                                                                         }`}
                                                                     >
                                                                         <input
@@ -686,7 +686,7 @@ export default function Show({
                                                     {fieldError && (
                                                         <p
                                                             id={errorId}
-                                                            className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                            className="text-sm text-destructive"
                                                         >
                                                             {fieldError}
                                                         </p>
@@ -709,12 +709,12 @@ export default function Show({
                                                     aria-describedby={errorId}
                                                     className={`flex flex-col gap-2.5 ${spanClass}`}
                                                 >
-                                                    <legend className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                                                    <legend className="text-sm font-medium text-foreground">
                                                         {field.label}
                                                         {field.required && (
                                                             <span
                                                                 aria-hidden="true"
-                                                                className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                                className="ml-1 text-destructive"
                                                             >
                                                                 *
                                                             </span>
@@ -735,10 +735,10 @@ export default function Show({
                                                                     key={
                                                                         option.value
                                                                     }
-                                                                    className={`flex min-h-12 cursor-pointer touch-manipulation items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-1 ${
+                                                                    className={`flex min-h-12 cursor-pointer touch-manipulation items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ${
                                                                         checked
-                                                                            ? 'border-[#0F766E] bg-[#0F766E]/8 text-[#10201E] dark:border-teal-500 dark:bg-teal-500/15 dark:text-[#ECF3F2]'
-                                                                            : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#F2F6F5] dark:border-[#2D403D] dark:bg-[#101817] dark:text-[#ECF3F2] dark:hover:bg-[#1C2A28]'
+                                                                            ? 'border-primary bg-accent text-foreground'
+                                                                            : 'border-input bg-card text-foreground hover:bg-muted'
                                                                     }`}
                                                                 >
                                                                     <input
@@ -756,7 +756,7 @@ export default function Show({
                                                                                 option.value,
                                                                             )
                                                                         }
-                                                                        className="size-4 shrink-0 rounded border-[#8FA5A1] accent-[#0F766E]"
+                                                                        className="size-4 shrink-0 rounded border-input accent-primary"
                                                                     />
                                                                     <span className="min-w-0 break-words">
                                                                         {
@@ -771,7 +771,7 @@ export default function Show({
                                                     {fieldError && (
                                                         <p
                                                             id={errorId}
-                                                            className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                            className="text-sm text-destructive"
                                                         >
                                                             {fieldError}
                                                         </p>
@@ -780,10 +780,10 @@ export default function Show({
                                             );
                                         }
 
-                                        const inputBaseClass = `w-full rounded-xl border px-3.5 py-2.5 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:text-[#ECF3F2] dark:placeholder:text-[#6B827E] ${
+                                        const inputBaseClass = `w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                             fieldError
-                                                ? 'border-[#B91C1C] bg-white dark:border-red-400 dark:bg-[#101817]'
-                                                : 'border-[#C5D3D0] bg-white hover:border-[#9DB2AE] dark:border-[#2D403D] dark:bg-[#101817] dark:hover:border-[#3E5652]'
+                                                ? 'border-destructive'
+                                                : 'border-input hover:border-foreground/30'
                                         }`;
 
                                         return (
@@ -793,13 +793,13 @@ export default function Show({
                                             >
                                                 <label
                                                     htmlFor={fieldId}
-                                                    className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
+                                                    className="text-sm font-medium text-foreground"
                                                 >
                                                     {field.label}
                                                     {field.required && (
                                                         <span
                                                             aria-hidden="true"
-                                                            className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                            className="ml-1 text-destructive"
                                                         >
                                                             *
                                                         </span>
@@ -876,7 +876,7 @@ export default function Show({
                                                     >
                                                         <option
                                                             value=""
-                                                            className="bg-white text-[#10201E] dark:bg-[#141E1D] dark:text-[#ECF3F2]"
+                                                            className="bg-card text-foreground"
                                                         >
                                                             Select an option…
                                                         </option>
@@ -890,7 +890,7 @@ export default function Show({
                                                                 value={
                                                                     option.value
                                                                 }
-                                                                className="bg-white text-[#10201E] dark:bg-[#141E1D] dark:text-[#ECF3F2]"
+                                                                className="bg-card text-foreground"
                                                             >
                                                                 {option.label}
                                                             </option>
@@ -958,7 +958,7 @@ export default function Show({
                                                 )}
 
                                                 {field.help_text && (
-                                                    <p className="text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                                                    <p className="text-xs text-muted-foreground">
                                                         {field.help_text}
                                                     </p>
                                                 )}
@@ -966,7 +966,7 @@ export default function Show({
                                                 {fieldError && (
                                                     <p
                                                         id={errorId}
-                                                        className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                        className="text-sm text-destructive"
                                                     >
                                                         {fieldError}
                                                     </p>
@@ -981,23 +981,23 @@ export default function Show({
                         {version.consent && (
                             <section
                                 aria-labelledby="section-consent"
-                                className="bg-[#F2F6F5]/75 px-5 py-6 sm:px-8 sm:py-7 dark:bg-[#101817]/80"
+                                className="bg-muted/40 px-5 py-6 sm:px-8 sm:py-7"
                             >
                                 <div className="mb-4 flex items-center gap-2">
                                     <ShieldCheck
                                         aria-hidden="true"
-                                        className="size-5 text-[#0F766E] dark:text-teal-400"
+                                        className="size-5 text-primary"
                                     />
                                     <h2
                                         id="section-consent"
-                                        className="scroll-mt-6 text-lg font-semibold tracking-tight text-[#10201E] dark:text-[#ECF3F2]"
+                                        className="scroll-mt-6 text-lg font-semibold tracking-tight text-foreground"
                                     >
                                         Consent & Authorization
                                     </h2>
                                 </div>
 
-                                <div className="rounded-xl border border-[#DCE4E2] bg-white p-4 sm:p-5 dark:border-[#243331] dark:bg-[#141E1D]">
-                                    <p className="max-w-[68ch] text-sm leading-relaxed text-[#243735] dark:text-[#D5E2DF]">
+                                <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+                                    <p className="max-w-[68ch] text-sm leading-relaxed text-foreground/90">
                                         {version.consent.text}
                                     </p>
                                 </div>
@@ -1006,12 +1006,12 @@ export default function Show({
                                     <div className="flex flex-col gap-1.5">
                                         <label
                                             htmlFor="field-consented"
-                                            className={`flex min-h-12 cursor-pointer touch-manipulation items-start gap-3 rounded-xl border p-3.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-1 ${
+                                            className={`flex min-h-12 cursor-pointer touch-manipulation items-start gap-3 rounded-xl border bg-card p-3.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ${
                                                 errors.consented
-                                                    ? 'border-[#B91C1C] bg-white dark:border-red-400 dark:bg-[#141E1D]'
+                                                    ? 'border-destructive'
                                                     : data.consented
-                                                      ? 'border-[#0F766E] bg-white dark:border-teal-500 dark:bg-[#141E1D]'
-                                                      : 'border-[#C5D3D0] bg-white hover:bg-[#F8FAFA] dark:border-[#2D403D] dark:bg-[#141E1D]'
+                                                      ? 'border-primary'
+                                                      : 'border-input hover:bg-muted/50'
                                             }`}
                                         >
                                             <input
@@ -1034,16 +1034,16 @@ export default function Show({
                                                         event.target.checked,
                                                     )
                                                 }
-                                                className="mt-0.5 size-5 shrink-0 rounded border-[#8FA5A1] accent-[#0F766E]"
+                                                className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary"
                                             />
-                                            <span className="leading-snug text-[#10201E] dark:text-[#ECF3F2]">
+                                            <span className="leading-snug text-foreground">
                                                 I have read, understood, and
                                                 agree to the consent terms
                                                 above.
                                                 {version.consent.required && (
                                                     <span
                                                         aria-hidden="true"
-                                                        className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                        className="ml-1 text-destructive"
                                                     >
                                                         *
                                                     </span>
@@ -1054,7 +1054,7 @@ export default function Show({
                                         {errors.consented && (
                                             <p
                                                 id="field-consented-error"
-                                                className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                className="text-sm text-destructive"
                                             >
                                                 {errors.consented}
                                             </p>
@@ -1062,9 +1062,9 @@ export default function Show({
                                     </div>
 
                                     {version.consent.signatureRequired && (
-                                        <div className="flex flex-col gap-5 border-t border-[#DCE4E2] pt-5 dark:border-[#243331]">
+                                        <div className="flex flex-col gap-5 border-t border-dashed border-border/80 pt-5">
                                             <fieldset className="flex flex-col gap-2">
-                                                <legend className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                                                <legend className="text-sm font-medium text-foreground">
                                                     Who Is Signing?
                                                 </legend>
 
@@ -1087,10 +1087,10 @@ export default function Show({
                                                         return (
                                                             <label
                                                                 key={mode}
-                                                                className={`flex min-h-11 cursor-pointer touch-manipulation items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-1 ${
+                                                                className={`flex min-h-11 cursor-pointer touch-manipulation items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ${
                                                                     active
-                                                                        ? 'border-[#0F766E] bg-white text-[#10201E] dark:border-teal-500 dark:bg-[#141E1D] dark:text-[#ECF3F2]'
-                                                                        : 'border-[#C5D3D0] bg-white/70 text-[#4E6360] hover:bg-white dark:border-[#2D403D] dark:bg-[#141E1D]/60 dark:text-[#97ACA8]'
+                                                                        ? 'border-primary bg-card text-foreground'
+                                                                        : 'border-input bg-card/70 text-muted-foreground hover:bg-card'
                                                                 }`}
                                                             >
                                                                 <input
@@ -1104,7 +1104,7 @@ export default function Show({
                                                                             mode,
                                                                         )
                                                                     }
-                                                                    className="size-4 shrink-0 accent-[#0F766E]"
+                                                                    className="size-4 shrink-0 accent-primary"
                                                                 />
                                                                 <span>
                                                                     {label}
@@ -1125,12 +1125,12 @@ export default function Show({
                                                 >
                                                     <label
                                                         htmlFor="field-signer_name"
-                                                        className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
+                                                        className="text-sm font-medium text-foreground"
                                                     >
                                                         Signer Full Name
                                                         <span
                                                             aria-hidden="true"
-                                                            className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                            className="ml-1 text-destructive"
                                                         >
                                                             *
                                                         </span>
@@ -1165,16 +1165,16 @@ export default function Show({
                                                                     .value,
                                                             );
                                                         }}
-                                                        className={`min-h-12 w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:bg-[#141E1D] dark:text-[#ECF3F2] ${
+                                                        className={`min-h-12 w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                                             errors.signer_name
-                                                                ? 'border-[#B91C1C] dark:border-red-400'
-                                                                : 'border-[#C5D3D0] dark:border-[#2D403D]'
+                                                                ? 'border-destructive'
+                                                                : 'border-input'
                                                         }`}
                                                     />
                                                     {errors.signer_name && (
                                                         <p
                                                             id="field-signer_name-error"
-                                                            className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                            className="text-sm text-destructive"
                                                         >
                                                             {errors.signer_name}
                                                         </p>
@@ -1186,7 +1186,7 @@ export default function Show({
                                                     <div className="flex flex-col gap-1.5">
                                                         <label
                                                             htmlFor="field-signer_relationship"
-                                                            className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
+                                                            className="text-sm font-medium text-foreground"
                                                         >
                                                             Relationship to{' '}
                                                             {
@@ -1196,7 +1196,7 @@ export default function Show({
                                                             }
                                                             <span
                                                                 aria-hidden="true"
-                                                                className="ml-1 text-[#B91C1C] dark:text-red-400"
+                                                                className="ml-1 text-destructive"
                                                             >
                                                                 *
                                                             </span>
@@ -1230,16 +1230,16 @@ export default function Show({
                                                                         .value,
                                                                 )
                                                             }
-                                                            className={`min-h-12 w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:bg-[#141E1D] dark:text-[#ECF3F2] ${
+                                                            className={`min-h-12 w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                                                 errors.signer_relationship
-                                                                    ? 'border-[#B91C1C] dark:border-red-400'
-                                                                    : 'border-[#C5D3D0] dark:border-[#2D403D]'
+                                                                    ? 'border-destructive'
+                                                                    : 'border-input'
                                                             }`}
                                                         />
                                                         {errors.signer_relationship && (
                                                             <p
                                                                 id="field-signer_relationship-error"
-                                                                className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                                className="text-sm text-destructive"
                                                             >
                                                                 {
                                                                     errors.signer_relationship
@@ -1274,7 +1274,7 @@ export default function Show({
                                                 {errors.signature_data && (
                                                     <p
                                                         id="field-signature_data-error"
-                                                        className="text-sm text-[#B91C1C] dark:text-red-400"
+                                                        className="text-sm text-destructive"
                                                     >
                                                         {errors.signature_data}
                                                     </p>
@@ -1287,11 +1287,11 @@ export default function Show({
                         )}
                     </div>
 
-                    <div className="border-t border-[#E6ECEB] bg-white px-5 py-5 sm:px-8 sm:py-6 dark:border-[#243331] dark:bg-[#141E1D]">
+                    <div className="border-t border-dashed border-border/80 bg-card px-5 py-5 sm:px-8 sm:py-6">
                         <button
                             type="submit"
                             disabled={processing}
-                            className="inline-flex min-h-13 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-6 py-3.5 text-base font-semibold text-white shadow-xs transition-colors hover:bg-[#0D655E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-65 dark:bg-teal-600 dark:hover:bg-teal-500"
+                            className="inline-flex min-h-13 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-65"
                         >
                             {processing && (
                                 <Loader2

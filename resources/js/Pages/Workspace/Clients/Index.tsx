@@ -250,7 +250,7 @@ export default function ClientsIndex({
                                 <span>Intakes</span>
                                 {unlinkedCount > 0 && (
                                     <Badge
-                                        variant="default"
+                                        variant="warning"
                                         className="tabular-nums"
                                     >
                                         {unlinkedCount}
@@ -325,7 +325,7 @@ export default function ClientsIndex({
                                         currently linked.
                                     </p>
                                 ) : (
-                                    <ul className="divide-y">
+                                    <ul className="divide-y divide-dashed divide-border/80">
                                         {visibleSubmissions.map(
                                             (submission) => (
                                                 <li
@@ -512,7 +512,7 @@ export default function ClientsIndex({
                             </p>
                         </div>
                     ) : (
-                        <ul className="divide-y">
+                        <ul className="divide-y divide-dashed divide-border/80">
                             {clients.data.map((client) => (
                                 <li
                                     key={client.id}
@@ -529,7 +529,7 @@ export default function ClientsIndex({
                                             </span>
 
                                             {client.isArchived && (
-                                                <Badge variant="outline">
+                                                <Badge variant="warning">
                                                     Archived
                                                 </Badge>
                                             )}

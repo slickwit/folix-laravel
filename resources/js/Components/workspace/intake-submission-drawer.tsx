@@ -98,7 +98,7 @@ export function IntakeSubmissionDrawer({
                         </DialogTitle>
 
                         {submission.versionNumber && (
-                            <Badge variant="secondary" className="tabular-nums">
+                            <Badge variant="info" className="tabular-nums">
                                 {submission.formName} v
                                 {submission.versionNumber}
                             </Badge>

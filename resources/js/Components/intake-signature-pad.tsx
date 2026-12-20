@@ -39,10 +39,10 @@ function getStrokeColor(): string {
         typeof document !== 'undefined' &&
         document.documentElement.classList.contains('dark')
     ) {
-        return '#ECF3F2';
+        return '#f4f6f8';
     }
 
-    return '#10201E';
+    return '#1c252e';
 }
 
 function drawStrokeList(
@@ -191,7 +191,7 @@ export function IntakeSignaturePad({
         const rect = canvas.getBoundingClientRect();
         const dpr = canvas.width / Math.max(1, Math.floor(rect.width));
         exportCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawStrokeList(exportCtx, strokesRef.current, '#10201E');
+        drawStrokeList(exportCtx, strokesRef.current, '#1c252e');
 
         setHasInk(true);
         onChange(exportCanvas.toDataURL('image/png'));
@@ -280,14 +280,14 @@ export function IntakeSignaturePad({
             <div className="flex items-center justify-between gap-2">
                 <label
                     htmlFor={id}
-                    className="flex items-center gap-1.5 text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
+                    className="flex items-center gap-1.5 text-sm font-medium text-foreground"
                 >
                     <PenLine
                         aria-hidden="true"
-                        className="size-4 text-[#0F766E] dark:text-teal-400"
+                        className="size-4 text-primary"
                     />
                     <span>Signature</span>
-                    <span aria-hidden="true" className="text-[#B91C1C] dark:text-red-400">
+                    <span aria-hidden="true" className="text-destructive">
                         *
                     </span>
                 </label>
@@ -296,7 +296,7 @@ export function IntakeSignaturePad({
                     type="button"
                     onClick={handleClear}
                     disabled={disabled || (!hasInk && value === '')}
-                    className="inline-flex min-h-9 touch-manipulation items-center gap-1.5 rounded-lg border border-[#DCE4E2] bg-white px-3 py-1.5 text-xs font-medium text-[#10201E] transition-colors hover:bg-[#F2F6F5] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#2A3C39] dark:bg-[#141E1D] dark:text-[#ECF3F2] dark:hover:bg-[#1C2A28]"
+                    className="inline-flex min-h-9 touch-manipulation items-center gap-1.5 rounded-lg border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
                 >
                     <Eraser aria-hidden="true" className="size-3.5" />
                     <span>Clear Signature</span>
@@ -304,16 +304,14 @@ export function IntakeSignaturePad({
             </div>
 
             <div
-                className={`relative overflow-hidden rounded-xl border bg-white select-none focus-within:ring-2 focus-within:ring-[#0F766E] dark:bg-[#101817] ${
-                    hasError
-                        ? 'border-[#B91C1C] dark:border-red-400'
-                        : 'border-[#C5D3D0] dark:border-[#2D403D]'
+                className={`relative overflow-hidden rounded-xl border bg-background select-none focus-within:ring-2 focus-within:ring-ring ${
+                    hasError ? 'border-destructive' : 'border-input'
                 }`}
             >
                 {!hasInk && (
                     <p
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-4 top-4 text-xs text-[#4E6360] dark:text-[#97ACA8]"
+                        className="pointer-events-none absolute inset-x-4 top-4 text-xs text-muted-foreground"
                     >
                         Sign inside this box with your finger, stylus, or mouse
                     </p>
@@ -323,10 +321,10 @@ export function IntakeSignaturePad({
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-5 bottom-8 flex items-center gap-2"
                 >
-                    <span className="text-sm font-medium text-[#0F766E]/70 dark:text-teal-400/70">
+                    <span className="text-sm font-medium text-primary/70">
                         ×
                     </span>
-                    <div className="h-px flex-1 border-b border-dashed border-[#B7C8C4] dark:border-[#2F4441]" />
+                    <div className="h-px flex-1 border-b border-dashed border-border" />
                 </div>
 
                 <canvas
@@ -346,7 +344,7 @@ export function IntakeSignaturePad({
                 />
             </div>
 
-            <p className="text-xs text-[#4E6360] dark:text-[#97ACA8]">
+            <p className="text-xs text-muted-foreground">
                 Need assistance signing on screen? Ask the front desk for help.
             </p>
         </div>

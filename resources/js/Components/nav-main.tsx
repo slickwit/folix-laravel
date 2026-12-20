@@ -15,9 +15,11 @@ export function NavMain({ items }: { items: NavItem[] }) {
     const { currentUrl, isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
-        <SidebarGroup className="px-2 py-0">
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-            <SidebarMenu>
+        <SidebarGroup className="px-0 py-0">
+            <SidebarGroupLabel className="px-3 text-xs font-semibold text-muted-foreground/80">
+                Workspace
+            </SidebarGroupLabel>
+            <SidebarMenu className="gap-1">
                 {items.map((item) => {
                     const targetUrl = toUrl(item.href);
                     const isActive =
@@ -33,6 +35,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
                                 asChild
                                 isActive={isActive}
                                 tooltip={{ children: item.title }}
+                                className="h-11 gap-3 rounded-lg px-3 text-sm font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
                             >
                                 <Link href={item.href} prefetch>
                                     {item.icon && <item.icon />}

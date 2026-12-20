@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Settings;
 
+use App\Models\Organization;
 use App\Models\User;
+use App\Modules\Dental\DentalPreset;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -19,6 +22,25 @@ class ProfileUpdateTest extends TestCase
             ->get(route('profile.edit'));
 
         $response->assertOk();
+    }
+
+    public function test_profile_page_shares_active_organization_and_preset_labels_for_sidebar(): void
+    {
+        $clinic = Organization::factory()->create(['name' => 'Ngiti Dental Clinic']);
+        app(DentalPreset::class)->applyTo($clinic);
+        $user = User::factory()->memberOf($clinic)->create();
+
+        $this->actingAs($user)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->component('settings/profile')
+                    ->where('workspaceOrganization.name', 'Ngiti Dental Clinic')
+                    ->where('workspaceOrganization.presetKey', 'dental')
+                    ->where('workspaceOrganization.labels.clients', 'Patients')
+                    ->where('workspaceOrganization.labels.client', 'Patient'),
+            );
     }
 
     public function test_profile_information_can_be_updated()

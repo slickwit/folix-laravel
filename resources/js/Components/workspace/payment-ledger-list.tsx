@@ -18,16 +18,15 @@ type PaymentLedgerListProps = {
 
 function statusBadgeVariant(
     status: PaymentItem['status'],
-): 'default' | 'secondary' | 'destructive' | 'outline' {
+): 'success' | 'warning' | 'danger' {
     switch (status) {
         case 'confirmed':
-            return 'default';
+            return 'success';
         case 'pending':
-            return 'secondary';
+            return 'warning';
         case 'failed':
-            return 'destructive';
         case 'voided':
-            return 'outline';
+            return 'danger';
     }
 }
 
@@ -61,7 +60,7 @@ export function PaymentLedgerList({
     }
 
     return (
-        <ul className="divide-y">
+        <ul className="divide-y divide-dashed divide-border/80">
             {payments.map((payment) => {
                 const isVoided = payment.status === 'voided';
 
@@ -94,7 +93,7 @@ export function PaymentLedgerList({
                                 </Badge>
 
                                 {payment.replacesPaymentId && (
-                                    <Badge variant="secondary">
+                                    <Badge variant="info">
                                         Replacement
                                     </Badge>
                                 )}

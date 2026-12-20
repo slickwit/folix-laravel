@@ -30,20 +30,20 @@ export function DentalClientSummary({
         return (
             <div className="flex flex-wrap items-center gap-1.5">
                 {allAllergies.length > 0 && (
-                    <Badge variant="destructive">
+                    <Badge variant="danger">
                         <AlertTriangle aria-hidden="true" />
                         <span>Allergy: {allAllergies.join(', ')}</span>
                     </Badge>
                 )}
 
                 {dental.medical_conditions.length > 0 && (
-                    <Badge variant="secondary">
+                    <Badge variant="warning">
                         {dental.medical_conditions.join(', ')}
                     </Badge>
                 )}
 
                 {dental.hmo && (
-                    <Badge variant="outline">{dental.hmo.provider}</Badge>
+                    <Badge variant="info">{dental.hmo.provider}</Badge>
                 )}
             </div>
         );
@@ -68,14 +68,14 @@ export function DentalClientSummary({
                 dental.medications) && (
                 <div className="flex flex-wrap items-center gap-2">
                     {allAllergies.length > 0 && (
-                        <Badge variant="destructive">
+                        <Badge variant="danger">
                             <AlertTriangle aria-hidden="true" />
                             <span>Allergies: {allAllergies.join(', ')}</span>
                         </Badge>
                     )}
 
                     {dental.medical_conditions.length > 0 && (
-                        <Badge variant="secondary">
+                        <Badge variant="warning">
                             <HeartPulse aria-hidden="true" />
                             <span>
                                 Conditions:{' '}
@@ -85,7 +85,7 @@ export function DentalClientSummary({
                     )}
 
                     {dental.medications && (
-                        <Badge variant="outline">
+                        <Badge variant="info">
                             Medications: {dental.medications}
                         </Badge>
                     )}

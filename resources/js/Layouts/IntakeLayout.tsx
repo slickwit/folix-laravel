@@ -41,10 +41,10 @@ export default function IntakeLayout({
     const monogram = getMonogram(orgName);
 
     return (
-        <div className="min-h-dvh overflow-x-hidden bg-[#F6F8F7] px-3 pt-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-[#10201E] sm:px-6 sm:pt-8 dark:bg-[#0E1514] dark:text-[#ECF3F2]">
+        <div className="min-h-dvh overflow-x-hidden bg-background px-3 pt-4 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-foreground sm:px-6 sm:pt-8">
             <a
                 href="#intake-main"
-                className="sr-only rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
+                className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
             >
                 Skip to intake form
             </a>
@@ -54,7 +54,7 @@ export default function IntakeLayout({
                     <div
                         aria-hidden="true"
                         translate="no"
-                        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#0F766E] text-sm font-semibold tracking-tight text-white shadow-xs dark:bg-teal-600"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-xs"
                     >
                         {monogram}
                     </div>
@@ -62,13 +62,13 @@ export default function IntakeLayout({
                     <div className="min-w-0 flex-1">
                         <p
                             translate="no"
-                            className="truncate text-base font-semibold tracking-tight text-[#10201E] sm:text-lg dark:text-[#ECF3F2]"
+                            className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg"
                         >
                             {orgName}
                         </p>
 
                         {(organization?.address || subtitle) && (
-                            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#4E6360] sm:text-sm dark:text-[#97ACA8]">
+                            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
                                 {organization?.address ?? subtitle}
                             </p>
                         )}
@@ -77,12 +77,12 @@ export default function IntakeLayout({
 
                 <main
                     id="intake-main"
-                    className="overflow-hidden rounded-2xl border border-[#DCE4E2] border-t-[3px] border-t-[#0F766E] bg-white shadow-xs dark:border-[#243331] dark:border-t-teal-500 dark:bg-[#141E1D]"
+                    className="overflow-hidden rounded-2xl border border-border/70 border-t-[3px] border-t-primary bg-card shadow-[var(--shadow-card)]"
                 >
                     {children}
                 </main>
 
-                <footer className="flex items-center justify-between gap-3 px-2 text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                <footer className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
                     <span>Encrypted digital intake</span>
                     <span translate="no" className="font-medium">
                         Folix

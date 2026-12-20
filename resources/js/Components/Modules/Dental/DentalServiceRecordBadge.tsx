@@ -29,7 +29,7 @@ export function DentalServiceRecordBadge({
     return (
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-                <Badge variant="secondary">{procedureLabel}</Badge>
+                <Badge variant="success">{procedureLabel}</Badge>
 
                 {dental.teeth.length > 0 && (
                     <Badge variant="outline" className="tabular-nums">
