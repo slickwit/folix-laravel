@@ -1,4 +1,5 @@
 import { AlertTriangle, CreditCard, HeartPulse, PhoneCall } from 'lucide-react';
+import { Badge } from '@/Components/ui/badge';
 import { extractDentalClientMetadata } from './types';
 
 type DentalClientSummaryProps = {
@@ -29,25 +30,20 @@ export function DentalClientSummary({
         return (
             <div className="flex flex-wrap items-center gap-1.5">
                 {allAllergies.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-[#B91C1C]/25 bg-[#FEF2F2] px-2 py-0.5 text-xs font-medium text-[#991B1B] dark:border-red-500/35 dark:bg-red-950/35 dark:text-red-200">
-                        <AlertTriangle
-                            aria-hidden="true"
-                            className="size-3 shrink-0"
-                        />
+                    <Badge variant="destructive">
+                        <AlertTriangle aria-hidden="true" />
                         <span>Allergy: {allAllergies.join(', ')}</span>
-                    </span>
+                    </Badge>
                 )}
 
                 {dental.medical_conditions.length > 0 && (
-                    <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200">
+                    <Badge variant="secondary">
                         {dental.medical_conditions.join(', ')}
-                    </span>
+                    </Badge>
                 )}
 
                 {dental.hmo && (
-                    <span className="inline-flex items-center rounded-md border border-[#0F766E]/25 bg-[#F2F6F5] px-2 py-0.5 text-xs font-medium text-[#0F766E] dark:border-teal-500/35 dark:bg-teal-950/35 dark:text-teal-300">
-                        {dental.hmo.provider}
-                    </span>
+                    <Badge variant="outline">{dental.hmo.provider}</Badge>
                 )}
             </div>
         );
@@ -66,47 +62,41 @@ export function DentalClientSummary({
     }
 
     return (
-        <div className="flex flex-col gap-3 rounded-xl border border-[#DCE4E2] bg-[#F8FAFA] p-4 dark:border-[#243331] dark:bg-[#101817]">
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
             {(allAllergies.length > 0 ||
                 dental.medical_conditions.length > 0 ||
                 dental.medications) && (
-                <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {allAllergies.length > 0 && (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#B91C1C]/30 bg-[#FEF2F2] px-3 py-1.5 text-xs font-semibold text-[#991B1B] dark:border-red-500/40 dark:bg-red-950/40 dark:text-red-200">
-                            <AlertTriangle
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0"
-                            />
+                        <Badge variant="destructive">
+                            <AlertTriangle aria-hidden="true" />
                             <span>Allergies: {allAllergies.join(', ')}</span>
-                        </div>
+                        </Badge>
                     )}
 
                     {dental.medical_conditions.length > 0 && (
-                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200">
-                            <HeartPulse
-                                aria-hidden="true"
-                                className="size-3.5 shrink-0"
-                            />
+                        <Badge variant="secondary">
+                            <HeartPulse aria-hidden="true" />
                             <span>
                                 Conditions:{' '}
                                 {dental.medical_conditions.join(', ')}
                             </span>
-                        </div>
+                        </Badge>
                     )}
 
                     {dental.medications && (
-                        <div className="inline-flex items-center rounded-lg border border-[#C5D3D0] bg-white px-3 py-1.5 text-xs text-[#243735] dark:border-[#2D403D] dark:bg-[#141E1D] dark:text-[#D5E2DF]">
-                            <span>Medications: {dental.medications}</span>
-                        </div>
+                        <Badge variant="outline">
+                            Medications: {dental.medications}
+                        </Badge>
                     )}
                 </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#4E6360] dark:text-[#97ACA8]">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
                 {dental.birthdate && (
                     <span className="tabular-nums">
                         Birthdate:{' '}
-                        <strong className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                        <strong className="font-medium text-foreground">
                             {dental.birthdate}
                         </strong>
                         {dental.sex && dental.sex !== 'unspecified'
@@ -117,13 +107,10 @@ export function DentalClientSummary({
 
                 {dental.hmo && (
                     <span className="inline-flex items-center gap-1.5">
-                        <CreditCard
-                            aria-hidden="true"
-                            className="size-3.5 text-[#0F766E] dark:text-teal-400"
-                        />
+                        <CreditCard aria-hidden="true" className="size-3.5" />
                         <span>
                             HMO:{' '}
-                            <strong className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                            <strong className="font-medium text-foreground">
                                 {dental.hmo.provider}
                             </strong>
                             {dental.hmo.member_id
@@ -135,13 +122,10 @@ export function DentalClientSummary({
 
                 {dental.emergency_contact && (
                     <span className="inline-flex items-center gap-1.5">
-                        <PhoneCall
-                            aria-hidden="true"
-                            className="size-3.5 text-[#0F766E] dark:text-teal-400"
-                        />
+                        <PhoneCall aria-hidden="true" className="size-3.5" />
                         <span>
                             Emergency:{' '}
-                            <strong className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                            <strong className="font-medium text-foreground">
                                 {dental.emergency_contact.name}
                             </strong>
                             {dental.emergency_contact.relationship

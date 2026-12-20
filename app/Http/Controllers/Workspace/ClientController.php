@@ -7,10 +7,12 @@ use App\Http\Requests\Workspace\UpsertClientRequest;
 use App\Models\Client;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
+use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
 use App\Support\IntakeSubmissionPresenter;
+use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -151,6 +153,19 @@ class ClientController extends Controller
             ->values()
             ->all();
 
+        $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
+
+        $payments = $client->payments()
+            ->with('serviceRecord:id,title')
+            ->orderByRaw('coalesce(paid_at, created_at) desc')
+            ->orderByDesc('id')
+            ->get()
+            ->map(static fn (Payment $payment): array => PaymentPresenter::toArray($payment, $organization->timezone, $methodLabels))
+            ->values()
+            ->all();
+
+        $nowLocal = now($organization->timezone);
+
         return Inertia::render('Workspace/Clients/Show', [
             'client' => [
                 'id' => $client->id,
@@ -163,10 +178,13 @@ class ClientController extends Controller
                 'createdAt' => $client->created_at?->toIso8601String(),
             ],
             'serviceRecords' => $serviceRecords,
+            'payments' => $payments,
+            'currency' => $organization->default_currency ?? 'PHP',
             'intakeSubmissions' => $intakeSubmissions,
             'unlinkedSubmissions' => $unlinkedSubmissions,
             'linkableClients' => $this->linkableClients(),
-            'defaultOccurredAtLocal' => now($organization->timezone)->format('Y-m-d\TH:i'),
+            'defaultOccurredAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
+            'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
         ]);
     }
 

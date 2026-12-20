@@ -1,36 +1,471 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/Components/ui/placeholder-pattern';
+import { Head, Link, setLayoutProps } from '@inertiajs/react';
+import {
+    Check,
+    ClipboardList,
+    Copy,
+    Plus,
+    Stethoscope,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { Badge } from '@/Components/ui/badge';
+import { Button } from '@/Components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/Components/ui/card';
+import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
+import { FormattedTimestamp } from '@/Components/workspace/format-date';
+import { formatMinorAmount } from '@/Components/workspace/format-money';
+import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
+import { PaymentFormDialog } from '@/Components/workspace/payment-form-dialog';
+import { PaymentLedgerList } from '@/Components/workspace/payment-ledger-list';
+import {
+    ConfirmPaymentDialog,
+    ReplacePaymentDialog,
+    VoidPaymentDialog,
+} from '@/Components/workspace/payment-lifecycle-dialogs';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { dashboard } from '@/routes';
+import type {
+    DashboardSummary,
+    IntakeSubmissionItem,
+    PaymentItem,
+} from '@/types';
 
-export default function Dashboard() {
+type DashboardProps = {
+    hasOrganization: boolean;
+    summary: DashboardSummary | null;
+};
+
+export default function Dashboard({
+    hasOrganization,
+    summary,
+}: DashboardProps) {
+    const { organization, labels } = useWorkspaceOrganization();
+    const [copiedLink, setCopiedLink] = useState(false);
+    const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
+    const [confirmingPayment, setConfirmingPayment] =
+        useState<PaymentItem | null>(null);
+    const [replacingPayment, setReplacingPayment] =
+        useState<PaymentItem | null>(null);
+    const [voidingPayment, setVoidingPayment] = useState<PaymentItem | null>(
+        null,
+    );
+    const [activeSubmission, setActiveSubmission] =
+        useState<IntakeSubmissionItem | null>(null);
+    const [prefillSubmission, setPrefillSubmission] =
+        useState<IntakeSubmissionItem | null>(null);
+    const [createClientOpen, setCreateClientOpen] = useState(false);
+
+    useEffect(() => {
+        setLayoutProps({
+            breadcrumbs: [
+                {
+                    title: 'Dashboard',
+                    href: dashboard(),
+                },
+            ],
+        });
+    }, []);
+
+    const replaceServiceRecords = useMemo(() => {
+        if (!replacingPayment || !summary) {
+            return [];
+        }
+
+        return (
+            summary.allClientsForPayment.find(
+                (client) => client.id === replacingPayment.clientId,
+            )?.serviceRecords ?? []
+        );
+    }, [replacingPayment, summary]);
+
+    const handleCopyIntakeLink = async () => {
+        if (!summary?.publicIntakeUrl || !navigator.clipboard) {
+            return;
+        }
+
+        await navigator.clipboard.writeText(summary.publicIntakeUrl);
+        setCopiedLink(true);
+        window.setTimeout(() => setCopiedLink(false), 2000);
+    };
+
+    if (!hasOrganization || !summary) {
+        return (
+            <>
+                <Head title="Dashboard" />
+                <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>No active workspace</CardTitle>
+                            <CardDescription>
+                                Your account is not assigned to an organization
+                                yet. Contact an administrator to get added.
+                            </CardDescription>
+                        </CardHeader>
+                    </Card>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
+
+            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                            Daily Desk Summary
+                        </h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            {organization?.name ?? 'Workspace'} —{' '}
+                            <span className="tabular-nums">
+                                {summary.todayLabel}
+                            </span>
+                        </p>
                     </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-                    </div>
-                    <div className="relative aspect-video overflow-hidden rounded-xl border border-sidebar-border/70 dark:border-sidebar-border">
-                        <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        {summary.publicIntakeUrl && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleCopyIntakeLink}
+                            >
+                                {copiedLink ? (
+                                    <Check aria-hidden="true" />
+                                ) : (
+                                    <Copy aria-hidden="true" />
+                                )}
+                                <span>
+                                    {copiedLink
+                                        ? 'Copied Intake URL'
+                                        : 'Copy Public Intake Link'}
+                                </span>
+                            </Button>
+                        )}
+
+                        <Button asChild variant="outline">
+                            <Link href={clientsIndex()} prefetch>
+                                <Users aria-hidden="true" />
+                                <span>{labels.clients}</span>
+                            </Link>
+                        </Button>
+
+                        <Button
+                            type="button"
+                            onClick={() => setRecordPaymentOpen(true)}
+                        >
+                            <Plus aria-hidden="true" />
+                            <span>Record Payment</span>
+                        </Button>
                     </div>
                 </div>
-                <div className="relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border border-sidebar-border/70 md:min-h-min dark:border-sidebar-border">
-                    <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <Card className="gap-3">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Today’s Check-Ins
+                            </CardTitle>
+                            <ClipboardList
+                                aria-hidden="true"
+                                className="size-4 text-muted-foreground"
+                            />
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            <div className="text-3xl font-semibold tracking-tight tabular-nums">
+                                {summary.todaySubmissionsCount}
+                            </div>
+                            {summary.unlinkedIntakeCount > 0 ? (
+                                <Link
+                                    href={clientsIndex()}
+                                    prefetch
+                                    className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-foreground underline-offset-4 hover:underline"
+                                >
+                                    <Badge
+                                        variant="secondary"
+                                        className="tabular-nums"
+                                    >
+                                        {summary.unlinkedIntakeCount} unlinked
+                                    </Badge>
+                                    <span>Review in {labels.clients}</span>
+                                </Link>
+                            ) : (
+                                <p className="text-xs text-muted-foreground">
+                                    All intake responses are linked
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card className="gap-3">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Today’s {labels.serviceRecords}
+                            </CardTitle>
+                            <Stethoscope
+                                aria-hidden="true"
+                                className="size-4 text-muted-foreground"
+                            />
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-2">
+                            <div className="text-3xl font-semibold tracking-tight tabular-nums">
+                                {summary.todayServiceRecordsCount}
+                            </div>
+                            <Link
+                                href={clientsIndex()}
+                                prefetch
+                                className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                            >
+                                Open {labels.clients.toLowerCase()} to log more
+                            </Link>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="gap-3">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Confirmed Received Today
+                            </CardTitle>
+                            <Wallet
+                                aria-hidden="true"
+                                className="size-4 text-muted-foreground"
+                            />
+                        </CardHeader>
+                        <CardContent className="flex flex-col gap-3">
+                            <div>
+                                <div className="text-3xl font-semibold tracking-tight tabular-nums">
+                                    {formatMinorAmount(
+                                        summary.confirmedTotalMinor,
+                                        summary.currency,
+                                    )}
+                                </div>
+                                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                    {summary.confirmedCount}{' '}
+                                    {summary.confirmedCount === 1
+                                        ? 'confirmed payment'
+                                        : 'confirmed payments'}
+                                </p>
+                            </div>
+
+                            <div className="space-y-1 border-t pt-2.5 text-xs">
+                                {summary.byMethod.map((item) => (
+                                    <div
+                                        key={item.key}
+                                        className="flex items-center justify-between gap-2"
+                                    >
+                                        <span className="text-muted-foreground">
+                                            {item.label}
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatMinorAmount(
+                                                item.totalMinor,
+                                                summary.currency,
+                                            )}
+                                        </span>
+                                    </div>
+                                ))}
+
+                                {summary.pendingCount > 0 && (
+                                    <div className="flex items-center justify-between gap-2 border-t pt-1.5 text-muted-foreground">
+                                        <span>
+                                            Pending ({summary.pendingCount})
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatMinorAmount(
+                                                summary.pendingTotalMinor,
+                                                summary.currency,
+                                            )}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between gap-3">
+                            <div>
+                                <CardTitle>Today’s Payment Ledger</CardTitle>
+                                <CardDescription>
+                                    Confirmed today, pending confirmation, or
+                                    updated today
+                                </CardDescription>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setRecordPaymentOpen(true)}
+                            >
+                                <Plus aria-hidden="true" />
+                                <span>Add</span>
+                            </Button>
+                        </CardHeader>
+                        <CardContent>
+                            <PaymentLedgerList
+                                payments={summary.todayPayments}
+                                showClientLink
+                                emptyMessage="No payments recorded or pending today."
+                                onConfirm={setConfirmingPayment}
+                                onReplace={setReplacingPayment}
+                                onVoid={setVoidingPayment}
+                            />
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between gap-3">
+                            <div>
+                                <CardTitle>Recent Check-Ins</CardTitle>
+                                <CardDescription>
+                                    Latest signed intake submissions
+                                </CardDescription>
+                            </div>
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href={clientsIndex()} prefetch>
+                                    View all
+                                </Link>
+                            </Button>
+                        </CardHeader>
+                        <CardContent>
+                            {summary.recentSubmissions.length === 0 ? (
+                                <p className="py-6 text-center text-sm text-muted-foreground">
+                                    No intake submissions yet.
+                                </p>
+                            ) : (
+                                <ul className="divide-y">
+                                    {summary.recentSubmissions.map(
+                                        (submission) => (
+                                            <li
+                                                key={submission.id}
+                                                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <p className="truncate text-sm font-medium text-foreground">
+                                                            {submission
+                                                                .suggestedClient
+                                                                .displayName ||
+                                                                submission.signerName ||
+                                                                'Unnamed Respondent'}
+                                                        </p>
+                                                        <Badge
+                                                            variant={
+                                                                submission.linkedClient
+                                                                    ? 'secondary'
+                                                                    : 'outline'
+                                                            }
+                                                        >
+                                                            {submission.linkedClient
+                                                                ? 'Linked'
+                                                                : 'Needs Link'}
+                                                        </Badge>
+                                                    </div>
+                                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                                        <FormattedTimestamp
+                                                            iso={
+                                                                submission.submittedAt
+                                                            }
+                                                            className="tabular-nums"
+                                                        />
+                                                        {submission.linkedClient
+                                                            ? ` — ${submission.linkedClient.displayName}`
+                                                            : ''}
+                                                    </p>
+                                                </div>
+
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        setActiveSubmission(
+                                                            submission,
+                                                        )
+                                                    }
+                                                >
+                                                    Inspect
+                                                </Button>
+                                            </li>
+                                        ),
+                                    )}
+                                </ul>
+                            )}
+                        </CardContent>
+                    </Card>
                 </div>
             </div>
+
+            <PaymentFormDialog
+                open={recordPaymentOpen}
+                onOpenChange={setRecordPaymentOpen}
+                currency={summary.currency}
+                defaultPaidAtLocal={summary.defaultPaidAtLocal}
+                clients={summary.allClientsForPayment}
+            />
+
+            <ConfirmPaymentDialog
+                payment={confirmingPayment}
+                defaultPaidAtLocal={summary.defaultPaidAtLocal}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setConfirmingPayment(null);
+                    }
+                }}
+            />
+
+            <ReplacePaymentDialog
+                payment={replacingPayment}
+                serviceRecords={replaceServiceRecords}
+                defaultPaidAtLocal={summary.defaultPaidAtLocal}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setReplacingPayment(null);
+                    }
+                }}
+            />
+
+            <VoidPaymentDialog
+                payment={voidingPayment}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setVoidingPayment(null);
+                    }
+                }}
+            />
+
+            <IntakeSubmissionDrawer
+                submission={activeSubmission}
+                open={activeSubmission !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setActiveSubmission(null);
+                    }
+                }}
+                linkableClients={summary.linkableClients}
+                onCreateAndLink={(submission) => {
+                    setPrefillSubmission(submission);
+                    setCreateClientOpen(true);
+                }}
+            />
+
+            <ClientFormDialog
+                open={createClientOpen}
+                onOpenChange={setCreateClientOpen}
+                fromSubmission={prefillSubmission}
+            />
         </>
     );
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-        },
-    ],
-};

@@ -6,6 +6,7 @@ import {
     update as updateClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { DentalClientFields } from '@/Components/Modules/Dental/DentalClientFields';
+import { Button } from '@/Components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -14,7 +15,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/Components/ui/dialog';
-import { useWorkspaceOrganization } from '@/Layouts/WorkspaceLayout';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type { ClientDetail, IntakeSubmissionItem, MetadataMap } from '@/types';
 
 type ClientFormDialogProps = {
@@ -106,24 +109,21 @@ export function ClientFormDialog({
         });
     };
 
-    const inputClass =
-        'min-h-12 w-full rounded-xl border border-[#C5D3D0] bg-white px-3.5 py-2.5 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#101817] dark:text-[#ECF3F2]';
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain border-[#DCE4E2] bg-white sm:max-w-2xl dark:border-[#243331] dark:bg-[#131C1B]">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-2xl">
                 <DialogHeader>
-                    <DialogTitle className="text-xl font-semibold text-[#10201E] dark:text-[#ECF3F2]">
+                    <DialogTitle>
                         {isEditing
                             ? `Edit ${labels.client}`
                             : fromSubmission
                               ? `Create ${labels.client} & Link Intake`
                               : `New ${labels.client}`}
                     </DialogTitle>
-                    <DialogDescription className="text-sm text-[#4E6360] dark:text-[#97ACA8]">
+                    <DialogDescription>
                         {fromSubmission
-                            ? `Details were prefilled from the walk-in intake response and will link automatically on save.`
-                            : `Save contact information to manage service history and signed intake records.`}
+                            ? 'Details were prefilled from the walk-in intake response and will link automatically on save.'
+                            : 'Save contact information to manage service history and signed intake records.'}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -133,19 +133,13 @@ export function ClientFormDialog({
                     className="flex flex-col gap-5"
                 >
                     <div className="flex flex-col gap-1.5">
-                        <label
-                            htmlFor="client-display-name"
-                            className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                        >
+                        <Label htmlFor="client-display-name">
                             Full Name
-                            <span
-                                aria-hidden="true"
-                                className="ml-1 text-[#B91C1C] dark:text-red-400"
-                            >
+                            <span aria-hidden="true" className="text-destructive">
                                 *
                             </span>
-                        </label>
-                        <input
+                        </Label>
+                        <Input
                             id="client-display-name"
                             name="display_name"
                             type="text"
@@ -159,10 +153,10 @@ export function ClientFormDialog({
                             onChange={(event) =>
                                 setData('display_name', event.target.value)
                             }
-                            className={inputClass}
+                            className="h-10"
                         />
                         {errors.display_name && (
-                            <p className="text-sm text-[#B91C1C] dark:text-red-400">
+                            <p className="text-sm text-destructive">
                                 {errors.display_name}
                             </p>
                         )}
@@ -170,13 +164,8 @@ export function ClientFormDialog({
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="client-phone"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
-                                Mobile / Phone
-                            </label>
-                            <input
+                            <Label htmlFor="client-phone">Mobile / Phone</Label>
+                            <Input
                                 id="client-phone"
                                 name="phone"
                                 type="tel"
@@ -188,23 +177,18 @@ export function ClientFormDialog({
                                 onChange={(event) =>
                                     setData('phone', event.target.value)
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                             {errors.phone && (
-                                <p className="text-sm text-[#B91C1C] dark:text-red-400">
+                                <p className="text-sm text-destructive">
                                     {errors.phone}
                                 </p>
                             )}
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="client-email"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
-                                Email
-                            </label>
-                            <input
+                            <Label htmlFor="client-email">Email</Label>
+                            <Input
                                 id="client-email"
                                 name="email"
                                 type="email"
@@ -216,10 +200,10 @@ export function ClientFormDialog({
                                 onChange={(event) =>
                                     setData('email', event.target.value)
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                             {errors.email && (
-                                <p className="text-sm text-[#B91C1C] dark:text-red-400">
+                                <p className="text-sm text-destructive">
                                     {errors.email}
                                 </p>
                             )}
@@ -243,25 +227,21 @@ export function ClientFormDialog({
                         />
                     )}
 
-                    <DialogFooter className="gap-2.5 pt-2">
-                        <button
+                    <DialogFooter className="gap-2 pt-2">
+                        <Button
                             type="button"
+                            variant="outline"
                             onClick={() => onOpenChange(false)}
                             disabled={processing}
-                            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-xl border border-[#C5D3D0] bg-white px-4 py-2.5 text-sm font-medium text-[#10201E] transition-colors hover:bg-[#F2F6F5] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
                         >
                             Cancel
-                        </button>
+                        </Button>
 
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            className="inline-flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0D655E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-65 dark:bg-teal-600 dark:hover:bg-teal-500"
-                        >
+                        <Button type="submit" disabled={processing}>
                             {processing && (
                                 <Loader2
                                     aria-hidden="true"
-                                    className="size-4 animate-spin"
+                                    className="animate-spin"
                                 />
                             )}
                             <span>
@@ -273,7 +253,7 @@ export function ClientFormDialog({
                                         ? `Save & Link ${labels.client}`
                                         : `Create ${labels.client}`}
                             </span>
-                        </button>
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

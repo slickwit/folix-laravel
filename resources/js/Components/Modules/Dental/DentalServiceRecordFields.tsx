@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Button } from '@/Components/ui/button';
+import { Label } from '@/Components/ui/label';
 import type { MetadataMap } from '@/types';
 import {
     type DentalServiceRecordMetadata,
@@ -58,10 +60,10 @@ function ToothQuadrantRow({
                 aria-pressed={selected}
                 aria-label={`Tooth ${tooth}`}
                 onClick={() => onToggle(tooth)}
-                className={`flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-lg border text-xs font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none sm:size-10 ${
+                className={`flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-10 ${
                     selected
-                        ? 'border-[#0F766E] bg-[#0F766E] text-white shadow-xs dark:border-teal-400 dark:bg-teal-600'
-                        : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#EFF5F3] dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2] dark:hover:bg-[#1C2A28]'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-xs'
+                        : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
                 }`}
             >
                 {tooth}
@@ -71,7 +73,7 @@ function ToothQuadrantRow({
 
     return (
         <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-[#4E6360] dark:text-[#97ACA8]">
+            <span className="text-xs font-medium text-muted-foreground">
                 {leftLabel}
             </span>
 
@@ -82,7 +84,7 @@ function ToothQuadrantRow({
 
                 <div
                     aria-hidden="true"
-                    className="h-7 w-0.5 shrink-0 bg-[#0F766E]/40 dark:bg-teal-400/40"
+                    className="h-7 w-px shrink-0 bg-border"
                 />
 
                 <div className="flex items-center gap-1">
@@ -151,20 +153,14 @@ export function DentalServiceRecordFields({
     };
 
     return (
-        <div className="flex flex-col gap-5 rounded-xl border border-[#DCE4E2] bg-[#F8FAFA] p-4 sm:p-5 dark:border-[#243331] dark:bg-[#101817]">
+        <div className="flex flex-col gap-5 rounded-lg border bg-muted/30 p-4 sm:p-5">
             <div className="flex flex-col gap-1.5">
-                <label
-                    htmlFor="dental-procedure"
-                    className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                >
+                <Label htmlFor="dental-procedure">
                     Dental Procedure
-                    <span
-                        aria-hidden="true"
-                        className="ml-1 text-[#B91C1C] dark:text-red-400"
-                    >
+                    <span aria-hidden="true" className="text-destructive">
                         *
                     </span>
-                </label>
+                </Label>
 
                 <select
                     id="dental-procedure"
@@ -177,21 +173,17 @@ export function DentalServiceRecordFields({
                             config.procedures[procedure] ?? undefined,
                         );
                     }}
-                    className="min-h-12 w-full rounded-xl border border-[#C5D3D0] bg-white px-3.5 py-2.5 text-base text-[#10201E] transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                     {Object.entries(config.procedures).map(([key, label]) => (
-                        <option
-                            key={key}
-                            value={key}
-                            className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                        >
+                        <option key={key} value={key}>
                             {label}
                         </option>
                     ))}
                 </select>
 
                 {errors['metadata.dental.procedure'] && (
-                    <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                    <p className="text-xs text-destructive">
                         {errors['metadata.dental.procedure']}
                     </p>
                 )}
@@ -200,10 +192,10 @@ export function DentalServiceRecordFields({
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <p className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                        <p className="text-sm font-medium text-foreground">
                             FDI Tooth Chart
                         </p>
-                        <p className="text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                        <p className="text-xs text-muted-foreground">
                             Tap treated teeth (optional for full-mouth visits)
                         </p>
                     </div>
@@ -211,7 +203,7 @@ export function DentalServiceRecordFields({
                     <div
                         role="group"
                         aria-label="Dentition chart type"
-                        className="inline-flex rounded-xl border border-[#C5D3D0] bg-white p-0.5 dark:border-[#2D403D] dark:bg-[#131C1B]"
+                        className="inline-flex rounded-md border bg-muted p-0.5"
                     >
                         {(
                             [
@@ -224,10 +216,10 @@ export function DentalServiceRecordFields({
                                 type="button"
                                 aria-pressed={dentition === tab}
                                 onClick={() => setDentition(tab)}
-                                className={`min-h-8 touch-manipulation rounded-lg px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none ${
+                                className={`min-h-8 touch-manipulation rounded-sm px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                     dentition === tab
-                                        ? 'bg-[#0F766E] text-white dark:bg-teal-600'
-                                        : 'text-[#4E6360] hover:text-[#10201E] dark:text-[#97ACA8] dark:hover:text-[#ECF3F2]'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground'
                                 }`}
                             >
                                 {label}
@@ -273,25 +265,27 @@ export function DentalServiceRecordFields({
                 )}
 
                 {current.teeth.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs dark:bg-[#131C1B]">
-                        <span className="font-medium text-[#10201E] tabular-nums dark:text-[#ECF3F2]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2 text-xs">
+                        <span className="font-medium text-foreground tabular-nums">
                             Selected teeth: {current.teeth.join(', ')}
                         </span>
-                        <button
+                        <Button
                             type="button"
+                            variant="link"
+                            size="sm"
                             onClick={() =>
                                 commit({ teeth: [], surfaces: [] })
                             }
-                            className="font-medium text-[#0F766E] hover:underline focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:text-teal-400"
+                            className="h-auto p-0 text-xs"
                         >
                             Clear Teeth
-                        </button>
+                        </Button>
                     </div>
                 )}
             </div>
 
             <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                <span className="text-sm font-medium text-foreground">
                     Tooth Surfaces
                 </span>
 
@@ -306,18 +300,18 @@ export function DentalServiceRecordFields({
                                 type="button"
                                 aria-pressed={selected}
                                 onClick={() => toggleSurface(surface)}
-                                className={`inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none ${
+                                className={`inline-flex min-h-9 touch-manipulation items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                     selected
-                                        ? 'border-[#0F766E] bg-[#0F766E] text-white dark:border-teal-400 dark:bg-teal-600'
-                                        : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#EFF5F3] dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]'
+                                        ? 'border-primary bg-primary text-primary-foreground'
+                                        : 'border-input bg-background text-foreground hover:bg-accent'
                                 }`}
                             >
                                 <span className="font-semibold">{surface}</span>
                                 <span
                                     className={
                                         selected
-                                            ? 'text-white/85'
-                                            : 'text-[#4E6360] dark:text-[#97ACA8]'
+                                            ? 'text-primary-foreground/80'
+                                            : 'text-muted-foreground'
                                     }
                                 >
                                     {fullName}
@@ -329,12 +323,7 @@ export function DentalServiceRecordFields({
             </div>
 
             <div className="flex flex-col gap-1.5">
-                <label
-                    htmlFor="dental-findings"
-                    className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                >
-                    Chairside Findings
-                </label>
+                <Label htmlFor="dental-findings">Chairside Findings</Label>
                 <textarea
                     id="dental-findings"
                     name="dental_findings"
@@ -350,7 +339,7 @@ export function DentalServiceRecordFields({
                                     : event.target.value,
                         })
                     }
-                    className="w-full rounded-xl border border-[#C5D3D0] bg-white px-3.5 py-2.5 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
             </div>
         </div>

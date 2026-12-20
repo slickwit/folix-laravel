@@ -69,7 +69,35 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, verticalConfig: ?array<string, mixed>}
+     * @return array<string, string>
+     */
+    public static function paymentMethodsFor(Organization $organization): array
+    {
+        $metadata = $organization->metadata ?? [];
+        $raw = is_array($metadata['payment_methods'] ?? null) ? $metadata['payment_methods'] : [];
+        $methods = [];
+
+        foreach ($raw as $key => $label) {
+            if (is_string($key) && trim($key) !== '' && is_string($label) && trim($label) !== '') {
+                $methods[trim($key)] = trim($label);
+            }
+        }
+
+        if ($methods !== []) {
+            return $methods;
+        }
+
+        return [
+            'cash' => 'Cash',
+            'gcash' => 'GCash',
+            'bank_transfer' => 'Bank transfer',
+            'card' => 'Card',
+            'other' => 'Other',
+        ];
+    }
+
+    /**
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(): ?array
     {
@@ -89,6 +117,7 @@ final class WorkspaceOrganization
             'defaultCurrency' => $organization->default_currency,
             'presetKey' => $presetKey,
             'labels' => self::labelsFor($organization),
+            'paymentMethods' => self::paymentMethodsFor($organization),
             'verticalConfig' => $presetKey === DentalPreset::KEY ? [
                 'procedures' => DentalMetadata::PROCEDURES,
                 'surfaces' => DentalMetadata::SURFACES,

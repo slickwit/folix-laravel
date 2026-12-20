@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Requests\Workspace;
+
+use App\Models\Payment;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
+
+class VoidPaymentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'reason' => ['required', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'reason.required' => 'Provide a reason for voiding this payment.',
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $payment = $this->route('payment');
+
+                if ($payment instanceof Payment && $payment->status === Payment::STATUS_VOIDED) {
+                    $validator->errors()->add('payment', 'This payment is already voided.');
+                }
+            },
+        ];
+    }
+
+    public function reason(): string
+    {
+        return trim((string) $this->validated('reason'));
+    }
+}

@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { update as linkSubmissionClient } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionClientLinkController';
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
+import { Badge } from '@/Components/ui/badge';
+import { Button } from '@/Components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -18,8 +20,10 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/Components/ui/dialog';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
-import { useWorkspaceOrganization } from '@/Layouts/WorkspaceLayout';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type { IntakeSubmissionItem, LinkableClient } from '@/types';
 
 type IntakeSubmissionDrawerProps = {
@@ -85,40 +89,37 @@ export function IntakeSubmissionDrawer({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[92dvh] overflow-y-auto overscroll-contain border-[#DCE4E2] bg-white sm:max-w-2xl dark:border-[#243331] dark:bg-[#131C1B]">
+            <DialogContent className="max-h-[92dvh] overflow-y-auto overscroll-contain sm:max-w-2xl">
                 <DialogHeader>
                     <div className="flex flex-wrap items-center gap-2">
-                        <DialogTitle className="text-xl font-semibold text-[#10201E] dark:text-[#ECF3F2]">
+                        <DialogTitle>
                             {submission.suggestedClient.displayName ||
                                 labels.intakeSubmission}
                         </DialogTitle>
 
                         {submission.versionNumber && (
-                            <span className="rounded-md border border-[#DCE4E2] bg-[#F2F6F5] px-2 py-0.5 text-xs font-medium text-[#0F766E] tabular-nums dark:border-[#2D403D] dark:bg-[#1C2A28] dark:text-teal-300">
+                            <Badge variant="secondary" className="tabular-nums">
                                 {submission.formName} v
                                 {submission.versionNumber}
-                            </span>
+                            </Badge>
                         )}
                     </div>
 
-                    <DialogDescription className="text-sm text-[#4E6360] dark:text-[#97ACA8]">
+                    <DialogDescription>
                         Submitted{' '}
                         <FormattedTimestamp
                             iso={submission.submittedAt}
-                            className="font-medium text-[#10201E] tabular-nums dark:text-[#ECF3F2]"
+                            className="font-medium text-foreground tabular-nums"
                         />{' '}
                         — immutable snapshot preserved as shown at check-in.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="flex flex-col gap-5">
-                    <div className="rounded-xl border border-[#DCE4E2] bg-[#F8FAFA] p-4 dark:border-[#243331] dark:bg-[#101817]">
+                    <div className="rounded-lg border bg-muted/40 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-[#10201E] dark:text-[#ECF3F2]">
-                                <Link2
-                                    aria-hidden="true"
-                                    className="size-4 text-[#0F766E] dark:text-teal-400"
-                                />
+                            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                                <Link2 aria-hidden="true" className="size-4" />
                                 <span>
                                     {submission.linkedClient
                                         ? `Linked ${labels.client}: `
@@ -130,7 +131,7 @@ export function IntakeSubmissionDrawer({
                                             submission.linkedClient.id,
                                         )}
                                         onClick={() => onOpenChange(false)}
-                                        className="text-[#0F766E] underline-offset-2 hover:underline dark:text-teal-400"
+                                        className="underline underline-offset-2 hover:text-primary"
                                     >
                                         {submission.linkedClient.displayName}
                                     </Link>
@@ -138,22 +139,19 @@ export function IntakeSubmissionDrawer({
                             </div>
 
                             {!submission.linkedClient && onCreateAndLink && (
-                                <button
+                                <Button
                                     type="button"
+                                    size="sm"
                                     onClick={() => {
                                         onOpenChange(false);
                                         onCreateAndLink(submission);
                                     }}
-                                    className="inline-flex min-h-10 touch-manipulation items-center gap-1.5 rounded-xl bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0D655E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:bg-teal-600"
                                 >
-                                    <UserPlus
-                                        aria-hidden="true"
-                                        className="size-3.5"
-                                    />
+                                    <UserPlus aria-hidden="true" />
                                     <span>
-                                        Create & Link New {labels.client}
+                                        Create &amp; Link New {labels.client}
                                     </span>
-                                </button>
+                                </Button>
                             )}
                         </div>
 
@@ -161,17 +159,17 @@ export function IntakeSubmissionDrawer({
                             onSubmit={handleLinkSubmit}
                             className="mt-3 flex flex-col gap-2.5"
                         >
-                            <label
+                            <Label
                                 htmlFor="link-client-select"
-                                className="text-xs font-medium text-[#4E6360] dark:text-[#97ACA8]"
+                                className="text-xs text-muted-foreground"
                             >
                                 {submission.linkedClient
                                     ? `Re-link to a different active ${labels.client}`
                                     : `Or link to an existing active ${labels.client}`}
-                            </label>
+                            </Label>
 
                             {linkableClients.length > 8 && (
-                                <input
+                                <Input
                                     type="search"
                                     aria-label={`Filter ${labels.clients}`}
                                     autoComplete="off"
@@ -180,7 +178,7 @@ export function IntakeSubmissionDrawer({
                                     onChange={(event) =>
                                         setClientFilter(event.target.value)
                                     }
-                                    className="min-h-10 w-full rounded-xl border border-[#C5D3D0] bg-white px-3 py-1.5 text-sm text-[#10201E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
+                                    className="h-9"
                                 />
                             )}
 
@@ -192,19 +190,15 @@ export function IntakeSubmissionDrawer({
                                     onChange={(event) =>
                                         setData('client_id', event.target.value)
                                     }
-                                    className="min-h-11 flex-1 rounded-xl border border-[#C5D3D0] bg-white px-3 py-2 text-base text-[#10201E] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
+                                    className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 >
-                                    <option
-                                        value=""
-                                        className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                    >
+                                    <option value="">
                                         Select {labels.client.toLowerCase()}…
                                     </option>
                                     {filteredClients.map((client) => (
                                         <option
                                             key={client.id}
                                             value={client.id}
-                                            className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
                                         >
                                             {client.displayName}
                                             {client.phone
@@ -214,20 +208,21 @@ export function IntakeSubmissionDrawer({
                                     ))}
                                 </select>
 
-                                <button
+                                <Button
                                     type="submit"
+                                    variant="outline"
+                                    className="h-10 shrink-0"
                                     disabled={
                                         processing ||
                                         data.client_id === '' ||
                                         data.client_id ===
                                             (submission.linkedClient?.id ?? '')
                                     }
-                                    className="inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center gap-1.5 rounded-xl border border-[#0F766E] bg-white px-4 py-2 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-[#F2F6F5] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45 dark:border-teal-500 dark:bg-[#131C1B] dark:text-teal-300"
                                 >
                                     {processing && (
                                         <Loader2
                                             aria-hidden="true"
-                                            className="size-4 animate-spin"
+                                            className="animate-spin"
                                         />
                                     )}
                                     <span>
@@ -235,32 +230,32 @@ export function IntakeSubmissionDrawer({
                                             ? 'Update Link'
                                             : `Link ${labels.client}`}
                                     </span>
-                                </button>
+                                </Button>
                             </div>
 
                             {errors.client_id && (
-                                <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                                <p className="text-xs text-destructive">
                                     {errors.client_id}
                                 </p>
                             )}
                         </form>
 
                         {submission.linkHistory.length > 0 && (
-                            <div className="mt-3 border-t border-[#DCE4E2] pt-3 dark:border-[#243331]">
-                                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[#4E6360] dark:text-[#97ACA8]">
+                            <div className="mt-3 border-t pt-3">
+                                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                                     <History
                                         aria-hidden="true"
                                         className="size-3.5"
                                     />
                                     <span>Link Audit History</span>
                                 </p>
-                                <ul className="flex flex-col gap-1 text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                                <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
                                     {submission.linkHistory.map((entry) => (
                                         <li key={entry.id}>
                                             {entry.previousClientName
                                                 ? `Moved from ${entry.previousClientName} to `
                                                 : 'Linked to '}
-                                            <strong className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                                            <strong className="font-medium text-foreground">
                                                 {entry.clientName ?? 'record'}
                                             </strong>{' '}
                                             by {entry.changedByName} on{' '}
@@ -277,9 +272,9 @@ export function IntakeSubmissionDrawer({
                     {submission.sections.map((section) => (
                         <section
                             key={section.key}
-                            className="rounded-xl border border-[#DCE4E2] bg-white p-4 dark:border-[#243331] dark:bg-[#131C1B]"
+                            className="rounded-lg border bg-card p-4"
                         >
-                            <h3 className="mb-3 text-sm font-semibold text-[#10201E] dark:text-[#ECF3F2]">
+                            <h3 className="mb-3 text-sm font-semibold text-foreground">
                                 {section.title}
                             </h3>
 
@@ -289,10 +284,10 @@ export function IntakeSubmissionDrawer({
                                         key={item.key}
                                         className="flex flex-col gap-0.5"
                                     >
-                                        <dt className="text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                                        <dt className="text-xs text-muted-foreground">
                                             {item.label}
                                         </dt>
-                                        <dd className="text-sm font-medium break-words text-[#10201E] dark:text-[#ECF3F2]">
+                                        <dd className="text-sm font-medium break-words text-foreground">
                                             {item.displayValue}
                                         </dd>
                                     </div>
@@ -303,28 +298,28 @@ export function IntakeSubmissionDrawer({
 
                     {(submission.consentSnapshot ||
                         submission.hasSignatureRecord) && (
-                        <section className="rounded-xl border border-[#DCE4E2] bg-[#F2F6F5]/75 p-4 dark:border-[#243331] dark:bg-[#101817]">
+                        <section className="rounded-lg border bg-muted/40 p-4">
                             <div className="mb-2.5 flex items-center gap-2">
                                 <ShieldCheck
                                     aria-hidden="true"
-                                    className="size-4 text-[#0F766E] dark:text-teal-400"
+                                    className="size-4"
                                 />
-                                <h3 className="text-sm font-semibold text-[#10201E] dark:text-[#ECF3F2]">
+                                <h3 className="text-sm font-semibold text-foreground">
                                     Signed Consent Snapshot
                                 </h3>
                             </div>
 
                             {submission.consentSnapshot && (
-                                <p className="rounded-lg border border-[#DCE4E2] bg-white p-3.5 text-xs leading-relaxed text-[#243735] dark:border-[#243331] dark:bg-[#131C1B] dark:text-[#D5E2DF]">
+                                <p className="rounded-md border bg-background p-3.5 text-xs leading-relaxed text-foreground/90">
                                     {submission.consentSnapshot.text}
                                 </p>
                             )}
 
-                            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#4E6360] dark:text-[#97ACA8]">
+                            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
                                 {submission.signerName && (
                                     <span>
                                         Signed by:{' '}
-                                        <strong className="font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                                        <strong className="font-medium text-foreground">
                                             {submission.signerName}
                                         </strong>
                                         {submission.signerRelationship
@@ -346,7 +341,7 @@ export function IntakeSubmissionDrawer({
 
                             {submission.hasSignatureImage &&
                             !signatureFailed ? (
-                                <div className="mt-3 overflow-hidden rounded-xl border border-[#C5D3D0] bg-white p-3 dark:border-[#2D403D]">
+                                <div className="mt-3 overflow-hidden rounded-md border bg-white p-3">
                                     <img
                                         src={showSignature.url(submission.id)}
                                         alt={`Signature of ${submission.signerName ?? 'respondent'}`}
@@ -358,7 +353,7 @@ export function IntakeSubmissionDrawer({
                                     />
                                 </div>
                             ) : submission.hasSignatureRecord ? (
-                                <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#0F766E]/25 bg-white px-3 py-2 text-xs font-medium text-[#0F766E] dark:border-teal-500/35 dark:bg-[#131C1B] dark:text-teal-300">
+                                <div className="mt-3 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-xs font-medium text-foreground">
                                     <FileCheck2
                                         aria-hidden="true"
                                         className="size-4"

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\PaymentFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ use LogicException;
 
 class Payment extends Model
 {
+    /** @use HasFactory<PaymentFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
     public const STATUS_PENDING = 'pending';
@@ -49,6 +51,9 @@ class Payment extends Model
         'metadata',
     ];
 
+    /**
+     * @return array{amount_minor: 'integer', paid_at: 'datetime', voided_at: 'datetime', metadata: 'array'}
+     */
     protected function casts(): array
     {
         return [
@@ -107,7 +112,7 @@ class Payment extends Model
             throw new LogicException('A payment amount must be a positive integer in minor units.');
         }
 
-        if (! is_string($this->currency) || ! preg_match('/^[A-Z]{3}$/', $this->currency)) {
+        if (! preg_match('/^[A-Z]{3}$/', $this->currency)) {
             throw new LogicException('A payment requires a three letter currency code.');
         }
 
@@ -134,6 +139,9 @@ class Payment extends Model
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function applyTransition(string $status, array $attributes = []): void
     {
         $allowed = match ($this->status) {
@@ -155,10 +163,13 @@ class Payment extends Model
         }
     }
 
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
     private function transitionTo(string $status, array $attributes = []): void
     {
         DB::transaction(function () use ($status, $attributes): void {
-            $payment = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $payment = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
             $payment->applyTransition($status, $attributes);
         });
 
@@ -189,6 +200,9 @@ class Payment extends Model
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $changes
+     */
     public function correct(array $changes, User $actor, string $reason): self
     {
         if (! $actor->exists || blank($reason) || array_diff(array_keys($changes), self::CORRECTABLE) !== []) {
@@ -196,7 +210,7 @@ class Payment extends Model
         }
 
         $replacement = DB::transaction(function () use ($changes, $actor, $reason): self {
-            $payment = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $payment = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
 
             if ($payment->status !== self::STATUS_CONFIRMED) {
                 throw new LogicException('Only confirmed payments can be corrected.');
@@ -228,26 +242,41 @@ class Payment extends Model
         return $replacement;
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * @return BelongsTo<ServiceRecord, $this>
+     */
     public function serviceRecord(): BelongsTo
     {
         return $this->belongsTo(ServiceRecord::class);
     }
 
+    /**
+     * @return BelongsTo<self, $this>
+     */
     public function replaces(): BelongsTo
     {
         return $this->belongsTo(self::class, 'replaces_payment_id');
     }
 
+    /**
+     * @return HasOne<self, $this>
+     */
     public function replacement(): HasOne
     {
         return $this->hasOne(self::class, 'replaces_payment_id');
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function voidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');

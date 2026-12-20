@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Payment;
+
+/**
+ * Serialize Payment records and convert major currency inputs into integer minor units.
+ */
+final class PaymentPresenter
+{
+    /**
+     * @param  array<string, string>  $methodLabels
+     * @return array{id: string, clientId: string, clientName: ?string, serviceRecordId: ?string, serviceRecordTitle: ?string, amountMinor: int, amountFormatted: string, currency: string, method: string, methodLabel: string, payerType: ?string, payerName: ?string, status: string, providerReference: ?string, paidAt: ?string, paidAtLocal: ?string, createdAt: ?string, replacesPaymentId: ?string, voidedAt: ?string, voidedByName: ?string, voidReason: ?string}
+     */
+    public static function toArray(Payment $payment, string $timezone, array $methodLabels): array
+    {
+        $client = $payment->relationLoaded('client') ? $payment->client : null;
+        $serviceRecord = $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord : null;
+
+        return [
+            'id' => $payment->id,
+            'clientId' => $payment->client_id,
+            'clientName' => $client?->display_name,
+            'serviceRecordId' => $payment->service_record_id,
+            'serviceRecordTitle' => $serviceRecord?->title,
+            'amountMinor' => $payment->amount_minor,
+            'amountFormatted' => number_format($payment->amount_minor / 100, 2, '.', ''),
+            'currency' => $payment->currency,
+            'method' => $payment->method,
+            'methodLabel' => $methodLabels[$payment->method] ?? ucfirst(str_replace('_', ' ', $payment->method)),
+            'payerType' => $payment->payer_type,
+            'payerName' => $payment->payer_name,
+            'status' => $payment->status,
+            'providerReference' => $payment->provider_reference,
+            'paidAt' => $payment->paid_at?->toIso8601String(),
+            'paidAtLocal' => $payment->paid_at?->setTimezone($timezone)->format('Y-m-d\TH:i'),
+            'createdAt' => $payment->created_at?->toIso8601String(),
+            'replacesPaymentId' => $payment->replaces_payment_id,
+            'voidedAt' => $payment->voided_at?->toIso8601String(),
+            'voidedByName' => $payment->voided_by_name,
+            'voidReason' => $payment->void_reason,
+        ];
+    }
+
+    /**
+     * Convert major currency units (e.g. "1500.50") to integer minor units (150050).
+     */
+    public static function parseAmountMinor(string|int|float $amount): int
+    {
+        return (int) round(((float) $amount) * 100);
+    }
+}

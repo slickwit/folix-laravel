@@ -4,8 +4,10 @@ use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
+use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
+use App\Http\Controllers\Workspace\PaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -20,7 +22,7 @@ Route::middleware('intake.form')->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::middleware('organization.active')
         ->prefix('workspace')
@@ -39,6 +41,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.store');
             Route::patch('clients/{client}/service-records/{serviceRecord}', [ClientServiceRecordController::class, 'update'])
                 ->name('clients.service-records.update');
+
+            Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
+            Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
+            Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
+            Route::post('payments/{payment}/replace', [PaymentController::class, 'replace'])->name('payments.replace');
 
             Route::patch('intake-submissions/{intakeSubmission}/client', [IntakeSubmissionClientLinkController::class, 'update'])
                 ->name('intake-submissions.link-client');

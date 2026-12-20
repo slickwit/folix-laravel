@@ -25,6 +25,7 @@ export type WorkspaceOrganizationProp = {
     defaultCurrency: string | null;
     presetKey: string | null;
     labels: WorkspaceLabels;
+    paymentMethods: Record<string, string>;
     verticalConfig: Record<string, unknown> | null;
 };
 
@@ -145,4 +146,68 @@ export type LinkableClient = {
     id: string;
     displayName: string;
     phone: string | null;
+};
+
+export type PaymentServiceRecordOption = {
+    id: string;
+    title: string;
+    occurredAt: string;
+};
+
+export type PaymentClientOption = {
+    id: string;
+    displayName: string;
+    phone: string | null;
+    isArchived: boolean;
+    serviceRecords: PaymentServiceRecordOption[];
+};
+
+export type PaymentItem = {
+    id: string;
+    clientId: string;
+    clientName: string | null;
+    serviceRecordId: string | null;
+    serviceRecordTitle: string | null;
+    amountMinor: number;
+    amountFormatted: string;
+    currency: string;
+    method: string;
+    methodLabel: string;
+    payerType: 'client' | 'third_party' | null;
+    payerName: string | null;
+    status: 'pending' | 'confirmed' | 'failed' | 'voided';
+    providerReference: string | null;
+    paidAt: string | null;
+    paidAtLocal: string | null;
+    createdAt: string | null;
+    replacesPaymentId: string | null;
+    voidedAt: string | null;
+    voidedByName: string | null;
+    voidReason: string | null;
+};
+
+export type DashboardMethodTotal = {
+    key: string;
+    label: string;
+    totalMinor: number;
+    count: number;
+};
+
+export type DashboardSummary = {
+    todayLabel: string;
+    currency: string;
+    defaultPaidAtLocal: string;
+    todaySubmissionsCount: number;
+    unlinkedIntakeCount: number;
+    todayServiceRecordsCount: number;
+    confirmedTotalMinor: number;
+    confirmedCount: number;
+    byMethod: DashboardMethodTotal[];
+    pendingTotalMinor: number;
+    pendingCount: number;
+    publicIntakeUrl: string | null;
+    recentSubmissions: IntakeSubmissionItem[];
+    todayPayments: PaymentItem[];
+    linkableClients: LinkableClient[];
+    allClientsForPayment: PaymentClientOption[];
 };

@@ -1,5 +1,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useState } from 'react';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
 import type { MetadataMap } from '@/types';
 import {
     type DentalClientMetadata,
@@ -15,6 +17,9 @@ type DentalClientFieldsProps = {
     onChange: (metadata: MetadataMap | null) => void;
     defaultExpanded?: boolean;
 };
+
+const selectClass =
+    'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50';
 
 export function DentalClientFields({
     metadata,
@@ -94,18 +99,15 @@ export function DentalClientFields({
         commit({ [field]: next });
     };
 
-    const inputClass =
-        'min-h-11 w-full rounded-xl border border-[#C5D3D0] bg-white px-3.5 py-2 text-base text-[#10201E] transition-colors placeholder:text-[#738A86] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:border-[#2D403D] dark:bg-[#101817] dark:text-[#ECF3F2]';
-
     return (
-        <div className="rounded-xl border border-[#DCE4E2] bg-[#F8FAFA] dark:border-[#243331] dark:bg-[#101817]/70">
+        <div className="rounded-lg border bg-muted/30">
             <button
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setExpanded((previous) => !previous)}
-                className="flex min-h-12 w-full touch-manipulation items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#10201E] transition-colors hover:bg-[#EFF5F3] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none dark:text-[#ECF3F2] dark:hover:bg-[#182422]"
+                className="flex min-h-11 w-full touch-manipulation items-center justify-between gap-3 rounded-lg px-4 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-                <span>Medical Alert, HMO & Emergency Details</span>
+                <span>Medical Alert, HMO &amp; Emergency Details</span>
                 {expanded ? (
                     <ChevronUp aria-hidden="true" className="size-4 shrink-0" />
                 ) : (
@@ -117,16 +119,11 @@ export function DentalClientFields({
             </button>
 
             {expanded && (
-                <div className="flex flex-col gap-5 border-t border-[#DCE4E2] p-4 sm:p-5 dark:border-[#243331]">
+                <div className="flex flex-col gap-5 border-t p-4 sm:p-5">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-birthdate"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
-                                Birthdate
-                            </label>
-                            <input
+                            <Label htmlFor="dental-birthdate">Birthdate</Label>
+                            <Input
                                 id="dental-birthdate"
                                 name="dental_birthdate"
                                 type="date"
@@ -140,22 +137,17 @@ export function DentalClientFields({
                                                 : event.target.value,
                                     })
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                             {errors['metadata.dental.birthdate'] && (
-                                <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                                <p className="text-xs text-destructive">
                                     {errors['metadata.dental.birthdate']}
                                 </p>
                             )}
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-sex"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
-                                Sex
-                            </label>
+                            <Label htmlFor="dental-sex">Sex</Label>
                             <select
                                 id="dental-sex"
                                 name="dental_sex"
@@ -172,38 +164,20 @@ export function DentalClientFields({
                                                 : null,
                                     });
                                 }}
-                                className={inputClass}
+                                className={selectClass}
                             >
-                                <option
-                                    value=""
-                                    className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                >
-                                    Not specified…
-                                </option>
-                                <option
-                                    value="female"
-                                    className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                >
-                                    Female
-                                </option>
-                                <option
-                                    value="male"
-                                    className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                >
-                                    Male
-                                </option>
+                                <option value="">Not specified…</option>
+                                <option value="female">Female</option>
+                                <option value="male">Male</option>
                             </select>
                         </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-hmo-provider"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-hmo-provider">
                                 HMO Provider
-                            </label>
+                            </Label>
                             <select
                                 id="dental-hmo-provider"
                                 name="dental_hmo_provider"
@@ -224,20 +198,11 @@ export function DentalClientFields({
                                                   },
                                     });
                                 }}
-                                className={inputClass}
+                                className={selectClass}
                             >
-                                <option
-                                    value=""
-                                    className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                >
-                                    None / Self-pay…
-                                </option>
+                                <option value="">None / Self-pay…</option>
                                 {config.hmoProviders.map((provider) => (
-                                    <option
-                                        key={provider}
-                                        value={provider}
-                                        className="bg-white text-[#10201E] dark:bg-[#131C1B] dark:text-[#ECF3F2]"
-                                    >
+                                    <option key={provider} value={provider}>
                                         {provider}
                                     </option>
                                 ))}
@@ -245,13 +210,10 @@ export function DentalClientFields({
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-hmo-member-id"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-hmo-member-id">
                                 HMO Member ID
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-hmo-member-id"
                                 name="dental_hmo_member_id"
                                 type="text"
@@ -274,13 +236,13 @@ export function DentalClientFields({
                                         },
                                     });
                                 }}
-                                className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                                className="h-10"
                             />
                         </div>
                     </div>
 
                     <fieldset className="flex flex-col gap-2">
-                        <legend className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                        <legend className="text-sm font-medium text-foreground">
                             Known Allergies
                         </legend>
                         <div className="flex flex-wrap gap-2">
@@ -291,10 +253,10 @@ export function DentalClientFields({
                                 return (
                                     <label
                                         key={allergy}
-                                        className={`inline-flex min-h-10 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] ${
+                                        className={`inline-flex min-h-9 cursor-pointer touch-manipulation items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-ring ${
                                             selected
-                                                ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#991B1B] dark:border-red-400 dark:bg-red-950/40 dark:text-red-200'
-                                                : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#F2F6F5] dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]'
+                                                ? 'border-destructive bg-destructive/10 text-destructive'
+                                                : 'border-input bg-background text-foreground hover:bg-accent'
                                         }`}
                                     >
                                         <input
@@ -306,7 +268,7 @@ export function DentalClientFields({
                                                     allergy,
                                                 )
                                             }
-                                            className="size-3.5 rounded accent-[#B91C1C]"
+                                            className="size-3.5 rounded accent-destructive"
                                         />
                                         <span>{allergy}</span>
                                     </label>
@@ -316,7 +278,7 @@ export function DentalClientFields({
                     </fieldset>
 
                     <fieldset className="flex flex-col gap-2">
-                        <legend className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]">
+                        <legend className="text-sm font-medium text-foreground">
                             Medical Conditions
                         </legend>
                         <div className="flex flex-wrap gap-2">
@@ -329,10 +291,10 @@ export function DentalClientFields({
                                 return (
                                     <label
                                         key={condition}
-                                        className={`inline-flex min-h-10 cursor-pointer touch-manipulation items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-[#0F766E] ${
+                                        className={`inline-flex min-h-9 cursor-pointer touch-manipulation items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-ring ${
                                             selected
-                                                ? 'border-[#0F766E] bg-[#0F766E]/10 text-[#10201E] dark:border-teal-500 dark:bg-teal-500/15 dark:text-[#ECF3F2]'
-                                                : 'border-[#C5D3D0] bg-white text-[#10201E] hover:bg-[#F2F6F5] dark:border-[#2D403D] dark:bg-[#131C1B] dark:text-[#ECF3F2]'
+                                                ? 'border-primary bg-primary text-primary-foreground'
+                                                : 'border-input bg-background text-foreground hover:bg-accent'
                                         }`}
                                     >
                                         <input
@@ -344,7 +306,7 @@ export function DentalClientFields({
                                                     condition,
                                                 )
                                             }
-                                            className="size-3.5 rounded accent-[#0F766E]"
+                                            className="size-3.5 rounded"
                                         />
                                         <span>{condition}</span>
                                     </label>
@@ -355,13 +317,10 @@ export function DentalClientFields({
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-other-allergies"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-other-allergies">
                                 Other Allergies
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-other-allergies"
                                 name="dental_other_allergies"
                                 type="text"
@@ -376,18 +335,15 @@ export function DentalClientFields({
                                                 : event.target.value,
                                     })
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-medications"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-medications">
                                 Current Medications
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-medications"
                                 name="dental_medications"
                                 type="text"
@@ -402,20 +358,17 @@ export function DentalClientFields({
                                                 : event.target.value,
                                     })
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 border-t border-[#DCE4E2] pt-4 sm:grid-cols-3 dark:border-[#243331]">
+                    <div className="grid grid-cols-1 gap-3 border-t pt-4 sm:grid-cols-3">
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-emergency-name"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-emergency-name">
                                 Emergency Contact Name
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-emergency-name"
                                 name="dental_emergency_name"
                                 type="text"
@@ -429,10 +382,10 @@ export function DentalClientFields({
                                         emergencyRelationship,
                                     )
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                             {errors['metadata.dental.emergency_contact.name'] && (
-                                <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                                <p className="text-xs text-destructive">
                                     {
                                         errors[
                                             'metadata.dental.emergency_contact.name'
@@ -443,13 +396,10 @@ export function DentalClientFields({
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-emergency-phone"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-emergency-phone">
                                 Emergency Contact Phone
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-emergency-phone"
                                 name="dental_emergency_phone"
                                 type="tel"
@@ -465,12 +415,12 @@ export function DentalClientFields({
                                         emergencyRelationship,
                                     )
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                             {errors[
                                 'metadata.dental.emergency_contact.phone'
                             ] && (
-                                <p className="text-xs text-[#B91C1C] dark:text-red-400">
+                                <p className="text-xs text-destructive">
                                     {
                                         errors[
                                             'metadata.dental.emergency_contact.phone'
@@ -481,13 +431,10 @@ export function DentalClientFields({
                         </div>
 
                         <div className="flex flex-col gap-1.5">
-                            <label
-                                htmlFor="dental-emergency-rel"
-                                className="text-sm font-medium text-[#10201E] dark:text-[#ECF3F2]"
-                            >
+                            <Label htmlFor="dental-emergency-rel">
                                 Relationship
-                            </label>
-                            <input
+                            </Label>
+                            <Input
                                 id="dental-emergency-rel"
                                 name="dental_emergency_relationship"
                                 type="text"
@@ -501,7 +448,7 @@ export function DentalClientFields({
                                         event.target.value,
                                     )
                                 }
-                                className={inputClass}
+                                className="h-10"
                             />
                         </div>
                     </div>

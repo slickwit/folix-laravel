@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { LayoutGrid, Settings, Users } from 'lucide-react';
+import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import AppLogo from '@/Components/app-logo';
-import { NavFooter } from '@/Components/nav-footer';
 import { NavMain } from '@/Components/nav-main';
 import { NavUser } from '@/Components/nav-user';
 import {
@@ -13,31 +13,36 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/Components/ui/sidebar';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { dashboard } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
-
 export function AppSidebar() {
+    const { organization, labels } = useWorkspaceOrganization();
+
+    const mainNavItems: NavItem[] = [
+        {
+            title: 'Dashboard',
+            href: dashboard(),
+            icon: LayoutGrid,
+        },
+        ...(organization
+            ? [
+                  {
+                      title: labels.clients,
+                      href: clientsIndex(),
+                      icon: Users,
+                  },
+              ]
+            : []),
+        {
+            title: 'Settings',
+            href: editProfile(),
+            icon: Settings,
+        },
+    ];
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -57,7 +62,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>
