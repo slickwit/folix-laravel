@@ -8,6 +8,11 @@
 - Use ULIDs or UUIDs for public-facing identifiers such as intake links. Internal numeric keys must not be exposed in public URLs.
 - Use pnpm for JavaScript dependency installation and scripts; commit `pnpm-lock.yaml` and do not add npm or Yarn lockfiles.
 
+## UI & Layout Conventions
+- Always extend Laravel's built-in `AppLayout` (`AppSidebarLayout`) and existing `resources/js/components/ui/*` shadcn/ui primitives. Do NOT create parallel workspace layouts or duplicate UI primitives when a starter component already exists.
+- Keep all authenticated routes (including `routes/settings.php`) behind the active organization middleware so sidebar branding and preset navigation stay consistent across every page.
+- Styling uses Tailwind CSS + shadcn/ui CSS variables (`app.css`). Change look-and-feel by updating design tokens and shared component styles rather than hardcoding one-off color themes per page.
+
 ===
 
 <laravel-boost-guidelines>
