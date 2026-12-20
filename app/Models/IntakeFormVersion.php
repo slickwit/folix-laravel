@@ -25,6 +25,9 @@ class IntakeFormVersion extends Model
         'published_at',
     ];
 
+    /**
+     * @return array{version_number: 'integer', definition: 'array', consent_config: 'array', published_at: 'datetime', created_at: 'datetime'}
+     */
     protected function casts(): array
     {
         return [

@@ -29,6 +29,9 @@ class IntakeSubmission extends Model
         'metadata',
     ];
 
+    /**
+     * @return array{answers: 'array', consent_snapshot: 'array', consented_at: 'datetime', submitted_at: 'datetime', metadata: 'array'}
+     */
     protected function casts(): array
     {
         return [
@@ -127,21 +130,33 @@ class IntakeSubmission extends Model
         $this->refresh();
     }
 
+    /**
+     * @return BelongsTo<IntakeForm, $this>
+     */
     public function intakeForm(): BelongsTo
     {
         return $this->belongsTo(IntakeForm::class);
     }
 
+    /**
+     * @return BelongsTo<IntakeFormVersion, $this>
+     */
     public function formVersion(): BelongsTo
     {
         return $this->belongsTo(IntakeFormVersion::class, 'form_version_id');
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * @return HasMany<IntakeSubmissionLinkChange, $this>
+     */
     public function linkChanges(): HasMany
     {
         return $this->hasMany(IntakeSubmissionLinkChange::class)->orderBy('changed_at')->orderBy('id');

@@ -1,0 +1,313 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Workspace\UpsertClientRequest;
+use App\Models\Client;
+use App\Models\IntakeForm;
+use App\Models\IntakeSubmission;
+use App\Models\ServiceRecord;
+use App\Models\ServiceRecordRevision;
+use App\Models\User;
+use App\Support\IntakeSubmissionPresenter;
+use App\Support\WorkspaceOrganization;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ClientController extends Controller
+{
+    private const PER_PAGE = 12;
+
+    public function index(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        $search = trim($request->string('search')->toString());
+        $rawStatus = $request->string('status')->toString();
+        $status = in_array($rawStatus, ['active', 'archived', 'all'], true) ? $rawStatus : 'active';
+
+        $counts = [
+            'active' => Client::query()->whereNull('archived_at')->count(),
+            'archived' => Client::query()->whereNotNull('archived_at')->count(),
+            'all' => Client::query()->count(),
+        ];
+
+        $clientsQuery = Client::query()
+            ->withCount('serviceRecords')
+            ->withMax('serviceRecords', 'occurred_at');
+
+        if ($status === 'active') {
+            $clientsQuery->whereNull('archived_at');
+        } elseif ($status === 'archived') {
+            $clientsQuery->whereNotNull('archived_at');
+        }
+
+        if ($search !== '') {
+            $this->applySearch($clientsQuery, $search);
+        }
+
+        $paginator = $clientsQuery
+            ->orderBy('display_name')
+            ->orderBy('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+
+        $unlinkedSubmissions = IntakeSubmission::query()
+            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at'])
+            ->whereNull('client_id')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(static fn (IntakeSubmission $submission): array => IntakeSubmissionPresenter::toArray($submission))
+            ->values()
+            ->all();
+
+        $recentSubmissions = IntakeSubmission::query()
+            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at', 'linkChanges.previousClient:id,display_name', 'linkChanges.client:id,display_name'])
+            ->whereNotNull('client_id')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(8)
+            ->get()
+            ->map(static fn (IntakeSubmission $submission): array => IntakeSubmissionPresenter::toArray($submission))
+            ->values()
+            ->all();
+
+        $publishedForm = IntakeForm::query()
+            ->where('status', IntakeForm::STATUS_PUBLISHED)
+            ->orderByDesc('published_at')
+            ->first();
+
+        return Inertia::render('Workspace/Clients/Index', [
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+            ],
+            'counts' => $counts,
+            'clients' => [
+                'data' => $paginator->getCollection()->map(fn (Client $client): array => $this->serializeDirectoryClient($client))->values()->all(),
+                'currentPage' => $paginator->currentPage(),
+                'lastPage' => $paginator->lastPage(),
+                'perPage' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prevPageUrl' => $paginator->previousPageUrl(),
+                'nextPageUrl' => $paginator->nextPageUrl(),
+            ],
+            'unlinkedCount' => IntakeSubmission::query()->whereNull('client_id')->count(),
+            'unlinkedSubmissions' => $unlinkedSubmissions,
+            'recentSubmissions' => $recentSubmissions,
+            'linkableClients' => $this->linkableClients(),
+            'publicIntakeUrl' => $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
+                ? route('intake.show', $publishedForm)
+                : null,
+            'organizationTimezone' => $organization->timezone,
+        ]);
+    }
+
+    public function show(WorkspaceOrganization $workspace, Client $client): Response
+    {
+        $organization = $workspace->requireModel();
+
+        $serviceRecords = $client->serviceRecords()
+            ->with(['recordedBy:id,name', 'revisions'])
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (ServiceRecord $record): array => $this->serializeServiceRecord($record, $organization->timezone))
+            ->values()
+            ->all();
+
+        $intakeSubmissions = $client->intakeSubmissions()
+            ->with([
+                'formVersion',
+                'intakeForm:id,name',
+                'client:id,display_name,archived_at',
+                'linkChanges.previousClient:id,display_name',
+                'linkChanges.client:id,display_name',
+            ])
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(static fn (IntakeSubmission $submission): array => IntakeSubmissionPresenter::toArray($submission))
+            ->values()
+            ->all();
+
+        $unlinkedSubmissions = IntakeSubmission::query()
+            ->with(['formVersion', 'intakeForm:id,name'])
+            ->whereNull('client_id')
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(static fn (IntakeSubmission $submission): array => IntakeSubmissionPresenter::toArray($submission, false))
+            ->values()
+            ->all();
+
+        return Inertia::render('Workspace/Clients/Show', [
+            'client' => [
+                'id' => $client->id,
+                'displayName' => $client->display_name,
+                'phone' => $client->phone,
+                'email' => $client->email,
+                'metadata' => $client->metadata,
+                'isArchived' => $client->isArchived(),
+                'archivedAt' => $client->archived_at?->toIso8601String(),
+                'createdAt' => $client->created_at?->toIso8601String(),
+            ],
+            'serviceRecords' => $serviceRecords,
+            'intakeSubmissions' => $intakeSubmissions,
+            'unlinkedSubmissions' => $unlinkedSubmissions,
+            'linkableClients' => $this->linkableClients(),
+            'defaultOccurredAtLocal' => now($organization->timezone)->format('Y-m-d\TH:i'),
+        ]);
+    }
+
+    public function store(UpsertClientRequest $request, WorkspaceOrganization $workspace): RedirectResponse
+    {
+        $organization = $workspace->requireModel();
+        $labels = WorkspaceOrganization::labelsFor($organization);
+        $actor = $request->user();
+
+        if (! $actor instanceof User) {
+            abort(401);
+        }
+
+        $linkSubmissionId = $request->validated('link_submission_id');
+
+        $client = DB::transaction(function () use ($request, $actor, $linkSubmissionId): Client {
+            $created = Client::query()->create($request->clientAttributes());
+
+            if (is_string($linkSubmissionId) && $linkSubmissionId !== '') {
+                $submission = IntakeSubmission::query()->findOrFail($linkSubmissionId);
+                $submission->linkClient($created, $actor);
+            }
+
+            return $created;
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "{$labels['client']} saved.",
+        ]);
+
+        return to_route('workspace.clients.show', $client);
+    }
+
+    public function update(UpsertClientRequest $request, WorkspaceOrganization $workspace, Client $client): RedirectResponse
+    {
+        $organization = $workspace->requireModel();
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        $client->fill($request->clientAttributes())->save();
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "{$labels['client']} details updated.",
+        ]);
+
+        return to_route('workspace.clients.show', $client);
+    }
+
+    /**
+     * @param  Builder<Client>  $query
+     */
+    private function applySearch(Builder $query, string $search): void
+    {
+        $escaped = addcslashes($search, '%_\\');
+        $like = '%'.$escaped.'%';
+        $digits = preg_replace('/\D+/', '', $search) ?? '';
+
+        if (strlen($digits) >= 4 && str_starts_with($digits, '0')) {
+            $digits = substr($digits, 1);
+        }
+
+        $query->where(function (Builder $subQuery) use ($like, $digits): void {
+            $subQuery->where('display_name', 'ilike', $like)
+                ->orWhere('phone', 'ilike', $like)
+                ->orWhere('email', 'ilike', $like);
+
+            if (strlen($digits) >= 3) {
+                $subQuery->orWhereRaw(
+                    "regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?",
+                    ['%'.$digits.'%'],
+                );
+            }
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeDirectoryClient(Client $client): array
+    {
+        $rawLastService = $client->getAttribute('service_records_max_occurred_at');
+
+        return [
+            'id' => $client->id,
+            'displayName' => $client->display_name,
+            'phone' => $client->phone,
+            'email' => $client->email,
+            'metadata' => $client->metadata,
+            'isArchived' => $client->isArchived(),
+            'archivedAt' => $client->archived_at?->toIso8601String(),
+            'serviceRecordsCount' => (int) ($client->getAttribute('service_records_count') ?? 0),
+            'lastServiceAt' => is_string($rawLastService) && $rawLastService !== ''
+                ? CarbonImmutable::parse($rawLastService)->toIso8601String()
+                : null,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeServiceRecord(ServiceRecord $record, string $timezone): array
+    {
+        return [
+            'id' => $record->id,
+            'title' => $record->title,
+            'summary' => $record->summary,
+            'notes' => $record->notes,
+            'occurredAt' => $record->occurred_at->toIso8601String(),
+            'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('Y-m-d\TH:i'),
+            'metadata' => $record->metadata,
+            'recordedByName' => $record->relationLoaded('recordedBy') ? $record->recordedBy?->name : null,
+            'revisions' => $record->relationLoaded('revisions')
+                ? $record->revisions->map(static fn (ServiceRecordRevision $revision): array => [
+                    'id' => $revision->id,
+                    'previousValues' => $revision->previous_values,
+                    'changedByName' => $revision->changed_by_name,
+                    'changedAt' => $revision->changed_at->toIso8601String(),
+                ])->values()->all()
+                : [],
+        ];
+    }
+
+    /**
+     * @return list<array{id: string, displayName: string, phone: ?string}>
+     */
+    private function linkableClients(): array
+    {
+        return array_values(
+            Client::query()
+                ->whereNull('archived_at')
+                ->orderBy('display_name')
+                ->orderBy('id')
+                ->limit(250)
+                ->get(['id', 'display_name', 'phone'])
+                ->map(static fn (Client $client): array => [
+                    'id' => $client->id,
+                    'displayName' => $client->display_name,
+                    'phone' => $client->phone,
+                ])
+                ->all(),
+        );
+    }
+}

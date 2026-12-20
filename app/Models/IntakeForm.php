@@ -37,6 +37,9 @@ class IntakeForm extends Model
         'expires_at',
     ];
 
+    /**
+     * @return array{definition: 'array', consent_config: 'array', metadata: 'array', published_at: 'datetime', expires_at: 'datetime'}
+     */
     protected function casts(): array
     {
         return [
@@ -162,16 +165,25 @@ class IntakeForm extends Model
             && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
+    /**
+     * @return HasMany<IntakeFormVersion, $this>
+     */
     public function versions(): HasMany
     {
         return $this->hasMany(IntakeFormVersion::class);
     }
 
+    /**
+     * @return HasOne<IntakeFormVersion, $this>
+     */
     public function publishedVersion(): HasOne
     {
         return $this->hasOne(IntakeFormVersion::class)->ofMany('version_number', 'max');
     }
 
+    /**
+     * @return HasMany<IntakeSubmission, $this>
+     */
     public function intakeSubmissions(): HasMany
     {
         return $this->hasMany(IntakeSubmission::class);

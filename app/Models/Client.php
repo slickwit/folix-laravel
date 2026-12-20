@@ -19,6 +19,9 @@ class Client extends Model
         'metadata',
     ];
 
+    /**
+     * @return array{metadata: 'array', archived_at: 'datetime'}
+     */
     protected function casts(): array
     {
         return [
@@ -44,16 +47,25 @@ class Client extends Model
         $this->forceFill(['archived_at' => null])->save();
     }
 
+    /**
+     * @return HasMany<IntakeSubmission, $this>
+     */
     public function intakeSubmissions(): HasMany
     {
         return $this->hasMany(IntakeSubmission::class);
     }
 
+    /**
+     * @return HasMany<ServiceRecord, $this>
+     */
     public function serviceRecords(): HasMany
     {
         return $this->hasMany(ServiceRecord::class);
     }
 
+    /**
+     * @return HasMany<Payment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

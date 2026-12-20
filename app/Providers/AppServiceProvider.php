@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
-use Carbon\CarbonImmutable;
 use App\Support\OrganizationContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -25,6 +28,15 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        RateLimiter::for('public-intake', function (Request $request): Limit {
+            $formParam = $request->route('intakeForm');
+            $tokenKey = is_object($formParam) && isset($formParam->public_token)
+                ? (string) $formParam->public_token
+                : (string) $formParam;
+
+            return Limit::perMinute(30)->by(strtolower($tokenKey).'|'.$request->ip());
+        });
     }
 
     /**

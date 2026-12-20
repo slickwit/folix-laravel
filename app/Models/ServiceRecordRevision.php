@@ -21,6 +21,9 @@ class ServiceRecordRevision extends Model
         'changed_at',
     ];
 
+    /**
+     * @return array{previous_values: 'array', changed_at: 'datetime'}
+     */
     protected function casts(): array
     {
         return [

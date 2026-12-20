@@ -29,6 +29,9 @@ class ServiceRecord extends Model
         'metadata',
     ];
 
+    /**
+     * @return array{occurred_at: 'datetime', metadata: 'array'}
+     */
     protected function casts(): array
     {
         return [
@@ -94,21 +97,33 @@ class ServiceRecord extends Model
         return $this->refresh();
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
     }
 
+    /**
+     * @return HasMany<Payment, $this>
+     */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * @return HasMany<ServiceRecordRevision, $this>
+     */
     public function revisions(): HasMany
     {
         return $this->hasMany(ServiceRecordRevision::class)->orderBy('changed_at')->orderBy('id');

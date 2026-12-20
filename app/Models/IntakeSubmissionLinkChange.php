@@ -22,6 +22,9 @@ class IntakeSubmissionLinkChange extends Model
         'changed_at',
     ];
 
+    /**
+     * @return array{changed_at: 'datetime'}
+     */
     protected function casts(): array
     {
         return ['changed_at' => 'datetime'];
@@ -38,16 +41,25 @@ class IntakeSubmissionLinkChange extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<IntakeSubmission, $this>
+     */
     public function intakeSubmission(): BelongsTo
     {
         return $this->belongsTo(IntakeSubmission::class);
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function previousClient(): BelongsTo
     {
         return $this->belongsTo(Client::class, 'previous_client_id');
     }
 
+    /**
+     * @return BelongsTo<Client, $this>
+     */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

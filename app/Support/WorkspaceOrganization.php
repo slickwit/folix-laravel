@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Organization;
+use App\Modules\Dental\DentalMetadata;
+use App\Modules\Dental\DentalPreset;
+
+/**
+ * Resolve active workspace organization details, display labels, and vertical metadata rules.
+ */
+final class WorkspaceOrganization
+{
+    public function __construct(private OrganizationContext $context) {}
+
+    public function model(): ?Organization
+    {
+        $organizationId = $this->context->id();
+
+        if (! is_string($organizationId) || $organizationId === '') {
+            return null;
+        }
+
+        return Organization::query()->find($organizationId);
+    }
+
+    public function requireModel(): Organization
+    {
+        $organization = $this->model();
+
+        if ($organization === null) {
+            abort(403, 'An active organization membership is required.');
+        }
+
+        return $organization;
+    }
+
+    public static function presetKeyFor(Organization $organization): ?string
+    {
+        $metadata = $organization->metadata ?? [];
+        $preset = is_array($metadata['preset'] ?? null) ? $metadata['preset'] : [];
+
+        return is_string($preset['key'] ?? null) && $preset['key'] !== ''
+            ? $preset['key']
+            : null;
+    }
+
+    /**
+     * @return array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}
+     */
+    public static function labelsFor(Organization $organization): array
+    {
+        $metadata = $organization->metadata ?? [];
+        $raw = is_array($metadata['labels'] ?? null) ? $metadata['labels'] : [];
+
+        $pick = static fn (string $key, string $default): string => is_string($raw[$key] ?? null) && trim($raw[$key]) !== ''
+            ? trim($raw[$key])
+            : $default;
+
+        return [
+            'organization' => $pick('organization', 'Organization'),
+            'client' => $pick('client', 'Client'),
+            'clients' => $pick('clients', 'Clients'),
+            'serviceRecord' => $pick('service_record', 'Service Record'),
+            'serviceRecords' => $pick('service_records', 'Service Records'),
+            'intakeForm' => $pick('intake_form', 'Intake Form'),
+            'intakeSubmission' => $pick('intake_submission', 'Intake Submission'),
+        ];
+    }
+
+    /**
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, verticalConfig: ?array<string, mixed>}
+     */
+    public function toInertiaProp(): ?array
+    {
+        $organization = $this->model();
+
+        if ($organization === null) {
+            return null;
+        }
+
+        $presetKey = self::presetKeyFor($organization);
+
+        return [
+            'id' => $organization->id,
+            'name' => $organization->name,
+            'slug' => $organization->slug,
+            'timezone' => $organization->timezone,
+            'defaultCurrency' => $organization->default_currency,
+            'presetKey' => $presetKey,
+            'labels' => self::labelsFor($organization),
+            'verticalConfig' => $presetKey === DentalPreset::KEY ? [
+                'procedures' => DentalMetadata::PROCEDURES,
+                'surfaces' => DentalMetadata::SURFACES,
+                'medicalConditions' => DentalMetadata::MEDICAL_CONDITIONS,
+                'allergies' => DentalMetadata::ALLERGIES,
+                'hmoProviders' => DentalMetadata::HMO_PROVIDERS,
+            ] : null,
+        ];
+    }
+
+    /**
+     * Validate optional client metadata according to the organization's active preset.
+     *
+     * @param  ?array<string, mixed>  $metadata
+     * @return ?array<string, mixed>
+     */
+    public static function validateClientMetadata(Organization $organization, ?array $metadata): ?array
+    {
+        if ($metadata === null || $metadata === []) {
+            return null;
+        }
+
+        if (self::presetKeyFor($organization) === DentalPreset::KEY && array_key_exists(DentalMetadata::KEY, $metadata)) {
+            if ($metadata[DentalMetadata::KEY] === null) {
+                unset($metadata[DentalMetadata::KEY]);
+
+                return $metadata === [] ? null : $metadata;
+            }
+
+            $validatedDental = DentalMetadata::validateClient([
+                DentalMetadata::KEY => $metadata[DentalMetadata::KEY],
+            ]);
+
+            return [
+                ...$metadata,
+                ...$validatedDental,
+            ];
+        }
+
+        return $metadata;
+    }
+
+    /**
+     * Validate optional service record metadata according to the organization's active preset.
+     *
+     * @param  ?array<string, mixed>  $metadata
+     * @return ?array<string, mixed>
+     */
+    public static function validateServiceRecordMetadata(Organization $organization, ?array $metadata): ?array
+    {
+        if ($metadata === null || $metadata === []) {
+            return null;
+        }
+
+        if (self::presetKeyFor($organization) === DentalPreset::KEY && array_key_exists(DentalMetadata::KEY, $metadata)) {
+            if ($metadata[DentalMetadata::KEY] === null) {
+                unset($metadata[DentalMetadata::KEY]);
+
+                return $metadata === [] ? null : $metadata;
+            }
+
+            $validatedDental = DentalMetadata::validateServiceRecord([
+                DentalMetadata::KEY => $metadata[DentalMetadata::KEY],
+            ]);
+
+            return [
+                ...$metadata,
+                ...$validatedDental,
+            ];
+        }
+
+        return $metadata;
+    }
+}

@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\SubmitPublicIntakeRequest;
+use App\Models\IntakeForm;
+use App\Models\IntakeFormVersion;
+use App\Models\Organization;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+use RuntimeException;
+use Throwable;
+
+class PublicIntakeController extends Controller
+{
+    public const CHECKED_IN_FLASH_KEY = 'intake_checked_in';
+
+    private const SIGNATURE_DISK = 'local';
+
+    public function show(Request $request, IntakeForm $intakeForm): Response
+    {
+        $organization = Organization::query()->findOrFail($intakeForm->organization_id);
+        $publishedVersion = $intakeForm->publishedVersion()->first();
+        $isExpired = $intakeForm->expires_at !== null && ! $intakeForm->expires_at->isFuture();
+        $isOpen = $intakeForm->isAcceptingSubmissions() && $publishedVersion instanceof IntakeFormVersion;
+
+        $checkedIn = $request->session()->get(self::CHECKED_IN_FLASH_KEY);
+
+        return Inertia::render('Intake/Show', [
+            'organization' => $this->serializeOrganization($organization),
+            'form' => [
+                'name' => $intakeForm->name,
+                'publicToken' => $intakeForm->public_token,
+                'isOpen' => $isOpen,
+                'unavailableReason' => $isOpen ? null : ($isExpired ? 'expired' : 'closed'),
+            ],
+            'version' => $isOpen
+                ? $this->serializeVersion($publishedVersion)
+                : null,
+            'checkedIn' => is_array($checkedIn) && ($checkedIn['publicToken'] ?? null) === $intakeForm->public_token
+                ? [
+                    'respondentName' => is_string($checkedIn['respondentName'] ?? null) ? $checkedIn['respondentName'] : null,
+                    'submittedAt' => is_string($checkedIn['submittedAt'] ?? null) ? $checkedIn['submittedAt'] : null,
+                ]
+                : null,
+        ]);
+    }
+
+    public function store(SubmitPublicIntakeRequest $request, IntakeForm $intakeForm): RedirectResponse
+    {
+        $version = $request->formVersion();
+        $answers = $request->validatedAnswers();
+        $consented = (bool) $request->boolean('consented');
+        $sanitizedPng = $request->sanitizedSignaturePng();
+        $signaturePath = null;
+
+        if ($sanitizedPng !== null) {
+            $signaturePath = sprintf(
+                'signatures/%s/%s.png',
+                $intakeForm->organization_id,
+                strtolower((string) Str::ulid()),
+            );
+
+            if (! Storage::disk(self::SIGNATURE_DISK)->put($signaturePath, $sanitizedPng)) {
+                throw new RuntimeException('Unable to save the signature image.');
+            }
+        }
+
+        try {
+            $signerName = $request->validated('signer_name');
+            $signerRelationship = $request->validated('signer_relationship');
+
+            $submission = $intakeForm->submit($version, [
+                'answers' => $answers,
+                'consented_at' => $consented ? now() : null,
+                'signature_path' => $signaturePath,
+                'signer_name' => is_string($signerName) && trim($signerName) !== '' ? trim($signerName) : null,
+                'signer_relationship' => is_string($signerRelationship) && trim($signerRelationship) !== '' ? trim($signerRelationship) : null,
+            ]);
+        } catch (Throwable $exception) {
+            if ($signaturePath !== null) {
+                Storage::disk(self::SIGNATURE_DISK)->delete($signaturePath);
+            }
+
+            throw $exception;
+        }
+
+        $request->session()->flash(self::CHECKED_IN_FLASH_KEY, [
+            'publicToken' => $intakeForm->public_token,
+            'respondentName' => $this->resolveRespondentName($version, $answers, $submission->signer_name),
+            'submittedAt' => $submission->submitted_at->toIso8601String(),
+        ]);
+
+        return to_route('intake.show', ['intakeForm' => $intakeForm->public_token]);
+    }
+
+    /**
+     * @return array{name: string, address: ?string, phone: ?string, labels: array{organization: string, client: string}}
+     */
+    private function serializeOrganization(Organization $organization): array
+    {
+        $metadata = is_array($organization->metadata) ? $organization->metadata : [];
+        $labels = is_array($metadata['labels'] ?? null) ? $metadata['labels'] : [];
+
+        return [
+            'name' => $organization->name,
+            'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
+            'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
+            'labels' => [
+                'organization' => is_string($labels['organization'] ?? null) && $labels['organization'] !== ''
+                    ? $labels['organization']
+                    : 'Organization',
+                'client' => is_string($labels['client'] ?? null) && $labels['client'] !== ''
+                    ? $labels['client']
+                    : 'Client',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{id: string, versionNumber: int, name: string, sections: list<array<string, mixed>>, consent: ?array{text: string, required: bool, signatureRequired: bool}}
+     */
+    private function serializeVersion(IntakeFormVersion $version): array
+    {
+        $definition = $version->definition;
+        $rawSections = is_array($definition['sections'] ?? null) ? $definition['sections'] : [];
+        $sections = [];
+
+        foreach ($rawSections as $section) {
+            if (is_array($section) && is_string($section['key'] ?? null)) {
+                $sections[] = $section;
+            }
+        }
+
+        $consent = $version->consent_config;
+        $consentText = is_string($consent['text'] ?? null) ? trim($consent['text']) : '';
+
+        return [
+            'id' => $version->id,
+            'versionNumber' => $version->version_number,
+            'name' => $version->name,
+            'sections' => $sections,
+            'consent' => $consent !== null && $consentText !== '' ? [
+                'text' => $consentText,
+                'required' => (bool) ($consent['required'] ?? false),
+                'signatureRequired' => (bool) ($consent['signature_required'] ?? false),
+            ] : null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $answers
+     */
+    private function resolveRespondentName(IntakeFormVersion $version, array $answers, ?string $fallbackSignerName): ?string
+    {
+        $definition = $version->definition;
+        $sections = is_array($definition['sections'] ?? null) ? $definition['sections'] : [];
+
+        foreach ($sections as $section) {
+            if (! is_array($section) || ! is_array($section['fields'] ?? null)) {
+                continue;
+            }
+
+            foreach ($section['fields'] as $field) {
+                if (is_array($field) && ($field['maps_to'] ?? null) === 'client.display_name') {
+                    $key = $field['key'] ?? null;
+                    $candidate = is_string($key) ? ($answers[$key] ?? null) : null;
+
+                    if (is_string($candidate) && trim($candidate) !== '') {
+                        return trim($candidate);
+                    }
+                }
+            }
+        }
+
+        return is_string($fallbackSignerName) && trim($fallbackSignerName) !== ''
+            ? trim($fallbackSignerName)
+            : null;
+    }
+}

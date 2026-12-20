@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveOrganization;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolvePublicIntakeForm;
@@ -28,12 +29,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'organization' => ResolveWorkspaceOrganization::class,
+            'organization.active' => EnsureActiveOrganization::class,
             'intake.form' => ResolvePublicIntakeForm::class,
         ]);
 
         // Establish the organization context before route model binding queries tenant-owned models.
         $middleware->prependToPriorityList(
             before: SubstituteBindings::class,
+            prepend: EnsureActiveOrganization::class,
+        );
+        $middleware->prependToPriorityList(
+            before: EnsureActiveOrganization::class,
             prepend: ResolveWorkspaceOrganization::class,
         );
         $middleware->prependToPriorityList(

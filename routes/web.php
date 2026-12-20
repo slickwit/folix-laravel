@@ -1,11 +1,50 @@
 <?php
 
+use App\Http\Controllers\PublicIntakeController;
+use App\Http\Controllers\Workspace\ClientArchiveController;
+use App\Http\Controllers\Workspace\ClientController;
+use App\Http\Controllers\Workspace\ClientServiceRecordController;
+use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
+use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
+Route::middleware('intake.form')->group(function () {
+    Route::get('intake/{intakeForm:public_token}', [PublicIntakeController::class, 'show'])
+        ->name('intake.show');
+
+    Route::post('intake/{intakeForm:public_token}', [PublicIntakeController::class, 'store'])
+        ->middleware('throttle:public-intake')
+        ->name('intake.store');
+});
+
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    Route::middleware('organization.active')
+        ->prefix('workspace')
+        ->name('workspace.')
+        ->scopeBindings()
+        ->group(function () {
+            Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+            Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
+            Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+            Route::patch('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+
+            Route::post('clients/{client}/archive', [ClientArchiveController::class, 'store'])->name('clients.archive');
+            Route::delete('clients/{client}/archive', [ClientArchiveController::class, 'destroy'])->name('clients.restore');
+
+            Route::post('clients/{client}/service-records', [ClientServiceRecordController::class, 'store'])
+                ->name('clients.service-records.store');
+            Route::patch('clients/{client}/service-records/{serviceRecord}', [ClientServiceRecordController::class, 'update'])
+                ->name('clients.service-records.update');
+
+            Route::patch('intake-submissions/{intakeSubmission}/client', [IntakeSubmissionClientLinkController::class, 'update'])
+                ->name('intake-submissions.link-client');
+            Route::get('intake-submissions/{intakeSubmission}/signature', [IntakeSubmissionSignatureController::class, 'show'])
+                ->name('intake-submissions.signature');
+        });
 });
 
 require __DIR__.'/settings.php';
