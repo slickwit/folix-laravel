@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\IntakeFormFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ use LogicException;
 
 class IntakeForm extends Model
 {
+    /** @use HasFactory<IntakeFormFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
     public const STATUS_DRAFT = 'draft';
@@ -73,7 +75,7 @@ class IntakeForm extends Model
     public function publish(): IntakeFormVersion
     {
         $version = DB::transaction(function (): IntakeFormVersion {
-            $form = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $form = static::query()->lockForUpdate()->whereKey($this->getKey())->firstOrFail();
 
             if ($form->status === self::STATUS_CLOSED) {
                 throw new LogicException('Reopen the form before publishing a new version.');
@@ -119,7 +121,7 @@ class IntakeForm extends Model
     public function reopen(): void
     {
         DB::transaction(function (): void {
-            $form = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $form = static::query()->lockForUpdate()->whereKey($this->getKey())->firstOrFail();
 
             if ($form->status !== self::STATUS_CLOSED) {
                 throw new LogicException('Only a closed form can be reopened.');
@@ -143,6 +145,9 @@ class IntakeForm extends Model
         $this->refresh();
     }
 
+    /**
+     * @param  array<string, mixed>  $response
+     */
     public function submit(IntakeFormVersion $version, array $response): IntakeSubmission
     {
         if (! $version->exists) {
@@ -150,7 +155,7 @@ class IntakeForm extends Model
         }
 
         return DB::transaction(function () use ($version, $response): IntakeSubmission {
-            $form = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $form = static::query()->lockForUpdate()->whereKey($this->getKey())->firstOrFail();
 
             return $form->intakeSubmissions()->create([
                 ...$response,

@@ -65,6 +65,9 @@ class IntakeSubmissionLinkChange extends Model
         return $this->belongsTo(Client::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function changedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'changed_by');

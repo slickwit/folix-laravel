@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\IntakeFormVersionFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use LogicException;
 
 class IntakeFormVersion extends Model
 {
+    /** @use HasFactory<IntakeFormVersionFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
     public $timestamps = false;
@@ -50,11 +52,17 @@ class IntakeFormVersion extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<IntakeForm, $this>
+     */
     public function intakeForm(): BelongsTo
     {
         return $this->belongsTo(IntakeForm::class);
     }
 
+    /**
+     * @return HasMany<IntakeSubmission, $this>
+     */
     public function submissions(): HasMany
     {
         return $this->hasMany(IntakeSubmission::class, 'form_version_id');

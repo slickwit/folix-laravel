@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Client extends Model implements HasMedia
 {
+    /** @use HasFactory<ClientFactory> */
     use BelongsToOrganization, HasFactory, HasUlids, InteractsWithMedia;
 
     public const MEDIA_COLLECTION_ATTACHMENTS = 'attachments';

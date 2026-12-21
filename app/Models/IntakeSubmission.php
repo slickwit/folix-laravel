@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\IntakeSubmissionFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class IntakeSubmission extends Model implements HasMedia
 {
+    /** @use HasFactory<IntakeSubmissionFactory> */
     use BelongsToOrganization, HasFactory, HasUlids, InteractsWithMedia;
 
     public const MEDIA_COLLECTION_SIGNATURES = 'signatures';
@@ -102,8 +104,8 @@ class IntakeSubmission extends Model implements HasMedia
         }
 
         DB::transaction(function () use ($client, $actor): void {
-            $submission = static::query()->lockForUpdate()->findOrFail($this->getKey());
-            $target = Client::query()->lockForUpdate()->findOrFail($client->getKey());
+            $submission = static::query()->lockForUpdate()->whereKey($this->getKey())->firstOrFail();
+            $target = Client::query()->lockForUpdate()->whereKey($client->getKey())->firstOrFail();
 
             if ($submission->client_id === $target->id) {
                 return;

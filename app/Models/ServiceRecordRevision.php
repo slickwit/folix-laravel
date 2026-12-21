@@ -43,11 +43,17 @@ class ServiceRecordRevision extends Model
         });
     }
 
+    /**
+     * @return BelongsTo<ServiceRecord, $this>
+     */
     public function serviceRecord(): BelongsTo
     {
         return $this->belongsTo(ServiceRecord::class);
     }
 
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function changedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'changed_by');

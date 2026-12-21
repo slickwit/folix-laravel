@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Models\Organization;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -48,8 +49,11 @@ trait BelongsToOrganization
         });
     }
 
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
     public function organization(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Organization::class);
+        return $this->belongsTo(Organization::class);
     }
 }

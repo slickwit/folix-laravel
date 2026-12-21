@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Database\Factories\ServiceRecordFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,7 @@ use LogicException;
 
 class ServiceRecord extends Model
 {
+    /** @use HasFactory<ServiceRecordFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
     private const CORRECTABLE = ['client_id', 'title', 'summary', 'notes', 'occurred_at', 'metadata'];
@@ -63,6 +65,9 @@ class ServiceRecord extends Model
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $changes
+     */
     public function correct(array $changes, User $actor): self
     {
         if (! $actor->exists || array_diff(array_keys($changes), self::CORRECTABLE) !== []) {
@@ -70,7 +75,7 @@ class ServiceRecord extends Model
         }
 
         DB::transaction(function () use ($changes, $actor): void {
-            $record = static::query()->lockForUpdate()->findOrFail($this->getKey());
+            $record = static::query()->lockForUpdate()->whereKey($this->getKey())->firstOrFail();
             $previousValues = $record->only(self::CORRECTABLE);
             $record->fill($changes);
 
