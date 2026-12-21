@@ -22,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ClientController extends Controller
 {
@@ -61,7 +62,7 @@ class ClientController extends Controller
             ->withQueryString();
 
         $unlinkedSubmissions = IntakeSubmission::query()
-            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at'])
+            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at', 'media'])
             ->whereNull('client_id')
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
@@ -72,7 +73,7 @@ class ClientController extends Controller
             ->all();
 
         $recentSubmissions = IntakeSubmission::query()
-            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at', 'linkChanges.previousClient:id,display_name', 'linkChanges.client:id,display_name'])
+            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at', 'linkChanges.previousClient:id,display_name', 'linkChanges.client:id,display_name', 'media'])
             ->whereNotNull('client_id')
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
@@ -139,11 +140,34 @@ class ClientController extends Controller
                 'client:id,display_name,archived_at',
                 'linkChanges.previousClient:id,display_name',
                 'linkChanges.client:id,display_name',
+                'media',
             ])
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
             ->get()
             ->map(static fn (IntakeSubmission $submission): array => IntakeSubmissionPresenter::toArray($submission))
+            ->values()
+            ->all();
+
+        $attachments = $client->getMedia(Client::MEDIA_COLLECTION_ATTACHMENTS)
+            ->sortByDesc('id')
+            ->map(static function (Media $media) use ($client): array {
+                $originalFilename = $media->getCustomProperty('original_filename');
+                $uploadedByName = $media->getCustomProperty('uploaded_by_name');
+
+                return [
+                    'id' => $media->id,
+                    'name' => $media->name,
+                    'fileName' => is_string($originalFilename) && $originalFilename !== '' ? $originalFilename : $media->file_name,
+                    'mimeType' => $media->mime_type ?? 'application/octet-stream',
+                    'size' => $media->size,
+                    'isImage' => str_starts_with((string) $media->mime_type, 'image/'),
+                    'uploadedByName' => is_string($uploadedByName) && $uploadedByName !== '' ? $uploadedByName : null,
+                    'createdAt' => $media->created_at?->toIso8601String(),
+                    'viewUrl' => route('workspace.clients.attachments.show', [$client, $media]),
+                    'downloadUrl' => route('workspace.clients.attachments.show', [$client, $media, 'download' => 1]),
+                ];
+            })
             ->values()
             ->all();
 
@@ -184,6 +208,7 @@ class ClientController extends Controller
             ],
             'serviceRecords' => $serviceRecords,
             'payments' => $payments,
+            'attachments' => $attachments,
             'currency' => $organization->default_currency ?? 'PHP',
             'intakeSubmissions' => $intakeSubmissions,
             'unlinkedSubmissions' => $unlinkedSubmissions,

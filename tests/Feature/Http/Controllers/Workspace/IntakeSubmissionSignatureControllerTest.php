@@ -157,7 +157,10 @@ class IntakeSubmissionSignatureControllerTest extends TestCase
         );
 
         $this->assertNotNull($submission->signature_path);
-        Storage::disk('s3')->assertExists($submission->signature_path);
+        $signatureMedia = $submission->getFirstMedia(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES);
+        $this->assertNotNull($signatureMedia);
+        $this->assertSame('s3', $signatureMedia->disk);
+        Storage::disk('s3')->assertExists($signatureMedia->getPathRelativeToRoot());
         $this->assertSame([], Storage::disk('local')->allFiles());
 
         $this->actingAs($staff)

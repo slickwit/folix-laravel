@@ -23,11 +23,18 @@ final class IntakeSubmissionPresenter
         $suggestedClient = self::extractSuggestedClient($definition, $answers, $submission->signer_name);
         $consent = $submission->consent_snapshot;
 
+        $signatureMedia = $submission->getFirstMedia(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES);
         $signaturePath = $submission->signature_path;
-        $signatureDisk = (string) config('folix.signatures_disk', 'local');
-        $hasStoredSignatureFile = is_string($signaturePath)
-            && str_starts_with($signaturePath, 'signatures/'.$submission->organization_id.'/')
-            && Storage::disk($signatureDisk)->exists($signaturePath);
+
+        if ($signatureMedia !== null) {
+            $hasStoredSignatureFile = $signatureMedia->disk !== 'public'
+                && Storage::disk($signatureMedia->disk)->exists($signatureMedia->getPathRelativeToRoot());
+        } else {
+            $signatureDisk = (string) config('folix.signatures_disk', 'local');
+            $hasStoredSignatureFile = is_string($signaturePath)
+                && str_starts_with($signaturePath, 'signatures/'.$submission->organization_id.'/')
+                && Storage::disk($signatureDisk)->exists($signaturePath);
+        }
 
         $linkedClient = $submission->relationLoaded('client') ? $submission->client : null;
 
@@ -39,7 +46,7 @@ final class IntakeSubmissionPresenter
             'consentedAt' => $submission->consented_at?->toIso8601String(),
             'signerName' => $submission->signer_name,
             'signerRelationship' => $submission->signer_relationship,
-            'hasSignatureRecord' => is_string($signaturePath) && $signaturePath !== '',
+            'hasSignatureRecord' => $signatureMedia !== null || (is_string($signaturePath) && $signaturePath !== ''),
             'hasSignatureImage' => $hasStoredSignatureFile,
             'suggestedClient' => $suggestedClient,
             'linkedClient' => $linkedClient !== null ? [

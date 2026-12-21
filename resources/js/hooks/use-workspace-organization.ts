@@ -28,6 +28,7 @@ const DEFAULT_PERMISSIONS: WorkspacePermissions = {
     manageTeam: false,
     manageIntakeForms: false,
     voidOrReplacePayments: false,
+    deleteAttachments: false,
 };
 
 export function useWorkspaceOrganization(): {

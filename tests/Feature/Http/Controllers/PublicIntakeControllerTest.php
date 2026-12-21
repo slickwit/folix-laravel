@@ -79,7 +79,11 @@ class PublicIntakeControllerTest extends TestCase
         $this->assertStringContainsString('Republic Act No. 10173', $submission->consent_snapshot['text'] ?? '');
         $this->assertNotNull($submission->signature_path);
         $this->assertStringStartsWith("signatures/{$organization->id}/", $submission->signature_path);
-        Storage::disk('local')->assertExists($submission->signature_path);
+
+        $signatureMedia = $submission->getFirstMedia(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES);
+        $this->assertNotNull($signatureMedia);
+        $this->assertSame('local', $signatureMedia->disk);
+        Storage::disk('local')->assertExists($signatureMedia->getPathRelativeToRoot());
         $this->assertSame([], Storage::disk('public')->allFiles());
 
         $followUpResponse = $this->get(route('intake.show', $form));

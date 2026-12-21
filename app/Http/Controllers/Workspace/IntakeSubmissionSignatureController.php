@@ -11,19 +11,38 @@ class IntakeSubmissionSignatureController extends Controller
 {
     public function show(IntakeSubmission $intakeSubmission): Response
     {
-        $disk = (string) config('folix.signatures_disk', 'local');
-        $path = $intakeSubmission->signature_path;
-        $allowedPrefix = 'signatures/'.$intakeSubmission->organization_id.'/';
+        $media = $intakeSubmission->getFirstMedia(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES);
 
-        if (! is_string($path)
-            || $path === ''
-            || str_contains($path, '..')
-            || ! str_starts_with($path, $allowedPrefix)
-            || ! Storage::disk($disk)->exists($path)) {
-            abort(404);
+        if ($media !== null) {
+            if ($media->model_type !== $intakeSubmission->getMorphClass()
+                || (string) $media->model_id !== (string) $intakeSubmission->getKey()
+                || $media->disk === 'public') {
+                abort(404);
+            }
+
+            $relativePath = $media->getPathRelativeToRoot();
+
+            if ($relativePath === '' || ! Storage::disk($media->disk)->exists($relativePath)) {
+                abort(404);
+            }
+
+            $contents = Storage::disk($media->disk)->get($relativePath);
+        } else {
+            // Fallback for legacy/seeded submissions stored via signature_path before Media Library.
+            $disk = (string) config('folix.signatures_disk', 'local');
+            $path = $intakeSubmission->signature_path;
+            $allowedPrefix = 'signatures/'.$intakeSubmission->organization_id.'/';
+
+            if (! is_string($path)
+                || $path === ''
+                || str_contains($path, '..')
+                || ! str_starts_with($path, $allowedPrefix)
+                || ! Storage::disk($disk)->exists($path)) {
+                abort(404);
+            }
+
+            $contents = Storage::disk($disk)->get($path);
         }
-
-        $contents = Storage::disk($disk)->get($path);
 
         if (! is_string($contents) || $contents === '') {
             abort(404);

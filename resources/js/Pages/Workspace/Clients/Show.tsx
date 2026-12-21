@@ -47,6 +47,7 @@ import {
 } from '@/Components/ui/dialog';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
+import { ClientAttachmentsCard } from '@/Components/workspace/client-attachments-card';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
@@ -59,6 +60,7 @@ import {
 } from '@/Components/workspace/payment-lifecycle-dialogs';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type {
+    ClientAttachmentItem,
     ClientDetail,
     IntakeSubmissionItem,
     LinkableClient,
@@ -72,6 +74,7 @@ type ClientShowProps = {
     client: ClientDetail;
     serviceRecords: ServiceRecordItem[];
     payments: PaymentItem[];
+    attachments: ClientAttachmentItem[];
     currency: string;
     intakeSubmissions: IntakeSubmissionItem[];
     unlinkedSubmissions: IntakeSubmissionItem[];
@@ -557,6 +560,7 @@ export default function ClientShow({
     client,
     serviceRecords,
     payments,
+    attachments,
     currency,
     intakeSubmissions,
     unlinkedSubmissions,
@@ -892,6 +896,11 @@ export default function ClientShow({
                                 />
                             </CardContent>
                         </Card>
+
+                        <ClientAttachmentsCard
+                            clientId={client.id}
+                            attachments={attachments}
+                        />
                     </div>
 
                     <aside

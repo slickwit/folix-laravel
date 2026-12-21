@@ -125,6 +125,7 @@ class DashboardController extends Controller
                 'client:id,display_name,archived_at',
                 'linkChanges.previousClient:id,display_name',
                 'linkChanges.client:id,display_name',
+                'media',
             ])
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')

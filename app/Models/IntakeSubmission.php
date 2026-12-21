@@ -10,10 +10,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class IntakeSubmission extends Model
+class IntakeSubmission extends Model implements HasMedia
 {
-    use BelongsToOrganization, HasFactory, HasUlids;
+    use BelongsToOrganization, HasFactory, HasUlids, InteractsWithMedia;
+
+    public const MEDIA_COLLECTION_SIGNATURES = 'signatures';
 
     protected bool $linkingClient = false;
 
@@ -128,6 +132,14 @@ class IntakeSubmission extends Model
         });
 
         $this->refresh();
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::MEDIA_COLLECTION_SIGNATURES)
+            ->singleFile()
+            ->useDisk((string) config('folix.signatures_disk', 'local'))
+            ->acceptsMimeTypes(['image/png']);
     }
 
     /**

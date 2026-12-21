@@ -100,7 +100,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -130,6 +130,7 @@ final class WorkspaceOrganization
                 'manageTeam' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::TeamManage, $organization),
                 'manageIntakeForms' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::IntakeFormsManage, $organization),
                 'voidOrReplacePayments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization),
+                'deleteAttachments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::AttachmentsDelete, $organization),
             ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),

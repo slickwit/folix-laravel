@@ -24,6 +24,7 @@ export type WorkspacePermissions = {
     manageTeam: boolean;
     manageIntakeForms: boolean;
     voidOrReplacePayments: boolean;
+    deleteAttachments: boolean;
 };
 
 export type WorkspaceOrganizationProp = {
@@ -62,6 +63,19 @@ export type PaginatedClients = {
     to: number | null;
     prevPageUrl: string | null;
     nextPageUrl: string | null;
+};
+
+export type ClientAttachmentItem = {
+    id: number;
+    name: string;
+    fileName: string;
+    mimeType: string;
+    size: number;
+    isImage: boolean;
+    uploadedByName: string | null;
+    createdAt: string | null;
+    viewUrl: string;
+    downloadUrl: string;
 };
 
 export type ClientDetail = {

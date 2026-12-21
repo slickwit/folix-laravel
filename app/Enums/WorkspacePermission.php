@@ -12,6 +12,7 @@ enum WorkspacePermission: string
     case PaymentsCreate = 'payments.create';
     case PaymentsConfirm = 'payments.confirm';
     case PaymentsVoid = 'payments.void';
+    case AttachmentsDelete = 'attachments.delete';
 
     /**
      * @return list<string>

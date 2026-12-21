@@ -3,6 +3,7 @@
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
+use App\Http\Controllers\Workspace\ClientAttachmentController;
 use App\Http\Controllers\Workspace\ClientController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
@@ -48,6 +49,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.store');
             Route::patch('clients/{client}/service-records/{serviceRecord}', [ClientServiceRecordController::class, 'update'])
                 ->name('clients.service-records.update');
+
+            Route::post('clients/{client}/attachments', [ClientAttachmentController::class, 'store'])
+                ->name('clients.attachments.store');
+            Route::get('clients/{client}/attachments/{media}', [ClientAttachmentController::class, 'show'])
+                ->name('clients.attachments.show');
+            Route::delete('clients/{client}/attachments/{media}', [ClientAttachmentController::class, 'destroy'])
+                ->name('clients.attachments.destroy');
 
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');

@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SubmitPublicIntakeRequest;
 use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
+use App\Models\IntakeSubmission;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
-use RuntimeException;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
 
 class PublicIntakeController extends Controller
@@ -54,36 +55,55 @@ class PublicIntakeController extends Controller
         $answers = $request->validatedAnswers();
         $consented = (bool) $request->boolean('consented');
         $sanitizedPng = $request->sanitizedSignaturePng();
-        $signaturePath = null;
-
         $signatureDisk = $this->signatureDisk();
+        $fileName = null;
+        $signaturePath = null;
+        $attachedMedia = null;
 
         if ($sanitizedPng !== null) {
-            $signaturePath = sprintf(
-                'signatures/%s/%s.png',
-                $intakeForm->organization_id,
-                strtolower((string) Str::ulid()),
-            );
-
-            if (! Storage::disk($signatureDisk)->put($signaturePath, $sanitizedPng)) {
-                throw new RuntimeException('Unable to save the signature image.');
-            }
+            $fileName = strtolower((string) Str::ulid()).'.png';
+            $signaturePath = "signatures/{$intakeForm->organization_id}/{$fileName}";
         }
 
         try {
             $signerName = $request->validated('signer_name');
             $signerRelationship = $request->validated('signer_relationship');
 
-            $submission = $intakeForm->submit($version, [
-                'answers' => $answers,
-                'consented_at' => $consented ? now() : null,
-                'signature_path' => $signaturePath,
-                'signer_name' => is_string($signerName) && trim($signerName) !== '' ? trim($signerName) : null,
-                'signer_relationship' => is_string($signerRelationship) && trim($signerRelationship) !== '' ? trim($signerRelationship) : null,
-            ]);
+            $submission = DB::transaction(function () use (
+                $intakeForm,
+                $version,
+                $answers,
+                $consented,
+                $sanitizedPng,
+                $fileName,
+                $signaturePath,
+                $signatureDisk,
+                $signerName,
+                $signerRelationship,
+                &$attachedMedia,
+            ): IntakeSubmission {
+                $created = $intakeForm->submit($version, [
+                    'answers' => $answers,
+                    'consented_at' => $consented ? now() : null,
+                    'signature_path' => $signaturePath,
+                    'signer_name' => is_string($signerName) && trim($signerName) !== '' ? trim($signerName) : null,
+                    'signer_relationship' => is_string($signerRelationship) && trim($signerRelationship) !== '' ? trim($signerRelationship) : null,
+                ]);
+
+                if ($sanitizedPng !== null) {
+                    $attachedMedia = $created
+                        ->addMediaFromString($sanitizedPng)
+                        ->usingFileName((string) $fileName)
+                        ->usingName('Signature')
+                        ->withCustomProperties(['organization_id' => $intakeForm->organization_id])
+                        ->toMediaCollection(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES, $signatureDisk);
+                }
+
+                return $created;
+            });
         } catch (Throwable $exception) {
-            if ($signaturePath !== null) {
-                Storage::disk($signatureDisk)->delete($signaturePath);
+            if ($attachedMedia instanceof Media) {
+                $attachedMedia->delete();
             }
 
             throw $exception;

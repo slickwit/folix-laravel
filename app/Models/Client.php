@@ -7,10 +7,26 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Client extends Model
+class Client extends Model implements HasMedia
 {
-    use BelongsToOrganization, HasFactory, HasUlids;
+    use BelongsToOrganization, HasFactory, HasUlids, InteractsWithMedia;
+
+    public const MEDIA_COLLECTION_ATTACHMENTS = 'attachments';
+
+    /**
+     * @var list<string>
+     */
+    public const ALLOWED_ATTACHMENT_MIMES = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+    ];
+
+    public const MAX_ATTACHMENT_KB = 10240;
 
     protected $fillable = [
         'display_name',
@@ -45,6 +61,13 @@ class Client extends Model
     public function restoreFromArchive(): void
     {
         $this->forceFill(['archived_at' => null])->save();
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::MEDIA_COLLECTION_ATTACHMENTS)
+            ->useDisk((string) config('folix.media_disk', config('folix.signatures_disk', 'local')))
+            ->acceptsMimeTypes(self::ALLOWED_ATTACHMENT_MIMES);
     }
 
     /**

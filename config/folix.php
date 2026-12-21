@@ -15,6 +15,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Private Media Storage Disk
+    |--------------------------------------------------------------------------
+    |
+    | Private filesystem disk used by spatie/laravel-medialibrary for client
+    | attachments and other tenant documents. Never point this at "public".
+    |
+    */
+    'media_disk' => env('FOLIX_MEDIA_DISK', env('FOLIX_SIGNATURES_DISK', 'local')),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Registration
     |--------------------------------------------------------------------------
     |
