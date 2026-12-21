@@ -10,6 +10,7 @@ use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -91,12 +92,23 @@ class PublicIntakeController extends Controller
                 ]);
 
                 if ($sanitizedPng !== null) {
-                    $attachedMedia = $created
-                        ->addMediaFromString($sanitizedPng)
-                        ->usingFileName((string) $fileName)
-                        ->usingName('Signature')
-                        ->withCustomProperties(['organization_id' => $intakeForm->organization_id])
-                        ->toMediaCollection(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES, $signatureDisk);
+                    $tmpDir = storage_path('app/private/tmp');
+                    File::ensureDirectoryExists($tmpDir);
+                    $tmpPath = $tmpDir.DIRECTORY_SEPARATOR.'sig_'.strtolower((string) Str::ulid()).'.png';
+                    File::put($tmpPath, $sanitizedPng);
+
+                    try {
+                        $attachedMedia = $created
+                            ->addMedia($tmpPath)
+                            ->usingFileName((string) $fileName)
+                            ->usingName('Signature')
+                            ->withCustomProperties(['organization_id' => $intakeForm->organization_id])
+                            ->toMediaCollection(IntakeSubmission::MEDIA_COLLECTION_SIGNATURES, $signatureDisk);
+                    } finally {
+                        if (is_file($tmpPath)) {
+                            @unlink($tmpPath);
+                        }
+                    }
                 }
 
                 return $created;
