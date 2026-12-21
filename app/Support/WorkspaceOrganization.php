@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\OrganizationRole;
+use App\Enums\WorkspacePermission;
 use App\Models\Organization;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
@@ -110,11 +111,11 @@ final class WorkspaceOrganization
         }
 
         $presetKey = self::presetKeyFor($organization);
-        $rawRole = $user !== null ? $user->roleInOrganization($organization) : null;
-        $isOwner = $rawRole === OrganizationRole::Owner->value;
+        $isMember = $user !== null && $user->belongsToOrganization($organization);
+        $isOwner = $isMember && $user->hasWorkspaceRole(OrganizationRole::Owner, $organization);
         $currentRole = $isOwner
             ? OrganizationRole::Owner->value
-            : ($rawRole !== null ? OrganizationRole::Staff->value : null);
+            : ($isMember ? OrganizationRole::Staff->value : null);
 
         return [
             'id' => $organization->id,
@@ -125,10 +126,10 @@ final class WorkspaceOrganization
             'presetKey' => $presetKey,
             'currentRole' => $currentRole,
             'permissions' => [
-                'manageOrganization' => $isOwner,
-                'manageTeam' => $isOwner,
-                'manageIntakeForms' => $isOwner,
-                'voidOrReplacePayments' => $isOwner,
+                'manageOrganization' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
+                'manageTeam' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::TeamManage, $organization),
+                'manageIntakeForms' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::IntakeFormsManage, $organization),
+                'voidOrReplacePayments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization),
             ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),

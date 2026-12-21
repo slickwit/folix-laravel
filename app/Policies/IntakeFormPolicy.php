@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\WorkspacePermission;
 use App\Models\IntakeForm;
 use App\Models\User;
 use App\Support\WorkspaceOrganization;
@@ -50,6 +51,6 @@ class IntakeFormPolicy
             return false;
         }
 
-        return $user->isOwnerOf($organization);
+        return $user->hasWorkspacePermission(WorkspacePermission::IntakeFormsManage, $organization);
     }
 }

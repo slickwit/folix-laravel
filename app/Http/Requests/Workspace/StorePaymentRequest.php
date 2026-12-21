@@ -14,7 +14,12 @@ class StorePaymentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+        $organization = app(WorkspaceOrganization::class)->model();
+
+        return $user !== null
+            && $organization !== null
+            && $user->can('create', [Payment::class, $organization]);
     }
 
     /**

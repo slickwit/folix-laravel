@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\RolePermissionSync;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -54,7 +55,10 @@ class UserFactory extends Factory
      */
     public function memberOf(Organization $organization, string $role = 'staff'): static
     {
-        return $this->hasAttached($organization, ['role' => $role], 'organizations');
+        return $this->hasAttached($organization, ['role' => $role], 'organizations')
+            ->afterCreating(function (User $user) use ($organization, $role): void {
+                RolePermissionSync::assignRoleForOrganization($user, $organization, $role);
+            });
     }
 
     /* @chisel-2fa */

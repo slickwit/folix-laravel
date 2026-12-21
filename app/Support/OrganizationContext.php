@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Closure;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Holds the active tenant identifier for the current request or job.
@@ -15,6 +16,7 @@ final class OrganizationContext
     public function set(int|string|null $organizationId): void
     {
         $this->organizationId = $organizationId;
+        $this->syncPermissionTeam();
     }
 
     public function id(): int|string|null
@@ -25,6 +27,7 @@ final class OrganizationContext
     public function clear(): void
     {
         $this->organizationId = null;
+        $this->syncPermissionTeam();
     }
 
     /**
@@ -40,11 +43,20 @@ final class OrganizationContext
     {
         $previousOrganizationId = $this->organizationId;
         $this->organizationId = $organizationId;
+        $this->syncPermissionTeam();
 
         try {
             return $callback();
         } finally {
             $this->organizationId = $previousOrganizationId;
+            $this->syncPermissionTeam();
+        }
+    }
+
+    private function syncPermissionTeam(): void
+    {
+        if (app()->bound(PermissionRegistrar::class)) {
+            app(PermissionRegistrar::class)->setPermissionsTeamId($this->organizationId);
         }
     }
 }

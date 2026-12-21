@@ -30,16 +30,23 @@ class ResolveWorkspaceOrganization
 
             if ($organizationId === null) {
                 $request->session()->forget(self::SESSION_KEY);
+                $this->context->clear();
             } else {
                 $request->session()->put(self::SESSION_KEY, $organizationId);
                 $this->context->set($organizationId);
             }
+
+            $user->unsetRelation('roles')->unsetRelation('permissions');
         }
 
         try {
             return $next($request);
         } finally {
             $this->context->clear();
+
+            if ($user instanceof User) {
+                $user->unsetRelation('roles')->unsetRelation('permissions');
+            }
         }
     }
 

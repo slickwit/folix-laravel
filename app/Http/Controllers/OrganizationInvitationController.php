@@ -7,6 +7,7 @@ use App\Http\Middleware\ResolveWorkspaceOrganization;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Support\RolePermissionSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -139,6 +140,8 @@ class OrganizationInvitationController extends Controller
             $organization->users()->syncWithoutDetaching([
                 $user->id => ['role' => $invitation->role],
             ]);
+
+            RolePermissionSync::assignRoleForOrganization($user, $organization, $invitation->role);
 
             $invitation->forceFill(['accepted_at' => now()])->save();
 

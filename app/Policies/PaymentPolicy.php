@@ -2,18 +2,30 @@
 
 namespace App\Policies;
 
+use App\Enums\WorkspacePermission;
+use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\User;
 
 class PaymentPolicy
 {
+    public function create(User $user, Organization $organization): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization);
+    }
+
+    public function confirm(User $user, Payment $payment): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $payment->organization_id);
+    }
+
     public function void(User $user, Payment $payment): bool
     {
-        return $user->isOwnerOf($payment->organization_id);
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $payment->organization_id);
     }
 
     public function replace(User $user, Payment $payment): bool
     {
-        return $user->isOwnerOf($payment->organization_id);
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $payment->organization_id);
     }
 }

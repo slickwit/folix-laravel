@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\WorkspacePermission;
 use App\Models\Organization;
 use App\Models\User;
 
@@ -9,11 +10,11 @@ class OrganizationPolicy
 {
     public function manageSettings(User $user, Organization $organization): bool
     {
-        return $user->isOwnerOf($organization);
+        return $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization);
     }
 
     public function manageTeam(User $user, Organization $organization): bool
     {
-        return $user->isOwnerOf($organization);
+        return $user->hasWorkspacePermission(WorkspacePermission::TeamManage, $organization);
     }
 }

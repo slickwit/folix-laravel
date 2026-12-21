@@ -15,7 +15,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(DentalClinicSeeder::class);
+        $this->call([
+            RolePermissionSeeder::class,
+            DentalClinicSeeder::class,
+        ]);
 
         $emptyOrganization = Organization::query()->create([
             'name' => 'Matina Family Dental',

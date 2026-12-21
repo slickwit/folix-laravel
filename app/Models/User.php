@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\OrganizationRole;
+use App\Enums\WorkspacePermission;
+use App\Support\RolePermissionSync;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +17,9 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use Spatie\Permission\PermissionRegistrar;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
@@ -34,7 +39,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected string $guard_name = 'web';
 
     /**
      * @return BelongsToMany<Organization, $this>
@@ -68,9 +75,65 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->roleInOrganization($organization) !== null;
     }
 
+    public function hasWorkspacePermission(WorkspacePermission $permission, Organization|string $organization): bool
+    {
+        $organizationId = $organization instanceof Organization
+            ? $organization->id
+            : $organization;
+
+        if ($organizationId === '' || ! $this->belongsToOrganization($organizationId)) {
+            return false;
+        }
+
+        return $this->runWithPermissionTeam($organizationId, function () use ($permission): bool {
+            try {
+                return $this->hasPermissionTo($permission->value, RolePermissionSync::GUARD);
+            } catch (PermissionDoesNotExist) {
+                return false;
+            }
+        });
+    }
+
+    public function hasWorkspaceRole(OrganizationRole $role, Organization|string $organization): bool
+    {
+        $organizationId = $organization instanceof Organization
+            ? $organization->id
+            : $organization;
+
+        if ($organizationId === '' || ! $this->belongsToOrganization($organizationId)) {
+            return false;
+        }
+
+        return $this->runWithPermissionTeam(
+            $organizationId,
+            fn (): bool => $this->hasRole($role->value, RolePermissionSync::GUARD),
+        );
+    }
+
     public function isOwnerOf(Organization|string $organization): bool
     {
-        return $this->roleInOrganization($organization) === OrganizationRole::Owner->value;
+        return $this->hasWorkspaceRole(OrganizationRole::Owner, $organization);
+    }
+
+    private function runWithPermissionTeam(string $organizationId, callable $callback): bool
+    {
+        $registrar = app(PermissionRegistrar::class);
+        $previousTeamId = $registrar->getPermissionsTeamId();
+        $switching = (string) ($previousTeamId ?? '') !== $organizationId;
+
+        if ($switching) {
+            $registrar->setPermissionsTeamId($organizationId);
+            $this->unsetRelation('roles')->unsetRelation('permissions');
+        }
+
+        try {
+            return (bool) $callback();
+        } finally {
+            if ($switching) {
+                $registrar->setPermissionsTeamId($previousTeamId);
+                $this->unsetRelation('roles')->unsetRelation('permissions');
+            }
+        }
     }
 
     /**

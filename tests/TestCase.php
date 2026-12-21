@@ -4,13 +4,37 @@ namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
+use Spatie\Permission\PermissionRegistrar;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->resetPermissionState();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->resetPermissionState();
+
+        parent::tearDown();
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {
             $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
+        }
+    }
+
+    private function resetPermissionState(): void
+    {
+        if (app()->bound(PermissionRegistrar::class)) {
+            $registrar = app(PermissionRegistrar::class);
+            $registrar->setPermissionsTeamId(null);
+            $registrar->forgetCachedPermissions();
         }
     }
 }

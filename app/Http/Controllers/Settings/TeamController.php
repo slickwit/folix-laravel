@@ -9,6 +9,7 @@ use App\Http\Requests\Settings\UpdateOrganizationMemberRoleRequest;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
 use App\Notifications\OrganizationInvitationNotification;
+use App\Support\RolePermissionSync;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -176,6 +177,7 @@ class TeamController extends Controller
             }
 
             $organization->users()->updateExistingPivot($member->id, ['role' => $newRole]);
+            RolePermissionSync::assignRoleForOrganization($member, $organization, $newRole);
 
             return null;
         });
@@ -217,6 +219,7 @@ class TeamController extends Controller
             }
 
             $organization->users()->detach($member->id);
+            RolePermissionSync::revokeRolesForOrganization($member, $organization);
 
             return null;
         });
