@@ -160,6 +160,12 @@ class DentalClinicSeeder extends Seeder
         if (isset($patient['archived_days_ago'])) {
             $this->at($this->daysAgo($patient['archived_days_ago']), fn () => $client->archive());
         }
+
+        if (isset($patient['follow_up'])) {
+            [$visitIndex, $daysOffset, $followUpNote] = $patient['follow_up'];
+            $followUpDate = CarbonImmutable::now(self::TIMEZONE)->addDays($daysOffset)->format('Y-m-d');
+            $records[$visitIndex]->rescheduleFollowUp($followUpDate, $followUpNote);
+        }
     }
 
     /**
@@ -305,6 +311,7 @@ class DentalClinicSeeder extends Seeder
                 'conditions' => [], 'allergies' => [], 'hmo' => ['provider' => 'Maxicare', 'member_id' => 'MX-88231045'],
                 'emergency' => ['name' => 'Ramil Dela Cruz', 'phone' => '+63 917 482 1036', 'relationship' => 'Spouse'],
                 'resubmits_today' => true,
+                'follow_up' => [2, 5, 'Check restoration occlusion and sensitivity'],
                 'visits' => [
                     [60, 'consultation', [], [], 'Initial exam; calculus on lower anteriors.', 500, 'cash', $confirmed],
                     [60, 'oral_prophylaxis', [], [], null, 1200, 'cash', $confirmed],
@@ -317,6 +324,7 @@ class DentalClinicSeeder extends Seeder
                 'conditions' => ['Hypertension'], 'allergies' => [], 'hmo' => null, 'medications' => 'Amlodipine 5 mg daily',
                 'emergency' => ['name' => 'Celia Villanueva', 'phone' => '+63 918 223 4411', 'relationship' => 'Spouse'],
                 'reason' => 'Toothache',
+                'follow_up' => [1, -2, 'Follow-up BP check & suture site review'],
                 'visits' => [
                     [45, 'extraction', [48], [], 'Partially erupted 48 with pericoronitis; BP 135/88 before procedure.', 2500, 'cash', $confirmed],
                     [38, 'consultation', [], [], 'Post-extraction check; healing well.', 300, 'cash', $confirmed],
@@ -343,6 +351,7 @@ class DentalClinicSeeder extends Seeder
                     [7, 'root_canal', [46], [], 'Obturation, session 2.', 4000, 'gcash', $confirmed],
                 ],
                 'correct_record' => [1, ['summary' => 'Obturation of 46, session 2. Crown recommended.']],
+                'follow_up' => [1, 0, 'Crown prep impression & shade matching'],
             ],
             [
                 'name' => 'Angelica Mae Santos', 'sex' => 'female', 'birthdate' => '2001-05-30', 'phone' => '+63 966 742 0185',
@@ -447,6 +456,7 @@ class DentalClinicSeeder extends Seeder
                 'conditions' => [], 'allergies' => [], 'hmo' => ['provider' => 'PhilCare', 'member_id' => 'PC-3381920'],
                 'emergency' => ['name' => 'Annie Sumalinog', 'phone' => '+63 926 553 1185', 'relationship' => 'Spouse'],
                 'reason' => 'Toothache',
+                'follow_up' => [1, -2, 'Follow-up BP check & suture site review'],
                 'visits' => [
                     [0, 'consultation', [], [], 'Toothache upper right; X-ray taken.', 500, 'cash', $confirmed],
                     [0, 'xray', [16], [], null, 450, 'hmo', $pending],

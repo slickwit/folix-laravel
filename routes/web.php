@@ -12,7 +12,9 @@ use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
+use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
 use Illuminate\Support\Facades\Route;
 
@@ -54,6 +56,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.update');
             Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
                 ->name('service-records.print');
+            Route::post('service-records/{serviceRecord}/follow-up/complete', [ServiceRecordFollowUpController::class, 'complete'])
+                ->name('service-records.follow-up.complete');
+            Route::patch('service-records/{serviceRecord}/follow-up', [ServiceRecordFollowUpController::class, 'reschedule'])
+                ->name('service-records.follow-up.reschedule');
 
             Route::post('clients/{client}/attachments', [ClientAttachmentController::class, 'store'])
                 ->name('clients.attachments.store');
@@ -62,6 +68,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::delete('clients/{client}/attachments/{media}', [ClientAttachmentController::class, 'destroy'])
                 ->name('clients.attachments.destroy');
 
+            Route::get('payments/export', [PaymentExportController::class, 'export'])->name('payments.export');
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');

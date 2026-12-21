@@ -97,6 +97,8 @@ export type ServiceRecordRevisionItem = {
         summary?: string | null;
         notes?: string | null;
         occurred_at?: string;
+        next_follow_up_at?: string | null;
+        follow_up_note?: string | null;
         metadata?: Record<string, unknown> | null;
     };
     changedByName: string;
@@ -110,6 +112,9 @@ export type ServiceRecordItem = {
     notes: string | null;
     occurredAt: string;
     occurredAtLocal: string;
+    nextFollowUpAt: string | null;
+    followUpNote: string | null;
+    followUpCompletedAt: string | null;
     metadata: MetadataMap | null;
     recordedByName: string | null;
     revisions: ServiceRecordRevisionItem[];
@@ -219,8 +224,23 @@ export type DashboardMethodTotal = {
     count: number;
 };
 
+export type FollowUpBucket = 'overdue' | 'due_today' | 'upcoming';
+
+export type FollowUpItem = {
+    id: string;
+    clientId: string;
+    clientName: string;
+    clientPhone: string | null;
+    title: string;
+    occurredAtLocal: string;
+    nextFollowUpAt: string;
+    followUpNote: string | null;
+    bucket: FollowUpBucket;
+};
+
 export type DashboardSummary = {
     todayLabel: string;
+    todayDateLocal: string;
     currency: string;
     defaultPaidAtLocal: string;
     todaySubmissionsCount: number;
@@ -236,6 +256,7 @@ export type DashboardSummary = {
     publicIntakeFormName: string | null;
     recentSubmissions: IntakeSubmissionItem[];
     todayPayments: PaymentItem[];
+    followUps: FollowUpItem[];
     linkableClients: LinkableClient[];
     allClientsForPayment: PaymentClientOption[];
 };

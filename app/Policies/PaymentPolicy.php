@@ -33,4 +33,9 @@ class PaymentPolicy
     {
         return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $payment->organization_id);
     }
+
+    public function export(User $user, Organization $organization): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization);
+    }
 }

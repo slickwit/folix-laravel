@@ -30,6 +30,8 @@ class UpsertServiceRecordRequest extends FormRequest
             'occurred_at' => ['required', 'date'],
             'summary' => ['nullable', 'string', 'max:4000'],
             'notes' => ['nullable', 'string', 'max:20000'],
+            'next_follow_up_at' => ['nullable', 'date_format:Y-m-d'],
+            'follow_up_note' => ['nullable', 'string', 'max:500'],
             'metadata' => ['nullable', 'array'],
         ];
     }
@@ -100,18 +102,22 @@ class UpsertServiceRecordRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, metadata?: ?array<string, mixed>}
+     * @return array{title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
      */
     public function serviceRecordAttributes(Organization $organization): array
     {
         $summary = $this->validated('summary');
         $notes = $this->validated('notes');
+        $nextFollowUpAt = $this->validated('next_follow_up_at');
+        $followUpNote = $this->validated('follow_up_note');
 
         $attributes = [
             'title' => trim((string) $this->validated('title')),
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : null,
             'notes' => is_string($notes) && trim($notes) !== '' ? trim($notes) : null,
             'occurred_at' => $this->parsedOccurredAt($organization),
+            'next_follow_up_at' => is_string($nextFollowUpAt) && trim($nextFollowUpAt) !== '' ? trim($nextFollowUpAt) : null,
+            'follow_up_note' => is_string($followUpNote) && trim($followUpNote) !== '' ? trim($followUpNote) : null,
         ];
 
         if ($this->has('metadata')) {

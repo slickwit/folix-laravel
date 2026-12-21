@@ -3,6 +3,8 @@ import {
     Archive,
     ArchiveRestore,
     ArrowLeft,
+    CalendarClock,
+    Check,
     ChevronDown,
     ChevronUp,
     FileCheck2,
@@ -33,6 +35,7 @@ import { update as linkSubmissionClient } from '@/actions/App/Http/Controllers/W
 import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
 import { show as printServiceRecord } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordPrintController';
+import { complete as completeFollowUp } from '@/routes/workspace/service-records/follow-up';
 import { DentalClientSummary } from '@/Components/Modules/Dental/DentalClientSummary';
 import { DentalServiceRecordBadge } from '@/Components/Modules/Dental/DentalServiceRecordBadge';
 import { DentalServiceRecordFields } from '@/Components/Modules/Dental/DentalServiceRecordFields';
@@ -91,6 +94,8 @@ type ServiceRecordFormValues = {
     occurred_at: string;
     summary: string;
     notes: string;
+    next_follow_up_at: string;
+    follow_up_note: string;
     metadata: MetadataMap | null;
 };
 
@@ -131,6 +136,8 @@ function ServiceRecordComposer({
                 existingRecord?.occurredAtLocal ?? defaultOccurredAtLocal,
             summary: existingRecord?.summary ?? '',
             notes: existingRecord?.notes ?? '',
+            next_follow_up_at: existingRecord?.nextFollowUpAt ?? '',
+            follow_up_note: existingRecord?.followUpNote ?? '',
             metadata:
                 existingRecord?.metadata ??
                 (isDental
@@ -332,6 +339,60 @@ function ServiceRecordComposer({
                         )}
                     </div>
 
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[200px_1fr]">
+                        <div className="flex flex-col gap-1.5">
+                            <Label
+                                htmlFor={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
+                            >
+                                Next follow-up (optional)
+                            </Label>
+                            <Input
+                                id={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
+                                name="next_follow_up_at"
+                                type="date"
+                                value={data.next_follow_up_at}
+                                onChange={(event) =>
+                                    setData(
+                                        'next_follow_up_at',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            {errors.next_follow_up_at && (
+                                <p className="text-xs text-destructive">
+                                    {errors.next_follow_up_at}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <Label
+                                htmlFor={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
+                            >
+                                Follow-up note (optional)
+                            </Label>
+                            <Input
+                                id={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
+                                name="follow_up_note"
+                                type="text"
+                                maxLength={500}
+                                placeholder="e.g. Check suture healing or crown fitting"
+                                value={data.follow_up_note}
+                                onChange={(event) =>
+                                    setData(
+                                        'follow_up_note',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            {errors.follow_up_note && (
+                                <p className="text-xs text-destructive">
+                                    {errors.follow_up_note}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                         <Button
                             type="button"
@@ -459,6 +520,49 @@ function ServiceRecordCard({
                     </p>
                 )}
 
+                {record.nextFollowUpAt && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <CalendarClock
+                                aria-hidden="true"
+                                className="size-3.5 text-muted-foreground"
+                            />
+                            <span className="font-medium text-foreground tabular-nums">
+                                Follow-up: {record.nextFollowUpAt}
+                            </span>
+                            {record.followUpCompletedAt ? (
+                                <Badge variant="success">Done</Badge>
+                            ) : (
+                                <Badge variant="info">Scheduled</Badge>
+                            )}
+                            {record.followUpNote && (
+                                <span className="text-muted-foreground">
+                                    — {record.followUpNote}
+                                </span>
+                            )}
+                        </div>
+
+                        {!record.followUpCompletedAt && !isClientArchived && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs"
+                                onClick={() =>
+                                    router.post(
+                                        completeFollowUp.url(record.id),
+                                        {},
+                                        { preserveScroll: true },
+                                    )
+                                }
+                            >
+                                <Check aria-hidden="true" className="size-3" />
+                                <span>Mark Done</span>
+                            </Button>
+                        )}
+                    </div>
+                )}
+
                 {record.revisions.length > 0 && (
                     <div className="border-t pt-2.5">
                         <button
@@ -529,6 +633,20 @@ function ServiceRecordCard({
                                                         revision.previousValues
                                                             .summary
                                                     }
+                                                </p>
+                                            )}
+                                            {revision.previousValues
+                                                .next_follow_up_at && (
+                                                <p className="tabular-nums">
+                                                    Previous follow-up:{' '}
+                                                    {revision.previousValues.next_follow_up_at.slice(
+                                                        0,
+                                                        10,
+                                                    )}
+                                                    {revision.previousValues
+                                                        .follow_up_note
+                                                        ? ` (${revision.previousValues.follow_up_note})`
+                                                        : ''}
                                                 </p>
                                             )}
                                             {revision.previousValues.notes && (

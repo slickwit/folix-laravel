@@ -17,9 +17,11 @@ class ServiceRecord extends Model
     /** @use HasFactory<ServiceRecordFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
-    private const CORRECTABLE = ['client_id', 'title', 'summary', 'notes', 'occurred_at', 'metadata'];
+    private const CORRECTABLE = ['client_id', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
 
     protected bool $correcting = false;
+
+    protected bool $updatingFollowUp = false;
 
     protected $fillable = [
         'client_id',
@@ -28,16 +30,20 @@ class ServiceRecord extends Model
         'summary',
         'notes',
         'occurred_at',
+        'next_follow_up_at',
+        'follow_up_note',
         'metadata',
     ];
 
     /**
-     * @return array{occurred_at: 'datetime', metadata: 'array'}
+     * @return array{occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', metadata: 'array'}
      */
     protected function casts(): array
     {
         return [
             'occurred_at' => 'datetime',
+            'next_follow_up_at' => 'date',
+            'follow_up_completed_at' => 'datetime',
             'metadata' => 'array',
         ];
     }
@@ -51,7 +57,9 @@ class ServiceRecord extends Model
         });
 
         static::updating(function (self $record): void {
-            if (array_diff(array_keys($record->getDirty()), ['updated_at']) !== [] && ! $record->correcting) {
+            if (array_diff(array_keys($record->getDirty()), ['updated_at']) !== []
+                && ! $record->correcting
+                && ! $record->updatingFollowUp) {
                 throw new LogicException('Use correct() to change a service record.');
             }
 
@@ -98,6 +106,42 @@ class ServiceRecord extends Model
                 $record->correcting = false;
             }
         });
+
+        return $this->refresh();
+    }
+
+    public function markFollowUpDone(): self
+    {
+        $this->updatingFollowUp = true;
+
+        try {
+            $this->forceFill(['follow_up_completed_at' => now()])->save();
+        } finally {
+            $this->updatingFollowUp = false;
+        }
+
+        return $this->refresh();
+    }
+
+    public function rescheduleFollowUp(string $date, ?string $note = null): self
+    {
+        $attributes = [
+            'next_follow_up_at' => $date,
+            'follow_up_completed_at' => null,
+        ];
+
+        if ($note !== null) {
+            $trimmed = trim($note);
+            $attributes['follow_up_note'] = $trimmed === '' ? null : $trimmed;
+        }
+
+        $this->updatingFollowUp = true;
+
+        try {
+            $this->forceFill($attributes)->save();
+        } finally {
+            $this->updatingFollowUp = false;
+        }
 
         return $this->refresh();
     }

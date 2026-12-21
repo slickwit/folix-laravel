@@ -21,10 +21,12 @@ import {
     CardTitle,
 } from '@/Components/ui/card';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
+import { FollowUpQueueCard } from '@/Components/workspace/follow-up-queue-card';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { IntakeQrDialog } from '@/Components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
+import { PaymentExportDialog } from '@/Components/workspace/payment-export-dialog';
 import { PaymentFormDialog } from '@/Components/workspace/payment-form-dialog';
 import { PaymentLedgerList } from '@/Components/workspace/payment-ledger-list';
 import {
@@ -330,15 +332,20 @@ export default function Dashboard({
                                     updated today
                                 </CardDescription>
                             </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setRecordPaymentOpen(true)}
-                            >
-                                <Plus aria-hidden="true" />
-                                <span>Add</span>
-                            </Button>
+                            <div className="flex items-center gap-2">
+                                <PaymentExportDialog
+                                    defaultDateLocal={summary.todayDateLocal}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setRecordPaymentOpen(true)}
+                                >
+                                    <Plus aria-hidden="true" />
+                                    <span>Add</span>
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <PaymentLedgerList
@@ -433,6 +440,11 @@ export default function Dashboard({
                         </CardContent>
                     </Card>
                 </div>
+
+                <FollowUpQueueCard
+                    followUps={summary.followUps}
+                    clientLabel={labels.client}
+                />
             </div>
 
             <PaymentFormDialog

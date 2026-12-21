@@ -325,6 +325,9 @@ class ClientController extends Controller
             'notes' => $record->notes,
             'occurredAt' => $record->occurred_at->toIso8601String(),
             'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('Y-m-d\TH:i'),
+            'nextFollowUpAt' => $record->next_follow_up_at?->format('Y-m-d'),
+            'followUpNote' => $record->follow_up_note,
+            'followUpCompletedAt' => $record->follow_up_completed_at?->toIso8601String(),
             'metadata' => $record->metadata,
             'recordedByName' => $record->relationLoaded('recordedBy') ? $record->recordedBy?->name : null,
             'revisions' => $record->relationLoaded('revisions')

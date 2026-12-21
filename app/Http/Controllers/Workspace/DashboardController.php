@@ -185,6 +185,41 @@ class DashboardController extends Controller
             ->orderByDesc('published_at')
             ->first();
 
+        $todayDateLocal = $nowLocal->format('Y-m-d');
+        $upcomingEndDate = $nowLocal->addDays(14)->format('Y-m-d');
+
+        $followUps = ServiceRecord::query()
+            ->with(['client:id,display_name,phone'])
+            ->whereNull('follow_up_completed_at')
+            ->whereNotNull('next_follow_up_at')
+            ->whereDate('next_follow_up_at', '<=', $upcomingEndDate)
+            ->orderBy('next_follow_up_at')
+            ->orderBy('id')
+            ->limit(30)
+            ->get(['id', 'client_id', 'title', 'occurred_at', 'next_follow_up_at', 'follow_up_note'])
+            ->map(static function (ServiceRecord $record) use ($todayDateLocal, $timezone): array {
+                $followUpDate = $record->next_follow_up_at?->format('Y-m-d') ?? '';
+                $bucket = match (true) {
+                    $followUpDate < $todayDateLocal => 'overdue',
+                    $followUpDate === $todayDateLocal => 'due_today',
+                    default => 'upcoming',
+                };
+
+                return [
+                    'id' => $record->id,
+                    'clientId' => $record->client_id,
+                    'clientName' => $record->client->display_name,
+                    'clientPhone' => $record->client->phone,
+                    'title' => $record->title,
+                    'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('M j, Y'),
+                    'nextFollowUpAt' => $followUpDate,
+                    'followUpNote' => $record->follow_up_note,
+                    'bucket' => $bucket,
+                ];
+            })
+            ->values()
+            ->all();
+
         $publicIntakeUrl = $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
             ? route('intake.show', $publishedForm)
             : null;
@@ -193,6 +228,7 @@ class DashboardController extends Controller
             'hasOrganization' => true,
             'summary' => [
                 'todayLabel' => $nowLocal->format('M j, Y'),
+                'todayDateLocal' => $todayDateLocal,
                 'currency' => $currency,
                 'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
                 'todaySubmissionsCount' => $todaySubmissionsCount,
@@ -208,6 +244,7 @@ class DashboardController extends Controller
                 'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
                 'recentSubmissions' => $recentSubmissions,
                 'todayPayments' => $todayPayments,
+                'followUps' => $followUps,
                 'linkableClients' => $linkableClients,
                 'allClientsForPayment' => $allClientsForPayment,
             ],

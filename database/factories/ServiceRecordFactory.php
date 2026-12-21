@@ -25,6 +25,9 @@ class ServiceRecordFactory extends Factory
             'summary' => fake()->sentence(),
             'notes' => null,
             'occurred_at' => now()->subDays(fake()->numberBetween(0, 30)),
+            'next_follow_up_at' => null,
+            'follow_up_note' => null,
+            'follow_up_completed_at' => null,
             'metadata' => null,
         ];
     }
