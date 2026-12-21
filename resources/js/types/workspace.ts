@@ -206,6 +206,8 @@ export type DashboardSummary = {
     pendingTotalMinor: number;
     pendingCount: number;
     publicIntakeUrl: string | null;
+    publicIntakeQrSvg: string | null;
+    publicIntakeFormName: string | null;
     recentSubmissions: IntakeSubmissionItem[];
     todayPayments: PaymentItem[];
     linkableClients: LinkableClient[];

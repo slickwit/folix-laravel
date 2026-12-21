@@ -19,8 +19,6 @@ class PublicIntakeController extends Controller
 {
     public const CHECKED_IN_FLASH_KEY = 'intake_checked_in';
 
-    private const SIGNATURE_DISK = 'local';
-
     public function show(Request $request, IntakeForm $intakeForm): Response
     {
         $organization = Organization::query()->findOrFail($intakeForm->organization_id);
@@ -58,6 +56,8 @@ class PublicIntakeController extends Controller
         $sanitizedPng = $request->sanitizedSignaturePng();
         $signaturePath = null;
 
+        $signatureDisk = $this->signatureDisk();
+
         if ($sanitizedPng !== null) {
             $signaturePath = sprintf(
                 'signatures/%s/%s.png',
@@ -65,7 +65,7 @@ class PublicIntakeController extends Controller
                 strtolower((string) Str::ulid()),
             );
 
-            if (! Storage::disk(self::SIGNATURE_DISK)->put($signaturePath, $sanitizedPng)) {
+            if (! Storage::disk($signatureDisk)->put($signaturePath, $sanitizedPng)) {
                 throw new RuntimeException('Unable to save the signature image.');
             }
         }
@@ -83,7 +83,7 @@ class PublicIntakeController extends Controller
             ]);
         } catch (Throwable $exception) {
             if ($signaturePath !== null) {
-                Storage::disk(self::SIGNATURE_DISK)->delete($signaturePath);
+                Storage::disk($signatureDisk)->delete($signaturePath);
             }
 
             throw $exception;
@@ -180,5 +180,10 @@ class PublicIntakeController extends Controller
         return is_string($fallbackSignerName) && trim($fallbackSignerName) !== ''
             ? trim($fallbackSignerName)
             : null;
+    }
+
+    private function signatureDisk(): string
+    {
+        return (string) config('folix.signatures_disk', 'local');
     }
 }

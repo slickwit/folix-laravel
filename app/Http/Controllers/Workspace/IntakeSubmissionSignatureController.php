@@ -9,10 +9,9 @@ use Illuminate\Support\Facades\Storage;
 
 class IntakeSubmissionSignatureController extends Controller
 {
-    private const SIGNATURE_DISK = 'local';
-
     public function show(IntakeSubmission $intakeSubmission): Response
     {
+        $disk = (string) config('folix.signatures_disk', 'local');
         $path = $intakeSubmission->signature_path;
         $allowedPrefix = 'signatures/'.$intakeSubmission->organization_id.'/';
 
@@ -20,11 +19,11 @@ class IntakeSubmissionSignatureController extends Controller
             || $path === ''
             || str_contains($path, '..')
             || ! str_starts_with($path, $allowedPrefix)
-            || ! Storage::disk(self::SIGNATURE_DISK)->exists($path)) {
+            || ! Storage::disk($disk)->exists($path)) {
             abort(404);
         }
 
-        $contents = Storage::disk(self::SIGNATURE_DISK)->get($path);
+        $contents = Storage::disk($disk)->get($path);
 
         if (! is_string($contents) || $contents === '') {
             abort(404);

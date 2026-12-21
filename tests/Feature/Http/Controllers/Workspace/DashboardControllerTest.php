@@ -187,6 +187,7 @@ class DashboardControllerTest extends TestCase
                     ->where('summary.byMethod.1.totalMinor', 80000)
                     ->where('summary.byMethod.2.key', 'hmo')
                     ->where('summary.byMethod.2.totalMinor', 120000)
+                    ->where('summary.publicIntakeQrSvg', fn (mixed $svg): bool => is_string($svg) && str_contains($svg, '<svg'))
                     ->has('summary.todayPayments', 5),
             );
     }

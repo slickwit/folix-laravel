@@ -4,6 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#00a76f">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:image" content="{{ asset('images/folix-logo.png') }}">

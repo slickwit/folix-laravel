@@ -24,9 +24,10 @@ final class IntakeSubmissionPresenter
         $consent = $submission->consent_snapshot;
 
         $signaturePath = $submission->signature_path;
+        $signatureDisk = (string) config('folix.signatures_disk', 'local');
         $hasStoredSignatureFile = is_string($signaturePath)
             && str_starts_with($signaturePath, 'signatures/'.$submission->organization_id.'/')
-            && Storage::disk('local')->exists($signaturePath);
+            && Storage::disk($signatureDisk)->exists($signaturePath);
 
         $linkedClient = $submission->relationLoaded('client') ? $submission->client : null;
 

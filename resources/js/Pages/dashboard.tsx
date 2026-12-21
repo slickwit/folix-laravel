@@ -4,6 +4,7 @@ import {
     ClipboardList,
     Copy,
     Plus,
+    QrCode,
     Stethoscope,
     Users,
     Wallet,
@@ -22,6 +23,7 @@ import {
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
+import { IntakeQrDialog } from '@/Components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
 import { PaymentFormDialog } from '@/Components/workspace/payment-form-dialog';
 import { PaymentLedgerList } from '@/Components/workspace/payment-ledger-list';
@@ -49,6 +51,7 @@ export default function Dashboard({
 }: DashboardProps) {
     const { organization, labels } = useWorkspaceOrganization();
     const [copiedLink, setCopiedLink] = useState(false);
+    const [qrOpen, setQrOpen] = useState(false);
     const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
     const [confirmingPayment, setConfirmingPayment] =
         useState<PaymentItem | null>(null);
@@ -135,22 +138,35 @@ export default function Dashboard({
 
                     <div className="flex flex-wrap items-center gap-2">
                         {summary.publicIntakeUrl && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={handleCopyIntakeLink}
-                            >
-                                {copiedLink ? (
-                                    <Check aria-hidden="true" />
-                                ) : (
-                                    <Copy aria-hidden="true" />
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={handleCopyIntakeLink}
+                                >
+                                    {copiedLink ? (
+                                        <Check aria-hidden="true" />
+                                    ) : (
+                                        <Copy aria-hidden="true" />
+                                    )}
+                                    <span>
+                                        {copiedLink
+                                            ? 'Copied Intake URL'
+                                            : 'Copy Public Intake Link'}
+                                    </span>
+                                </Button>
+
+                                {summary.publicIntakeQrSvg && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setQrOpen(true)}
+                                    >
+                                        <QrCode aria-hidden="true" />
+                                        <span>Show QR Code</span>
+                                    </Button>
                                 )}
-                                <span>
-                                    {copiedLink
-                                        ? 'Copied Intake URL'
-                                        : 'Copy Public Intake Link'}
-                                </span>
-                            </Button>
+                            </>
                         )}
 
                         <Button asChild variant="outline">
@@ -477,6 +493,16 @@ export default function Dashboard({
                 onOpenChange={setCreateClientOpen}
                 fromSubmission={prefillSubmission}
             />
+
+            {summary.publicIntakeUrl && summary.publicIntakeQrSvg && (
+                <IntakeQrDialog
+                    open={qrOpen}
+                    onOpenChange={setQrOpen}
+                    url={summary.publicIntakeUrl}
+                    qrSvg={summary.publicIntakeQrSvg}
+                    formName={summary.publicIntakeFormName}
+                />
+            )}
         </>
     );
 }

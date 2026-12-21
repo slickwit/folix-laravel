@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            canRegister?: boolean;
             workspaceOrganization?: WorkspaceOrganizationProp | null;
             sidebarOpen: boolean;
             [key: string]: unknown;

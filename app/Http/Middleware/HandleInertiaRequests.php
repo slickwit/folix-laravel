@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Laravel\Fortify\Features;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -42,6 +43,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'canRegister' => fn (): bool => Features::enabled(Features::registration())
+                && (bool) config('folix.allow_registration', true),
             'workspaceOrganization' => fn (): ?array => app(WorkspaceOrganization::class)->toInertiaProp(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

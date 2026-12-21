@@ -8,6 +8,7 @@ use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
+use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
@@ -183,6 +184,10 @@ class DashboardController extends Controller
             ->orderByDesc('published_at')
             ->first();
 
+        $publicIntakeUrl = $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
+            ? route('intake.show', $publishedForm)
+            : null;
+
         return Inertia::render('dashboard', [
             'hasOrganization' => true,
             'summary' => [
@@ -197,9 +202,9 @@ class DashboardController extends Controller
                 'byMethod' => $byMethod,
                 'pendingTotalMinor' => $pendingTotalMinor,
                 'pendingCount' => $pendingCount,
-                'publicIntakeUrl' => $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
-                    ? route('intake.show', $publishedForm)
-                    : null,
+                'publicIntakeUrl' => $publicIntakeUrl,
+                'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
+                'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
                 'recentSubmissions' => $recentSubmissions,
                 'todayPayments' => $todayPayments,
                 'linkableClients' => $linkableClients,

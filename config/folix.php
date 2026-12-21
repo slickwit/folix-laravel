@@ -1,0 +1,26 @@
+<?php
+
+return [
+    /*
+    |--------------------------------------------------------------------------
+    | Signature Storage Disk
+    |--------------------------------------------------------------------------
+    |
+    | Private filesystem disk used to store and stream signed intake images.
+    | Defaults to "local" (storage/app/private). Set to "s3" (or a configured
+    | Cloudflare R2 disk) in cloud deployments.
+    |
+    */
+    'signatures_disk' => env('FOLIX_SIGNATURES_DISK', 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public Registration
+    |--------------------------------------------------------------------------
+    |
+    | Controls whether the public /register route is enabled. Set to false on
+    | pilot or production deployments to prevent strangers from creating users.
+    |
+    */
+    'allow_registration' => filter_var(env('FOLIX_ALLOW_REGISTRATION', true), FILTER_VALIDATE_BOOLEAN),
+];

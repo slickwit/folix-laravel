@@ -9,6 +9,7 @@ import {
     Inbox,
     Link2,
     Plus,
+    QrCode,
     Search,
     UserPlus,
     X,
@@ -37,6 +38,7 @@ import {
 import { Input } from '@/Components/ui/input';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
+import { IntakeQrDialog } from '@/Components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type {
@@ -62,6 +64,8 @@ type ClientsIndexProps = {
     recentSubmissions: IntakeSubmissionItem[];
     linkableClients: LinkableClient[];
     publicIntakeUrl: string | null;
+    publicIntakeQrSvg: string | null;
+    publicIntakeFormName: string | null;
 };
 
 export default function ClientsIndex({
@@ -73,6 +77,8 @@ export default function ClientsIndex({
     recentSubmissions,
     linkableClients,
     publicIntakeUrl,
+    publicIntakeQrSvg,
+    publicIntakeFormName,
 }: ClientsIndexProps) {
     const { organization, labels } = useWorkspaceOrganization();
     const isDental = organization?.presetKey === 'dental';
@@ -94,6 +100,7 @@ export default function ClientsIndex({
     );
     const [isArchiving, setIsArchiving] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [qrOpen, setQrOpen] = useState(false);
     const isFirstRender = useRef(true);
 
     useEffect(() => {
@@ -216,22 +223,35 @@ export default function ClientsIndex({
 
                     <div className="flex flex-wrap items-center gap-2">
                         {publicIntakeUrl && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={handleCopyIntakeLink}
-                            >
-                                {copiedLink ? (
-                                    <Check aria-hidden="true" />
-                                ) : (
-                                    <Copy aria-hidden="true" />
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={handleCopyIntakeLink}
+                                >
+                                    {copiedLink ? (
+                                        <Check aria-hidden="true" />
+                                    ) : (
+                                        <Copy aria-hidden="true" />
+                                    )}
+                                    <span>
+                                        {copiedLink
+                                            ? 'Copied Intake URL'
+                                            : 'Copy Public Intake Link'}
+                                    </span>
+                                </Button>
+
+                                {publicIntakeQrSvg && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setQrOpen(true)}
+                                    >
+                                        <QrCode aria-hidden="true" />
+                                        <span>Show QR Code</span>
+                                    </Button>
                                 )}
-                                <span>
-                                    {copiedLink
-                                        ? 'Copied Intake URL'
-                                        : 'Copy Public Intake Link'}
-                                </span>
-                            </Button>
+                            </>
                         )}
 
                         {(unlinkedCount > 0 ||
@@ -741,6 +761,16 @@ export default function ClientsIndex({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {publicIntakeUrl && publicIntakeQrSvg && (
+                <IntakeQrDialog
+                    open={qrOpen}
+                    onOpenChange={setQrOpen}
+                    url={publicIntakeUrl}
+                    qrSvg={publicIntakeQrSvg}
+                    formName={publicIntakeFormName}
+                />
+            )}
         </>
     );
 }

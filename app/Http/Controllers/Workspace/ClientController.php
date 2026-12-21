@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
+use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
@@ -86,6 +87,10 @@ class ClientController extends Controller
             ->orderByDesc('published_at')
             ->first();
 
+        $publicIntakeUrl = $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
+            ? route('intake.show', $publishedForm)
+            : null;
+
         return Inertia::render('Workspace/Clients/Index', [
             'filters' => [
                 'search' => $search,
@@ -107,9 +112,9 @@ class ClientController extends Controller
             'unlinkedSubmissions' => $unlinkedSubmissions,
             'recentSubmissions' => $recentSubmissions,
             'linkableClients' => $this->linkableClients(),
-            'publicIntakeUrl' => $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
-                ? route('intake.show', $publishedForm)
-                : null,
+            'publicIntakeUrl' => $publicIntakeUrl,
+            'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
+            'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
             'organizationTimezone' => $organization->timezone,
         ]);
     }

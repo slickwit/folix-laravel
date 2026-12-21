@@ -3,9 +3,11 @@
 namespace Tests\Feature\Http\Controllers\Workspace;
 
 use App\Models\IntakeForm;
+use App\Models\IntakeFormVersion;
 use App\Models\IntakeSubmission;
 use App\Models\Organization;
 use App\Models\User;
+use App\Modules\Dental\DentalPreset;
 use App\Support\OrganizationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -109,6 +111,59 @@ class IntakeSubmissionSignatureControllerTest extends TestCase
         $this->actingAs($ownerStaff)
             ->get(route('workspace.intake-submissions.signature', $escapedSubmission))
             ->assertNotFound();
+    }
+
+    public function test_stores_and_streams_signature_using_configured_signatures_disk(): void
+    {
+        config(['folix.signatures_disk' => 's3']);
+        Storage::fake('local');
+        Storage::fake('s3');
+
+        $organization = Organization::factory()->create();
+        $staff = User::factory()->memberOf($organization)->create();
+        $form = app(DentalPreset::class)->applyTo($organization);
+        $version = app(OrganizationContext::class)->run(
+            $organization->id,
+            fn (): IntakeFormVersion => $form->publish(),
+        );
+
+        $image = imagecreatetruecolor(80, 30);
+        ob_start();
+        imagepng($image);
+        $dataUrl = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+
+        $this->post(route('intake.store', $form), [
+            'form_version_id' => $version->id,
+            'answers' => [
+                'full_name' => 'Elena Morales',
+                'birthdate' => '1992-06-15',
+                'mobile_number' => '+63 917 444 2211',
+                'home_address' => 'Matina, Davao City',
+                'emergency_contact_name' => 'Daniel Morales',
+                'emergency_contact_phone' => '+63 917 444 2212',
+                'reason_for_visit' => 'Check-up or cleaning',
+                'in_good_health' => true,
+                'under_medical_treatment' => false,
+            ],
+            'consented' => true,
+            'signer_name' => 'Elena Morales',
+            'signer_relationship' => 'self',
+            'signature_data' => $dataUrl,
+        ])->assertRedirect(route('intake.show', $form));
+
+        $submission = app(OrganizationContext::class)->run(
+            $organization->id,
+            fn (): IntakeSubmission => IntakeSubmission::query()->sole(),
+        );
+
+        $this->assertNotNull($submission->signature_path);
+        Storage::disk('s3')->assertExists($submission->signature_path);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->actingAs($staff)
+            ->get(route('workspace.intake-submissions.signature', $submission))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
     }
 
     private function samplePngBytes(): string
