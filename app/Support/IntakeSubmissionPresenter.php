@@ -48,6 +48,7 @@ final class IntakeSubmissionPresenter
                 'isArchived' => $linkedClient->isArchived(),
             ] : null,
             'consentSnapshot' => is_array($consent) && is_string($consent['text'] ?? null) ? [
+                'title' => is_string($consent['title'] ?? null) && trim($consent['title']) !== '' ? trim($consent['title']) : null,
                 'text' => $consent['text'],
                 'required' => (bool) ($consent['required'] ?? false),
                 'signatureRequired' => (bool) ($consent['signature_required'] ?? false),

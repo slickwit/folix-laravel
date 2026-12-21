@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, Settings, Users } from 'lucide-react';
+import { ClipboardList, LayoutGrid, Settings, Users } from 'lucide-react';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import AppLogo from '@/Components/app-logo';
 import { NavMain } from '@/Components/nav-main';
 import { NavUser } from '@/Components/nav-user';
@@ -33,6 +34,11 @@ export function AppSidebar() {
                       title: labels.clients,
                       href: clientsIndex(),
                       icon: Users,
+                  },
+                  {
+                      title: 'Intake Forms',
+                      href: intakeFormsIndex(),
+                      icon: ClipboardList,
                   },
               ]
             : []),

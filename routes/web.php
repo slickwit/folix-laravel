@@ -5,6 +5,7 @@ use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
+use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
@@ -46,6 +47,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
             Route::post('payments/{payment}/replace', [PaymentController::class, 'replace'])->name('payments.replace');
+
+            Route::get('intake-forms', [IntakeFormController::class, 'index'])->name('intake-forms.index');
+            Route::post('intake-forms', [IntakeFormController::class, 'store'])->name('intake-forms.store');
+            Route::patch('intake-forms/{intakeForm}', [IntakeFormController::class, 'update'])->name('intake-forms.update');
+            Route::post('intake-forms/{intakeForm}/publish', [IntakeFormController::class, 'publish'])->name('intake-forms.publish');
+            Route::post('intake-forms/{intakeForm}/close', [IntakeFormController::class, 'close'])->name('intake-forms.close');
+            Route::post('intake-forms/{intakeForm}/reopen', [IntakeFormController::class, 'reopen'])->name('intake-forms.reopen');
 
             Route::patch('intake-submissions/{intakeSubmission}/client', [IntakeSubmissionClientLinkController::class, 'update'])
                 ->name('intake-submissions.link-client');

@@ -32,6 +32,7 @@ type IntakeField = {
         | 'date'
         | 'textarea'
         | 'select'
+        | 'checkbox'
         | 'yes_no'
         | 'checkbox_group'
         | string;
@@ -51,6 +52,7 @@ type IntakeSection = {
 };
 
 type IntakeConsent = {
+    title?: string;
     text: string;
     required: boolean;
     signatureRequired: boolean;
@@ -107,6 +109,8 @@ function buildInitialAnswers(
         for (const field of section.fields) {
             if (field.type === 'checkbox_group') {
                 initial[field.key] = [];
+            } else if (field.type === 'checkbox') {
+                initial[field.key] = false;
             } else if (field.type === 'yes_no') {
                 initial[field.key] = null;
             } else {
@@ -121,6 +125,7 @@ function buildInitialAnswers(
 function isFullWidthField(field: IntakeField): boolean {
     return (
         field.type === 'textarea' ||
+        field.type === 'checkbox' ||
         field.type === 'checkbox_group' ||
         field.type === 'yes_no' ||
         field.maps_to === 'client.display_name'
@@ -143,14 +148,35 @@ function defaultPlaceholder(field: IntakeField): string | undefined {
     return undefined;
 }
 
-function hasAnyUserInput(data: IntakeFormState): boolean {
+function hasAnyUserInput(
+    data: IntakeFormState,
+    version: IntakeVersionPayload | null,
+): boolean {
     if (data.consented || data.signature_data !== '') {
         return true;
     }
 
-    for (const value of Object.values(data.answers)) {
+    const fieldTypes = new Map<string, string>();
+
+    if (version) {
+        for (const section of version.sections) {
+            for (const field of section.fields) {
+                fieldTypes.set(field.key, field.type);
+            }
+        }
+    }
+
+    for (const [key, value] of Object.entries(data.answers)) {
         if (Array.isArray(value) && value.length > 0) {
             return true;
+        }
+
+        if (fieldTypes.get(key) === 'checkbox') {
+            if (value === true) {
+                return true;
+            }
+
+            continue;
         }
 
         if (typeof value === 'boolean') {
@@ -393,7 +419,7 @@ export default function Show({
         signer_relationship: 'self',
     });
 
-    const isDirty = useMemo(() => hasAnyUserInput(data), [data]);
+    const isDirty = useMemo(() => hasAnyUserInput(data, version), [data, version]);
 
     useEffect(() => {
         if (!isDirty || processing || showCheckedIn) {
@@ -780,6 +806,80 @@ export default function Show({
                                             );
                                         }
 
+                                        if (field.type === 'checkbox') {
+                                            const checked = value === true;
+
+                                            return (
+                                                <div
+                                                    key={field.key}
+                                                    className={`flex flex-col gap-1.5 ${spanClass}`}
+                                                >
+                                                    <label
+                                                        htmlFor={fieldId}
+                                                        className={`flex min-h-12 cursor-pointer touch-manipulation items-start gap-3 rounded-xl border bg-card p-3.5 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-1 ${
+                                                            fieldError
+                                                                ? 'border-destructive'
+                                                                : checked
+                                                                  ? 'border-primary bg-accent'
+                                                                  : 'border-input hover:bg-muted/50'
+                                                        }`}
+                                                    >
+                                                        <input
+                                                            id={fieldId}
+                                                            name={`answers[${field.key}]`}
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            required={
+                                                                field.required
+                                                            }
+                                                            aria-invalid={
+                                                                Boolean(
+                                                                    fieldError,
+                                                                ) || undefined
+                                                            }
+                                                            aria-describedby={
+                                                                errorId
+                                                            }
+                                                            onChange={(event) =>
+                                                                updateAnswer(
+                                                                    field.key,
+                                                                    event.target
+                                                                        .checked,
+                                                                )
+                                                            }
+                                                            className="mt-0.5 size-5 shrink-0 rounded border-input accent-primary"
+                                                        />
+                                                        <span className="leading-snug text-foreground">
+                                                            {field.label}
+                                                            {field.required && (
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className="ml-1 text-destructive"
+                                                                >
+                                                                    *
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </label>
+
+                                                    {field.help_text && (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            {field.help_text}
+                                                        </p>
+                                                    )}
+
+                                                    {fieldError && (
+                                                        <p
+                                                            id={errorId}
+                                                            className="text-sm text-destructive"
+                                                        >
+                                                            {fieldError}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            );
+                                        }
+
                                         const inputBaseClass = `w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                             fieldError
                                                 ? 'border-destructive'
@@ -992,7 +1092,8 @@ export default function Show({
                                         id="section-consent"
                                         className="scroll-mt-6 text-lg font-semibold tracking-tight text-foreground"
                                     >
-                                        Consent & Authorization
+                                        {version.consent.title ||
+                                            'Consent & Authorization'}
                                     </h2>
                                 </div>
 

@@ -134,6 +134,7 @@ export type IntakeSubmissionItem = {
         isArchived: boolean;
     } | null;
     consentSnapshot: {
+        title?: string | null;
         text: string;
         required: boolean;
         signatureRequired: boolean;
@@ -212,4 +213,89 @@ export type DashboardSummary = {
     todayPayments: PaymentItem[];
     linkableClients: LinkableClient[];
     allClientsForPayment: PaymentClientOption[];
+};
+
+export type IntakeFieldType =
+    | 'text'
+    | 'tel'
+    | 'email'
+    | 'date'
+    | 'textarea'
+    | 'select'
+    | 'checkbox'
+    | 'checkbox_group'
+    | 'yes_no';
+
+export type IntakeFieldOption = {
+    value: string;
+    label: string;
+};
+
+export type IntakeFieldDefinition = {
+    key: string;
+    type: IntakeFieldType;
+    label: string;
+    required: boolean;
+    placeholder?: string;
+    help_text?: string;
+    maps_to?: string;
+    options?: IntakeFieldOption[];
+};
+
+export type IntakeSectionDefinition = {
+    key: string;
+    title: string;
+    description?: string;
+    fields: IntakeFieldDefinition[];
+};
+
+export type IntakeFormDefinition = {
+    sections: IntakeSectionDefinition[];
+};
+
+export type IntakeConsentConfig = {
+    title: string;
+    text: string;
+    required: boolean;
+    signatureRequired: boolean;
+};
+
+export type IntakeFormStatus = 'draft' | 'published' | 'closed';
+
+export type IntakeFormVersionItem = {
+    id: string;
+    versionNumber: number;
+    name: string;
+    publishedAt: string | null;
+    submissionsCount: number;
+    fieldCount: number;
+    definition: IntakeFormDefinition;
+    consentConfig: IntakeConsentConfig | null;
+};
+
+export type IntakeFormListItem = {
+    id: string;
+    name: string;
+    status: IntakeFormStatus;
+    currentVersionNumber: number | null;
+    totalSubmissionsCount: number;
+    isAcceptingSubmissions: boolean;
+};
+
+export type IntakeFormDetail = {
+    id: string;
+    name: string;
+    status: IntakeFormStatus;
+    publicToken: string;
+    publicIntakeUrl: string;
+    publicIntakeQrSvg: string;
+    isAcceptingSubmissions: boolean;
+    isExpired: boolean;
+    publishedAt: string | null;
+    expiresAt: string | null;
+    currentVersionNumber: number | null;
+    totalSubmissionsCount: number;
+    definition: IntakeFormDefinition;
+    consentConfig: IntakeConsentConfig | null;
+    versions: IntakeFormVersionItem[];
 };

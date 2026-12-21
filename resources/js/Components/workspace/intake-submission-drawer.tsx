@@ -310,9 +310,16 @@ export function IntakeSubmissionDrawer({
                             </div>
 
                             {submission.consentSnapshot && (
-                                <p className="rounded-md border bg-background p-3.5 text-xs leading-relaxed text-foreground/90">
-                                    {submission.consentSnapshot.text}
-                                </p>
+                                <div className="rounded-md border bg-background p-3.5">
+                                    {submission.consentSnapshot.title && (
+                                        <p className="mb-1.5 text-xs font-semibold text-foreground">
+                                            {submission.consentSnapshot.title}
+                                        </p>
+                                    )}
+                                    <p className="text-xs leading-relaxed text-foreground/90">
+                                        {submission.consentSnapshot.text}
+                                    </p>
+                                </div>
                             )}
 
                             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">

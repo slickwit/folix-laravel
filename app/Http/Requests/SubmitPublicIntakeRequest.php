@@ -191,6 +191,12 @@ class SubmitPublicIntakeRequest extends FormRequest
                 continue;
             }
 
+            if ($field['type'] === 'checkbox') {
+                $normalized[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+
+                continue;
+            }
+
             if (is_string($value)) {
                 $trimmed = trim($value);
                 $normalized[$key] = $trimmed === '' ? null : $trimmed;
@@ -249,6 +255,10 @@ class SubmitPublicIntakeRequest extends FormRequest
 
                 case 'yes_no':
                     $rules[$key] = [$presence, 'boolean'];
+                    break;
+
+                case 'checkbox':
+                    $rules[$key] = $field['required'] ? ['required', 'accepted'] : ['nullable', 'boolean'];
                     break;
 
                 case 'select':

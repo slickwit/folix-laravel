@@ -122,7 +122,7 @@ class PublicIntakeController extends Controller
     }
 
     /**
-     * @return array{id: string, versionNumber: int, name: string, sections: list<array<string, mixed>>, consent: ?array{text: string, required: bool, signatureRequired: bool}}
+     * @return array{id: string, versionNumber: int, name: string, sections: list<array<string, mixed>>, consent: ?array{title: string, text: string, required: bool, signatureRequired: bool}}
      */
     private function serializeVersion(IntakeFormVersion $version): array
     {
@@ -137,6 +137,9 @@ class PublicIntakeController extends Controller
         }
 
         $consent = $version->consent_config;
+        $consentTitle = is_string($consent['title'] ?? null) && trim($consent['title']) !== ''
+            ? trim($consent['title'])
+            : 'Consent & Authorization';
         $consentText = is_string($consent['text'] ?? null) ? trim($consent['text']) : '';
 
         return [
@@ -145,6 +148,7 @@ class PublicIntakeController extends Controller
             'name' => $version->name,
             'sections' => $sections,
             'consent' => $consent !== null && $consentText !== '' ? [
+                'title' => $consentTitle,
                 'text' => $consentText,
                 'required' => (bool) ($consent['required'] ?? false),
                 'signatureRequired' => (bool) ($consent['signature_required'] ?? false),
