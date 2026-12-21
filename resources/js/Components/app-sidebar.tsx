@@ -20,7 +20,7 @@ import { edit as editProfile } from '@/routes/profile';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
-    const { organization, labels } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
 
     const mainNavItems: NavItem[] = [
         {
@@ -35,6 +35,10 @@ export function AppSidebar() {
                       href: clientsIndex(),
                       icon: Users,
                   },
+              ]
+            : []),
+        ...(organization && permissions.manageIntakeForms
+            ? [
                   {
                       title: 'Intake Forms',
                       href: intakeFormsIndex(),

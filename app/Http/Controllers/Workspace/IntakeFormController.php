@@ -11,6 +11,7 @@ use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use LogicException;
@@ -20,6 +21,7 @@ class IntakeFormController extends Controller
     public function index(Request $request, WorkspaceOrganization $workspace): Response
     {
         $workspace->requireModel();
+        Gate::authorize('viewAny', IntakeForm::class);
 
         $forms = IntakeForm::query()
             ->withCount('intakeSubmissions')
@@ -47,6 +49,7 @@ class IntakeFormController extends Controller
     public function store(WorkspaceOrganization $workspace): RedirectResponse
     {
         $organization = $workspace->requireModel();
+        Gate::authorize('create', IntakeForm::class);
         $labels = WorkspaceOrganization::labelsFor($organization);
 
         $form = IntakeForm::query()->create([
@@ -132,6 +135,8 @@ class IntakeFormController extends Controller
 
     public function publish(IntakeForm $intakeForm): RedirectResponse
     {
+        Gate::authorize('publish', $intakeForm);
+
         try {
             $version = $intakeForm->publish();
         } catch (LogicException $exception) {
@@ -148,6 +153,8 @@ class IntakeFormController extends Controller
 
     public function close(IntakeForm $intakeForm): RedirectResponse
     {
+        Gate::authorize('close', $intakeForm);
+
         $intakeForm->close();
 
         Inertia::flash('toast', [
@@ -160,6 +167,8 @@ class IntakeFormController extends Controller
 
     public function reopen(IntakeForm $intakeForm): RedirectResponse
     {
+        Gate::authorize('reopen', $intakeForm);
+
         try {
             $intakeForm->reopen();
         } catch (LogicException $exception) {

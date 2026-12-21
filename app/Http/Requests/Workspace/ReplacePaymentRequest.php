@@ -16,7 +16,12 @@ class ReplacePaymentRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        $user = $this->user();
+        $payment = $this->route('payment');
+
+        return $user !== null
+            && $payment instanceof Payment
+            && $user->can('replace', $payment);
     }
 
     /**

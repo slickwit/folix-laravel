@@ -5,6 +5,7 @@ import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type { PaymentItem } from '@/types';
 
 type PaymentLedgerListProps = {
@@ -51,6 +52,9 @@ export function PaymentLedgerList({
     onReplace,
     onVoid,
 }: PaymentLedgerListProps) {
+    const { permissions } = useWorkspaceOrganization();
+    const canVoidOrReplace = permissions.voidOrReplacePayments;
+
     if (payments.length === 0) {
         return (
             <p className="py-6 text-center text-sm text-muted-foreground">
@@ -159,7 +163,7 @@ export function PaymentLedgerList({
                                 </Button>
                             )}
 
-                            {payment.status === 'confirmed' && (
+                            {canVoidOrReplace && payment.status === 'confirmed' && (
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -171,7 +175,7 @@ export function PaymentLedgerList({
                                 </Button>
                             )}
 
-                            {payment.status !== 'voided' && (
+                            {canVoidOrReplace && payment.status !== 'voided' && (
                                 <Button
                                     type="button"
                                     variant="ghost"

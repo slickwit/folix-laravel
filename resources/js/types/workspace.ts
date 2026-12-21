@@ -17,6 +17,15 @@ export type WorkspaceLabels = {
     intakeSubmission: string;
 };
 
+export type OrganizationRoleValue = 'owner' | 'staff';
+
+export type WorkspacePermissions = {
+    manageOrganization: boolean;
+    manageTeam: boolean;
+    manageIntakeForms: boolean;
+    voidOrReplacePayments: boolean;
+};
+
 export type WorkspaceOrganizationProp = {
     id: string;
     name: string;
@@ -24,6 +33,8 @@ export type WorkspaceOrganizationProp = {
     timezone: string;
     defaultCurrency: string | null;
     presetKey: string | null;
+    currentRole: OrganizationRoleValue | null;
+    permissions: WorkspacePermissions;
     labels: WorkspaceLabels;
     paymentMethods: Record<string, string>;
     verticalConfig: Record<string, unknown> | null;
@@ -298,4 +309,45 @@ export type IntakeFormDetail = {
     definition: IntakeFormDefinition;
     consentConfig: IntakeConsentConfig | null;
     versions: IntakeFormVersionItem[];
+};
+
+export type OrganizationSettingsDetail = {
+    id: string;
+    name: string;
+    slug: string;
+    timezone: string;
+    defaultCurrency: string;
+    presetKey: string | null;
+    presetLabel: string;
+    labels: WorkspaceLabels;
+};
+
+export type TimezoneOption = {
+    value: string;
+    label: string;
+};
+
+export type RoleOption = {
+    value: OrganizationRoleValue;
+    label: string;
+};
+
+export type TeamMemberItem = {
+    id: number;
+    name: string;
+    email: string;
+    role: OrganizationRoleValue;
+    joinedAt: string | null;
+    isCurrentUser: boolean;
+    isLastOwner: boolean;
+};
+
+export type TeamInvitationItem = {
+    id: string;
+    email: string;
+    role: OrganizationRoleValue;
+    url: string;
+    expiresAt: string;
+    createdAt: string | null;
+    invitedByName: string | null;
 };

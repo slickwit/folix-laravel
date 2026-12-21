@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Settings\OrganizationSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\TeamController;
 /* @chisel-password-confirmation */
 use Illuminate\Auth\Middleware\RequirePassword;
 /* @end-chisel-password-confirmation */
@@ -28,6 +30,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::middleware('organization.active')->group(function () {
+        Route::get('settings/organization', [OrganizationSettingsController::class, 'edit'])->name('organization.edit');
+        Route::patch('settings/organization', [OrganizationSettingsController::class, 'update'])->name('organization.update');
+
+        Route::get('settings/team', [TeamController::class, 'index'])->name('team.index');
+        Route::post('settings/team/invites', [TeamController::class, 'storeInvite'])->name('team.invites.store');
+        Route::delete('settings/team/invites/{invitation}', [TeamController::class, 'revokeInvite'])->name('team.invites.destroy');
+        Route::patch('settings/team/members/{member}', [TeamController::class, 'updateRole'])->name('team.members.update');
+        Route::delete('settings/team/members/{member}', [TeamController::class, 'removeMember'])->name('team.members.destroy');
+    });
 });
 
 /* @chisel-passkeys */

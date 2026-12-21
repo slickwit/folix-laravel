@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Workspace;
 
+use App\Enums\OrganizationRole;
 use App\Models\Client;
 use App\Models\Organization;
 use App\Models\Payment;
@@ -112,7 +113,8 @@ class PaymentControllerTest extends TestCase
             'timezone' => 'Asia/Manila',
             'default_currency' => 'PHP',
         ]);
-        $staff = User::factory()->memberOf($clinic)->create(['name' => 'Joy Pacaña']);
+        $owner = User::factory()->memberOf($clinic, OrganizationRole::Owner->value)->create(['name' => 'Dr. Liza Arcenas']);
+        $staff = User::factory()->memberOf($clinic, OrganizationRole::Staff->value)->create(['name' => 'Joy Pacaña']);
 
         [$pendingPayment, $confirmedPayment] = $context->run($clinic->id, function (): array {
             $client = Client::factory()->create();
@@ -135,21 +137,38 @@ class PaymentControllerTest extends TestCase
         );
 
         $this->actingAs($staff)
+            ->post(route('workspace.payments.void', $pendingPayment), [
+                'reason' => 'Staff cannot void',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.payments.replace', $confirmedPayment), [
+                'amount' => '2200.00',
+                'method' => 'gcash',
+                'payer_type' => 'client',
+                'paid_at' => '2026-12-20T16:00',
+                'reason' => 'Staff cannot replace',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($owner)
             ->post(route('workspace.payments.void', $pendingPayment), ['reason' => ''])
             ->assertSessionHasErrors('reason');
 
-        $this->actingAs($staff)
+        $this->actingAs($owner)
             ->post(route('workspace.payments.void', $pendingPayment), [
                 'reason' => 'Entered by mistake',
             ])
             ->assertRedirect();
 
         $voided = $context->run($clinic->id, fn (): ?Payment => $pendingPayment->fresh());
-        $this->assertSame(Payment::STATUS_VOIDED, $voided?->status);
-        $this->assertSame('Joy Pacaña', $voided?->voided_by_name);
-        $this->assertSame('Entered by mistake', $voided?->void_reason);
+        $this->assertNotNull($voided);
+        $this->assertSame(Payment::STATUS_VOIDED, $voided->status);
+        $this->assertSame('Dr. Liza Arcenas', $voided->voided_by_name);
+        $this->assertSame('Entered by mistake', $voided->void_reason);
 
-        $this->actingAs($staff)
+        $this->actingAs($owner)
             ->post(route('workspace.payments.replace', $confirmedPayment), [
                 'amount' => '2200.00',
                 'method' => 'gcash',
@@ -167,14 +186,15 @@ class PaymentControllerTest extends TestCase
             ];
         });
 
-        $this->assertSame(Payment::STATUS_VOIDED, $originalFresh?->status);
-        $this->assertSame('Patient paid via GCash with ₱300 discount.', $originalFresh?->void_reason);
+        $this->assertNotNull($originalFresh);
+        $this->assertSame(Payment::STATUS_VOIDED, $originalFresh->status);
+        $this->assertSame('Patient paid via GCash with ₱300 discount.', $originalFresh->void_reason);
         $this->assertSame(Payment::STATUS_CONFIRMED, $replacement->status);
         $this->assertSame(220000, $replacement->amount_minor);
         $this->assertSame('gcash', $replacement->method);
         $this->assertSame('GC-998877', $replacement->provider_reference);
 
-        $this->actingAs($staff)
+        $this->actingAs($owner)
             ->post(route('workspace.payments.replace', $voided), [
                 'amount' => '100',
                 'method' => 'cash',
@@ -190,7 +210,7 @@ class PaymentControllerTest extends TestCase
         $context = app(OrganizationContext::class);
         $firstOrg = Organization::factory()->create();
         $secondOrg = Organization::factory()->create();
-        $staff = User::factory()->memberOf($firstOrg)->create();
+        $staff = User::factory()->memberOf($firstOrg, OrganizationRole::Owner->value)->create();
 
         [$otherClient, $otherPending, $otherConfirmed] = $context->run($secondOrg->id, function (): array {
             $client = Client::factory()->create();

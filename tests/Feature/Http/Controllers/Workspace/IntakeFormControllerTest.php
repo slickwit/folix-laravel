@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Workspace;
 
+use App\Enums\OrganizationRole;
 use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
 use App\Models\IntakeSubmission;
@@ -32,7 +33,7 @@ class IntakeFormControllerTest extends TestCase
     public function test_renders_empty_state_and_allows_creating_a_starter_draft_form(): void
     {
         $organization = Organization::factory()->create(['name' => 'Harbor Studio']);
-        $staff = User::factory()->memberOf($organization)->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
 
         $this->actingAs($staff)
             ->get(route('workspace.intake-forms.index'))
@@ -62,7 +63,7 @@ class IntakeFormControllerTest extends TestCase
     public function test_index_lists_active_form_with_version_history_submission_counts_and_qr_code(): void
     {
         $organization = Organization::factory()->create();
-        $staff = User::factory()->memberOf($organization)->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
         $form = app(DentalPreset::class)->applyTo($organization);
 
         $version = app(OrganizationContext::class)->run($organization->id, function () use ($form): IntakeFormVersion {
@@ -111,7 +112,7 @@ class IntakeFormControllerTest extends TestCase
     public function test_editing_and_publishing_creates_new_version_preserves_public_token_and_keeps_old_submissions_intact(): void
     {
         $organization = Organization::factory()->create();
-        $staff = User::factory()->memberOf($organization)->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
         $context = app(OrganizationContext::class);
 
         [$form, $v1, $v1Submission] = $context->run($organization->id, function (): array {
@@ -232,7 +233,7 @@ class IntakeFormControllerTest extends TestCase
     public function test_lifecycle_transitions_publish_close_and_reopen_preserve_public_token(): void
     {
         $organization = Organization::factory()->create();
-        $staff = User::factory()->memberOf($organization)->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
         $context = app(OrganizationContext::class);
 
         $form = $context->run($organization->id, fn (): IntakeForm => IntakeForm::factory()->create());
@@ -270,7 +271,7 @@ class IntakeFormControllerTest extends TestCase
     public function test_validation_protects_primary_name_field_and_requires_options_for_select_fields(): void
     {
         $organization = Organization::factory()->create();
-        $staff = User::factory()->memberOf($organization)->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
         $form = app(OrganizationContext::class)->run($organization->id, fn (): IntakeForm => IntakeForm::factory()->published()->create());
 
         $this->actingAs($staff)
@@ -302,7 +303,7 @@ class IntakeFormControllerTest extends TestCase
     {
         $orgA = Organization::factory()->create();
         $orgB = Organization::factory()->create();
-        $staffB = User::factory()->memberOf($orgB)->create();
+        $staffB = User::factory()->memberOf($orgB, OrganizationRole::Owner->value)->create();
 
         $formA = app(OrganizationContext::class)->run($orgA->id, fn (): IntakeForm => IntakeForm::factory()->published()->create());
 
@@ -336,5 +337,41 @@ class IntakeFormControllerTest extends TestCase
         $this->actingAs($staffB)
             ->post(route('workspace.intake-forms.reopen', $formA))
             ->assertNotFound();
+    }
+
+    public function test_staff_members_are_forbidden_from_managing_intake_forms(): void
+    {
+        $organization = Organization::factory()->create();
+        $staff = User::factory()->memberOf($organization, OrganizationRole::Staff->value)->create();
+        $form = app(OrganizationContext::class)->run($organization->id, fn (): IntakeForm => IntakeForm::factory()->published()->create());
+
+        $this->actingAs($staff)
+            ->get(route('workspace.intake-forms.index'))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.intake-forms.store'))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->patch(route('workspace.intake-forms.update', $form), [
+                'name' => 'Staff Edit',
+                'publish' => true,
+                'definition' => $form->definition,
+                'consent_config' => $form->consent_config,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.intake-forms.publish', $form))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.intake-forms.close', $form))
+            ->assertForbidden();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.intake-forms.reopen', $form))
+            ->assertForbidden();
     }
 }

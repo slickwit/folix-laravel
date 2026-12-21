@@ -45,7 +45,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'canRegister' => fn (): bool => Features::enabled(Features::registration())
                 && (bool) config('folix.allow_registration', true),
-            'workspaceOrganization' => fn (): ?array => app(WorkspaceOrganization::class)->toInertiaProp(),
+            'workspaceOrganization' => fn (): ?array => app(WorkspaceOrganization::class)->toInertiaProp($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

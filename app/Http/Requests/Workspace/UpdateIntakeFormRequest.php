@@ -28,7 +28,12 @@ class UpdateIntakeFormRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user();
+        $intakeForm = $this->route('intakeForm');
+
+        return $user !== null
+            && $intakeForm instanceof IntakeForm
+            && $user->can('update', $intakeForm);
     }
 
     /**

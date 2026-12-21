@@ -52,7 +52,7 @@ class UserFactory extends Factory
     /**
      * Attach the user to an organization with the given membership role.
      */
-    public function memberOf(Organization $organization, string $role = 'member'): static
+    public function memberOf(Organization $organization, string $role = 'staff'): static
     {
         return $this->hasAttached($organization, ['role' => $role], 'organizations');
     }

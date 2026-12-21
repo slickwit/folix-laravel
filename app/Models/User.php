@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,11 +36,41 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
+    /**
+     * @return BelongsToMany<Organization, $this>
+     */
     public function organizations(): BelongsToMany
     {
         return $this->belongsToMany(Organization::class)
             ->withPivot('role')
             ->withTimestamps();
+    }
+
+    public function roleInOrganization(Organization|string $organization): ?string
+    {
+        $organizationId = $organization instanceof Organization
+            ? $organization->id
+            : $organization;
+
+        if ($organizationId === '') {
+            return null;
+        }
+
+        $role = $this->organizations()
+            ->whereKey($organizationId)
+            ->value('organization_user.role');
+
+        return is_string($role) && $role !== '' ? $role : null;
+    }
+
+    public function belongsToOrganization(Organization|string $organization): bool
+    {
+        return $this->roleInOrganization($organization) !== null;
+    }
+
+    public function isOwnerOf(Organization|string $organization): bool
+    {
+        return $this->roleInOrganization($organization) === OrganizationRole::Owner->value;
     }
 
     /**

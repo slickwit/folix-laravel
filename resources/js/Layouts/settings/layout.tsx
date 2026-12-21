@@ -4,38 +4,60 @@ import Heading from '@/Components/heading';
 import { Button } from '@/Components/ui/button';
 import { Separator } from '@/Components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editOrganization } from '@/routes/organization';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { index as teamIndex } from '@/routes/team';
 import type { NavItem } from '@/types';
-
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profile',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
-    },
-];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { organization, permissions } = useWorkspaceOrganization();
+
+    const sidebarNavItems: NavItem[] = [
+        {
+            title: 'Profile',
+            href: edit(),
+            icon: null,
+        },
+        {
+            title: 'Security',
+            href: editSecurity(),
+            icon: null,
+        },
+        {
+            title: 'Appearance',
+            href: editAppearance(),
+            icon: null,
+        },
+        ...(organization && permissions.manageOrganization
+            ? [
+                  {
+                      title: 'Organization',
+                      href: editOrganization(),
+                      icon: null,
+                  },
+              ]
+            : []),
+        ...(organization && permissions.manageTeam
+            ? [
+                  {
+                      title: 'Team / Staff',
+                      href: teamIndex(),
+                      icon: null,
+                  },
+              ]
+            : []),
+    ];
 
     return (
         <div className="px-4 py-6">
             <Heading
                 title="Settings"
-                description="Manage your profile and account settings"
+                description="Manage your profile, security, and workspace settings"
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">
@@ -67,8 +89,8 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
                 <Separator className="my-6 lg:hidden" />
 
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
+                <div className="flex-1 md:max-w-3xl">
+                    <section className="max-w-2xl space-y-10">
                         {children}
                     </section>
                 </div>

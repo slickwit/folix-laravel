@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\OrganizationRole;
 use App\Models\Organization;
+use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
 use App\Modules\Dental\DentalPreset;
 
@@ -97,9 +99,9 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
-    public function toInertiaProp(): ?array
+    public function toInertiaProp(?User $user = null): ?array
     {
         $organization = $this->model();
 
@@ -108,6 +110,11 @@ final class WorkspaceOrganization
         }
 
         $presetKey = self::presetKeyFor($organization);
+        $rawRole = $user !== null ? $user->roleInOrganization($organization) : null;
+        $isOwner = $rawRole === OrganizationRole::Owner->value;
+        $currentRole = $isOwner
+            ? OrganizationRole::Owner->value
+            : ($rawRole !== null ? OrganizationRole::Staff->value : null);
 
         return [
             'id' => $organization->id,
@@ -116,6 +123,13 @@ final class WorkspaceOrganization
             'timezone' => $organization->timezone,
             'defaultCurrency' => $organization->default_currency,
             'presetKey' => $presetKey,
+            'currentRole' => $currentRole,
+            'permissions' => [
+                'manageOrganization' => $isOwner,
+                'manageTeam' => $isOwner,
+                'manageIntakeForms' => $isOwner,
+                'voidOrReplacePayments' => $isOwner,
+            ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),
             'verticalConfig' => $presetKey === DentalPreset::KEY ? [

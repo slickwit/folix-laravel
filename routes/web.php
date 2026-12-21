@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientController;
@@ -12,6 +13,11 @@ use App\Http\Controllers\Workspace\PaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+Route::get('invites/{token}', [OrganizationInvitationController::class, 'show'])->name('invites.show');
+Route::post('invites/{token}', [OrganizationInvitationController::class, 'accept'])
+    ->middleware('throttle:10,1')
+    ->name('invites.accept');
 
 Route::middleware('intake.form')->group(function () {
     Route::get('intake/{intakeForm:public_token}', [PublicIntakeController::class, 'show'])
