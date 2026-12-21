@@ -13,6 +13,7 @@ import {
     Pencil,
     Phone,
     Plus,
+    Printer,
     ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,7 +30,9 @@ import {
     update as updateServiceRecord,
 } from '@/actions/App/Http/Controllers/Workspace/ClientServiceRecordController';
 import { update as linkSubmissionClient } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionClientLinkController';
+import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
+import { show as printServiceRecord } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordPrintController';
 import { DentalClientSummary } from '@/Components/Modules/Dental/DentalClientSummary';
 import { DentalServiceRecordBadge } from '@/Components/Modules/Dental/DentalServiceRecordBadge';
 import { DentalServiceRecordFields } from '@/Components/Modules/Dental/DentalServiceRecordFields';
@@ -414,17 +417,26 @@ function ServiceRecordCard({
                         </p>
                     </div>
 
-                    {!isClientArchived && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditing(true)}
-                        >
-                            <Pencil aria-hidden="true" />
-                            <span>Revise</span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={printServiceRecord.url(record.id)}>
+                                <Printer aria-hidden="true" />
+                                <span>Print Summary</span>
+                            </Link>
                         </Button>
-                    )}
+
+                        {!isClientArchived && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setEditing(true)}
+                            >
+                                <Pencil aria-hidden="true" />
+                                <span>Revise</span>
+                            </Button>
+                        )}
+                    </div>
                 </div>
 
                 {isDental && (
@@ -1091,19 +1103,40 @@ export default function ClientShow({
                                                 </div>
                                             ) : null}
 
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="w-full"
-                                                onClick={() =>
-                                                    setActiveSubmission(
-                                                        submission,
-                                                    )
-                                                }
-                                            >
-                                                View Snapshot &amp; Signature
-                                            </Button>
+                                            <div className="flex flex-col gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="w-full"
+                                                    onClick={() =>
+                                                        setActiveSubmission(
+                                                            submission,
+                                                        )
+                                                    }
+                                                >
+                                                    View Snapshot &amp;
+                                                    Signature
+                                                </Button>
+
+                                                <Button
+                                                    asChild
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="w-full"
+                                                >
+                                                    <Link
+                                                        href={printIntakeSubmission.url(
+                                                            submission.id,
+                                                        )}
+                                                    >
+                                                        <Printer aria-hidden="true" />
+                                                        <span>
+                                                            Print / Save PDF
+                                                        </span>
+                                                    </Link>
+                                                </Button>
+                                            </div>
                                         </CardContent>
                                     </Card>
                                 ))}

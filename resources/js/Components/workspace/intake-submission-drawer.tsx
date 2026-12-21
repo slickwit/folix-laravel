@@ -4,12 +4,14 @@ import {
     History,
     Link2,
     Loader2,
+    Printer,
     ShieldCheck,
     UserPlus,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { update as linkSubmissionClient } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionClientLinkController';
+import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -91,18 +93,29 @@ export function IntakeSubmissionDrawer({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[92dvh] overflow-y-auto overscroll-contain sm:max-w-2xl">
                 <DialogHeader>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <DialogTitle>
-                            {submission.suggestedClient.displayName ||
-                                labels.intakeSubmission}
-                        </DialogTitle>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <DialogTitle>
+                                {submission.suggestedClient.displayName ||
+                                    labels.intakeSubmission}
+                            </DialogTitle>
 
-                        {submission.versionNumber && (
-                            <Badge variant="info" className="tabular-nums">
-                                {submission.formName} v
-                                {submission.versionNumber}
-                            </Badge>
-                        )}
+                            {submission.versionNumber && (
+                                <Badge variant="info" className="tabular-nums">
+                                    {submission.formName} v
+                                    {submission.versionNumber}
+                                </Badge>
+                            )}
+                        </div>
+
+                        <Button asChild variant="outline" size="sm">
+                            <Link
+                                href={printIntakeSubmission.url(submission.id)}
+                            >
+                                <Printer aria-hidden="true" />
+                                <span>Print / Save PDF</span>
+                            </Link>
+                        </Button>
                     </div>
 
                     <DialogDescription>

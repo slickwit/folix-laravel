@@ -175,3 +175,16 @@
         @apply bg-background text-foreground;
     }
 }
+
+@page {
+    size: auto;
+    margin: 12mm;
+}
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+    }
+}

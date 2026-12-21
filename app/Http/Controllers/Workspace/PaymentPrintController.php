@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Http\Controllers\Controller;
+use App\Models\Payment;
+use App\Models\ServiceRecord;
+use App\Models\User;
+use App\Modules\Dental\DentalMetadata;
+use App\Modules\Dental\DentalPreset;
+use App\Support\PaymentPresenter;
+use App\Support\WorkspaceOrganization;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class PaymentPrintController extends Controller
+{
+    public function show(WorkspaceOrganization $workspace, Payment $payment): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('printSummary', $payment);
+
+        $payment->load([
+            'client:id,display_name,phone,email',
+            'serviceRecord.recordedBy:id,name',
+        ]);
+
+        $timezone = $organization->timezone;
+        $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
+        $metadata = is_array($organization->metadata) ? $organization->metadata : [];
+        $presetKey = WorkspaceOrganization::presetKeyFor($organization);
+        $client = $payment->client;
+        $serviceRecord = $payment->serviceRecord;
+        $recordedBy = $serviceRecord instanceof ServiceRecord ? $serviceRecord->recordedBy : null;
+
+        return Inertia::render('Workspace/Print/VisitSummary', [
+            'documentTitle' => $serviceRecord instanceof ServiceRecord ? $serviceRecord->title : 'Payment Summary',
+            'organization' => [
+                'name' => $organization->name,
+                'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
+                'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
+                'labels' => WorkspaceOrganization::labelsFor($organization),
+                'presetKey' => $presetKey,
+                'verticalConfig' => $presetKey === DentalPreset::KEY ? [
+                    'procedures' => DentalMetadata::PROCEDURES,
+                    'surfaces' => DentalMetadata::SURFACES,
+                ] : null,
+            ],
+            'client' => $client !== null ? [
+                'id' => $client->id,
+                'displayName' => $client->display_name,
+                'phone' => $client->phone,
+                'email' => $client->email,
+            ] : null,
+            'serviceRecord' => $serviceRecord instanceof ServiceRecord ? [
+                'id' => $serviceRecord->id,
+                'title' => $serviceRecord->title,
+                'summary' => $serviceRecord->summary,
+                'notes' => $serviceRecord->notes,
+                'occurredAtFormatted' => $serviceRecord->occurred_at->setTimezone($timezone)->format('M j, Y, g:i A'),
+                'recordedByName' => $recordedBy instanceof User ? $recordedBy->name : null,
+                'metadata' => $serviceRecord->metadata,
+            ] : null,
+            'payments' => [
+                [
+                    ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
+                    'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                ],
+            ],
+            'timezone' => $timezone,
+            'generatedAtFormatted' => now($timezone)->format('M j, Y, g:i A'),
+            'backUrl' => $client !== null
+                ? route('workspace.clients.show', $client)
+                : route('dashboard'),
+        ]);
+    }
+}

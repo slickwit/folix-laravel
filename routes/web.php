@@ -9,8 +9,11 @@ use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
+use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
+use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\ServiceRecordPrintController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -49,6 +52,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.store');
             Route::patch('clients/{client}/service-records/{serviceRecord}', [ClientServiceRecordController::class, 'update'])
                 ->name('clients.service-records.update');
+            Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
+                ->name('service-records.print');
 
             Route::post('clients/{client}/attachments', [ClientAttachmentController::class, 'store'])
                 ->name('clients.attachments.store');
@@ -61,6 +66,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
             Route::post('payments/{payment}/replace', [PaymentController::class, 'replace'])->name('payments.replace');
+            Route::get('payments/{payment}/print', [PaymentPrintController::class, 'show'])->name('payments.print');
 
             Route::get('intake-forms', [IntakeFormController::class, 'index'])->name('intake-forms.index');
             Route::post('intake-forms', [IntakeFormController::class, 'store'])->name('intake-forms.store');
@@ -73,6 +79,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('intake-submissions.link-client');
             Route::get('intake-submissions/{intakeSubmission}/signature', [IntakeSubmissionSignatureController::class, 'show'])
                 ->name('intake-submissions.signature');
+            Route::get('intake-submissions/{intakeSubmission}/print', [IntakeSubmissionPrintController::class, 'show'])
+                ->name('intake-submissions.print');
         });
 });
 

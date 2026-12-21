@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { Ban, Check, RefreshCw } from 'lucide-react';
+import { Ban, Check, Printer, RefreshCw } from 'lucide-react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
@@ -152,6 +153,13 @@ export function PaymentLedgerList({
                         </div>
 
                         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                            <Button asChild variant="ghost" size="sm">
+                                <Link href={printPayment.url(payment.id)}>
+                                    <Printer aria-hidden="true" />
+                                    <span>Print Summary</span>
+                                </Link>
+                            </Button>
+
                             {payment.status === 'pending' && (
                                 <Button
                                     type="button"

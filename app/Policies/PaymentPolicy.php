@@ -28,4 +28,9 @@ class PaymentPolicy
     {
         return $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $payment->organization_id);
     }
+
+    public function printSummary(User $user, Payment $payment): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $payment->organization_id);
+    }
 }
