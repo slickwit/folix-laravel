@@ -444,6 +444,8 @@ function ServiceRecordCard({
 }) {
     const [editing, setEditing] = useState(false);
     const [showRevisions, setShowRevisions] = useState(false);
+    const [confirmingFollowUpDone, setConfirmingFollowUpDone] = useState(false);
+    const [completingFollowUp, setCompletingFollowUp] = useState(false);
 
     if (editing) {
         return (
@@ -548,13 +550,7 @@ function ServiceRecordCard({
                                 size="sm"
                                 variant="outline"
                                 className="h-7 px-2 text-xs"
-                                onClick={() =>
-                                    router.post(
-                                        completeFollowUp.url(record.id),
-                                        {},
-                                        { preserveScroll: true },
-                                    )
-                                }
+                                onClick={() => setConfirmingFollowUpDone(true)}
                             >
                                 <Check aria-hidden="true" className="size-3" />
                                 <span>Mark Done</span>
@@ -562,6 +558,63 @@ function ServiceRecordCard({
                         )}
                     </div>
                 )}
+
+                <Dialog
+                    open={confirmingFollowUpDone}
+                    onOpenChange={(open) => {
+                        if (!open && !completingFollowUp) {
+                            setConfirmingFollowUpDone(false);
+                        }
+                    }}
+                >
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Mark Follow-Up Done</DialogTitle>
+                            <DialogDescription>
+                                Mark the follow-up for {record.title} (due{' '}
+                                {record.nextFollowUpAt}) as completed?
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setConfirmingFollowUpDone(false)}
+                                disabled={completingFollowUp}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={completingFollowUp}
+                                onClick={() => {
+                                    setCompletingFollowUp(true);
+                                    router.post(
+                                        completeFollowUp.url(record.id),
+                                        {},
+                                        {
+                                            preserveScroll: true,
+                                            onSuccess: () =>
+                                                setConfirmingFollowUpDone(
+                                                    false,
+                                                ),
+                                            onFinish: () =>
+                                                setCompletingFollowUp(false),
+                                        },
+                                    );
+                                }}
+                            >
+                                {completingFollowUp && (
+                                    <Loader2
+                                        aria-hidden="true"
+                                        className="animate-spin"
+                                    />
+                                )}
+                                <span>Confirm Done</span>
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
 
                 {record.revisions.length > 0 && (
                     <div className="border-t pt-2.5">

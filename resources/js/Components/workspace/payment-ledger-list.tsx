@@ -153,10 +153,17 @@ export function PaymentLedgerList({
                         </div>
 
                         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                            <Button asChild variant="ghost" size="sm">
-                                <Link href={printPayment.url(payment.id)}>
+                            <Button
+                                asChild
+                                variant="ghost"
+                                size="icon"
+                                title="Print Summary"
+                            >
+                                <Link
+                                    href={printPayment.url(payment.id)}
+                                    aria-label="Print Summary"
+                                >
                                     <Printer aria-hidden="true" />
-                                    <span>Print Summary</span>
                                 </Link>
                             </Button>
 

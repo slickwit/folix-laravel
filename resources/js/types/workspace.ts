@@ -255,6 +255,7 @@ export type DashboardSummary = {
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
     recentSubmissions: IntakeSubmissionItem[];
+    inspectedSubmission: IntakeSubmissionItem | null;
     todayPayments: PaymentItem[];
     followUps: FollowUpItem[];
     linkableClients: LinkableClient[];

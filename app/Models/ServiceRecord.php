@@ -123,6 +123,19 @@ class ServiceRecord extends Model
         return $this->refresh();
     }
 
+    public function undoFollowUpDone(): self
+    {
+        $this->updatingFollowUp = true;
+
+        try {
+            $this->forceFill(['follow_up_completed_at' => null])->save();
+        } finally {
+            $this->updatingFollowUp = false;
+        }
+
+        return $this->refresh();
+    }
+
     public function rescheduleFollowUp(string $date, ?string $note = null): self
     {
         $attributes = [

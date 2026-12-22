@@ -63,7 +63,9 @@ export default function Dashboard({
         null,
     );
     const [activeSubmission, setActiveSubmission] =
-        useState<IntakeSubmissionItem | null>(null);
+        useState<IntakeSubmissionItem | null>(
+            summary?.inspectedSubmission ?? null,
+        );
     const [prefillSubmission, setPrefillSubmission] =
         useState<IntakeSubmissionItem | null>(null);
     const [createClientOpen, setCreateClientOpen] = useState(false);
@@ -421,16 +423,36 @@ export default function Dashboard({
                                                 </div>
 
                                                 <Button
-                                                    type="button"
+                                                    asChild
                                                     variant="outline"
                                                     size="sm"
-                                                    onClick={() =>
-                                                        setActiveSubmission(
-                                                            submission,
-                                                        )
-                                                    }
                                                 >
-                                                    Inspect
+                                                    <Link
+                                                        href={dashboard.url({
+                                                            query: {
+                                                                inspect:
+                                                                    submission.id,
+                                                            },
+                                                        })}
+                                                        preserveScroll
+                                                        onClick={(event) => {
+                                                            if (
+                                                                !event.metaKey &&
+                                                                !event.ctrlKey &&
+                                                                !event.shiftKey &&
+                                                                !event.altKey &&
+                                                                event.button ===
+                                                                    0
+                                                            ) {
+                                                                event.preventDefault();
+                                                                setActiveSubmission(
+                                                                    submission,
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        Inspect
+                                                    </Link>
                                                 </Button>
                                             </li>
                                         ),

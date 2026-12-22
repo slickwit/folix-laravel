@@ -20,6 +20,25 @@ class ServiceRecordFollowUpController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Follow-up marked as done.',
+            'action' => [
+                'label' => 'Undo',
+                'url' => route('workspace.service-records.follow-up.undo', $serviceRecord),
+                'method' => 'post',
+            ],
+        ]);
+
+        return back();
+    }
+
+    public function undo(ServiceRecord $serviceRecord): RedirectResponse
+    {
+        Gate::authorize('manageFollowUp', $serviceRecord);
+
+        $serviceRecord->undoFollowUpDone();
+
+        Inertia::flash('toast', [
+            'type' => 'info',
+            'message' => 'Follow-up reopened.',
         ]);
 
         return back();

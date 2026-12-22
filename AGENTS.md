@@ -14,6 +14,8 @@
 - Always extend Laravel's built-in `AppLayout` (`AppSidebarLayout`) and existing `resources/js/components/ui/*` shadcn/ui primitives. Do NOT create parallel workspace layouts or duplicate UI primitives when a starter component already exists.
 - Keep all authenticated routes (including `routes/settings.php`) behind the active organization middleware so sidebar branding and preset navigation stay consistent across every page.
 - Styling uses Tailwind CSS + shadcn/ui CSS variables (`app.css`). Change look-and-feel by updating design tokens and shared component styles rather than hardcoding one-off color themes per page.
+- **Navigable Links (Middle-Click / New-Tab Support):** Any UI element that navigates to a record, detail view, or inspectable item must render as a real `<Link>` (or `<Button asChild><Link href={...}>`) rather than a `<button onClick={...}>` so browser wheel-click and right-click → *Open in new tab* always work. Even when an unmodified left-click opens an in-page drawer/modal, back it with a real `href` (e.g., `?inspect=<id>`).
+- **Misclick Protection & Toast Undo:** High-impact or one-click state-changing actions (e.g., confirming payments, marking follow-ups done, voiding/archiving) must either open a confirmation dialog before submitting or provide a toast **Undo** action (`flash.toast.action`) so users can recover immediately from accidental clicks.
 
 ===
 

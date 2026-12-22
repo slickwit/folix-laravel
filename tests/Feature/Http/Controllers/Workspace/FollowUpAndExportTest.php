@@ -196,9 +196,21 @@ class FollowUpAndExportTest extends TestCase
         $record->refresh();
         $this->assertNotNull($record->follow_up_completed_at);
 
+        // Undo completion
+        $this->actingAs($staff)
+            ->post(route('workspace.service-records.follow-up.undo', $record))
+            ->assertRedirect();
+
+        $record->refresh();
+        $this->assertNull($record->follow_up_completed_at);
+
         // Cross-org blocked (404 via BelongsToOrganization)
         $this->actingAs($staff)
             ->post(route('workspace.service-records.follow-up.complete', $otherRecord))
+            ->assertNotFound();
+
+        $this->actingAs($staff)
+            ->post(route('workspace.service-records.follow-up.undo', $otherRecord))
             ->assertNotFound();
 
         // Missing permission blocked (403)

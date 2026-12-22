@@ -13,12 +13,13 @@ use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(WorkspaceOrganization $workspace): Response
+    public function __invoke(Request $request, WorkspaceOrganization $workspace): Response
     {
         $organization = $workspace->model();
 
@@ -224,6 +225,25 @@ class DashboardController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
+        $inspectedSubmission = null;
+        $inspectId = $request->query('inspect');
+        if (is_string($inspectId) && $inspectId !== '') {
+            $inspectedModel = IntakeSubmission::query()
+                ->with([
+                    'formVersion',
+                    'intakeForm:id,name',
+                    'client:id,display_name,archived_at',
+                    'linkChanges.previousClient:id,display_name',
+                    'linkChanges.client:id,display_name',
+                    'media',
+                ])
+                ->find($inspectId);
+
+            if ($inspectedModel !== null) {
+                $inspectedSubmission = IntakeSubmissionPresenter::toArray($inspectedModel);
+            }
+        }
+
         return Inertia::render('dashboard', [
             'hasOrganization' => true,
             'summary' => [
@@ -243,6 +263,7 @@ class DashboardController extends Controller
                 'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
                 'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
                 'recentSubmissions' => $recentSubmissions,
+                'inspectedSubmission' => $inspectedSubmission,
                 'todayPayments' => $todayPayments,
                 'followUps' => $followUps,
                 'linkableClients' => $linkableClients,

@@ -58,6 +58,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('service-records.print');
             Route::post('service-records/{serviceRecord}/follow-up/complete', [ServiceRecordFollowUpController::class, 'complete'])
                 ->name('service-records.follow-up.complete');
+            Route::post('service-records/{serviceRecord}/follow-up/undo', [ServiceRecordFollowUpController::class, 'undo'])
+                ->name('service-records.follow-up.undo');
             Route::patch('service-records/{serviceRecord}/follow-up', [ServiceRecordFollowUpController::class, 'reschedule'])
                 ->name('service-records.follow-up.reschedule');
 

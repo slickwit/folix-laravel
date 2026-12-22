@@ -44,7 +44,10 @@ export function FollowUpQueueCard({
     followUps: FollowUpItem[];
     clientLabel: string;
 }) {
-    const [completingId, setCompletingId] = useState<string | null>(null);
+    const [completingItem, setCompletingItem] = useState<FollowUpItem | null>(
+        null,
+    );
+    const [completingPending, setCompletingPending] = useState(false);
     const [reschedulingItem, setReschedulingItem] =
         useState<FollowUpItem | null>(null);
 
@@ -63,14 +66,19 @@ export function FollowUpQueueCard({
         setReschedulingItem(item);
     };
 
-    const handleMarkDone = (item: FollowUpItem) => {
-        setCompletingId(item.id);
+    const handleMarkDoneConfirm = () => {
+        if (!completingItem) {
+            return;
+        }
+
+        setCompletingPending(true);
         router.post(
-            completeFollowUp.url(item.id),
+            completeFollowUp.url(completingItem.id),
             {},
             {
                 preserveScroll: true,
-                onFinish: () => setCompletingId(null),
+                onSuccess: () => setCompletingItem(null),
+                onFinish: () => setCompletingPending(false),
             },
         );
     };
@@ -117,7 +125,6 @@ export function FollowUpQueueCard({
                         <ul className="divide-y divide-border">
                             {followUps.map((item) => {
                                 const bucket = BUCKET_META[item.bucket];
-                                const isCompleting = completingId === item.id;
 
                                 return (
                                     <li
@@ -169,19 +176,11 @@ export function FollowUpQueueCard({
                                                 type="button"
                                                 size="sm"
                                                 variant="default"
-                                                disabled={isCompleting}
                                                 onClick={() =>
-                                                    handleMarkDone(item)
+                                                    setCompletingItem(item)
                                                 }
                                             >
-                                                {isCompleting ? (
-                                                    <Loader2
-                                                        aria-hidden="true"
-                                                        className="animate-spin"
-                                                    />
-                                                ) : (
-                                                    <Check aria-hidden="true" />
-                                                )}
+                                                <Check aria-hidden="true" />
                                                 <span>Mark Done</span>
                                             </Button>
 
@@ -189,7 +188,6 @@ export function FollowUpQueueCard({
                                                 type="button"
                                                 size="sm"
                                                 variant="outline"
-                                                disabled={isCompleting}
                                                 onClick={() =>
                                                     openReschedule(item)
                                                 }
@@ -294,6 +292,50 @@ export function FollowUpQueueCard({
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={completingItem !== null}
+                onOpenChange={(open) => {
+                    if (!open && !completingPending) {
+                        setCompletingItem(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Mark Follow-Up Done</DialogTitle>
+                        <DialogDescription>
+                            {completingItem
+                                ? `Mark the follow-up for ${completingItem.clientName} (${completingItem.title}, due ${completingItem.nextFollowUpAt}) as completed?`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setCompletingItem(null)}
+                            disabled={completingPending}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleMarkDoneConfirm}
+                            disabled={completingPending}
+                        >
+                            {completingPending && (
+                                <Loader2
+                                    aria-hidden="true"
+                                    className="animate-spin"
+                                />
+                            )}
+                            <span>Confirm Done</span>
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>
