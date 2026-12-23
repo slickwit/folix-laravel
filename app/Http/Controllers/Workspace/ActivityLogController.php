@@ -40,6 +40,7 @@ class ActivityLogController extends Controller
         $category = $validated['category'] ?? 'all';
         $actor = $validated['actor'] ?? 'all';
         $timezone = $organization->timezone ?: 'Asia/Manila';
+        $defaultCurrency = $organization->default_currency ?? 'PHP';
 
         $query = Activity::query()->with('causer');
 
@@ -87,7 +88,7 @@ class ActivityLogController extends Controller
                         'description' => $activity->description,
                         'actorName' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
                         'subjectLabel' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
-                        'details' => self::formatProperties($activity->properties?->toArray() ?? []),
+                        'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
                     ],
                 )->values()->all(),
                 'currentPage' => $paginator->currentPage(),
@@ -122,17 +123,25 @@ class ActivityLogController extends Controller
     /**
      * @param  array<string, mixed>  $properties
      */
-    private static function formatProperties(array $properties): ?string
+    private static function formatProperties(array $properties, string $defaultCurrency): ?string
     {
         if ($properties === []) {
             return null;
         }
 
+        $currency = is_string($properties['currency'] ?? null) && $properties['currency'] !== ''
+            ? $properties['currency']
+            : $defaultCurrency;
+
         $parts = [];
 
         foreach ($properties as $key => $value) {
-            if (is_array($value)) {
-                $encoded = json_encode($value);
+            if (str_ends_with($key, '_minor') && is_numeric($value)) {
+                $displayKey = substr($key, 0, -6);
+                $parts[] = "{$displayKey}: ".self::formatMinor((int) $value, $currency);
+            } elseif (is_array($value)) {
+                $normalized = self::normalizeNestedMoney($value, $currency);
+                $encoded = json_encode($normalized, JSON_UNESCAPED_UNICODE);
                 if ($encoded !== false) {
                     $parts[] = "{$key}: {$encoded}";
                 }
@@ -144,5 +153,33 @@ class ActivityLogController extends Controller
         }
 
         return $parts !== [] ? implode(' · ', $parts) : null;
+    }
+
+    /**
+     * @param  array<mixed>  $items
+     * @return array<mixed>
+     */
+    private static function normalizeNestedMoney(array $items, string $currency): array
+    {
+        $result = [];
+
+        foreach ($items as $key => $value) {
+            if (is_string($key) && str_ends_with($key, '_minor') && is_numeric($value)) {
+                $result[substr($key, 0, -6)] = self::formatMinor((int) $value, $currency);
+            } elseif (is_array($value)) {
+                $result[$key] = self::normalizeNestedMoney($value, $currency);
+            } else {
+                $result[$key] = $value;
+            }
+        }
+
+        return $result;
+    }
+
+    private static function formatMinor(int $amountMinor, string $currency): string
+    {
+        $prefix = $currency === 'PHP' ? '₱' : $currency.' ';
+
+        return $prefix.number_format($amountMinor / 100, 2, '.', ',');
     }
 }

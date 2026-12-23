@@ -180,9 +180,22 @@ export function PaymentFormDialog({
                             name="service_record_id"
                             disabled={availableServiceRecords.length === 0}
                             value={data.service_record_id}
-                            onChange={(event) =>
-                                setData('service_record_id', event.target.value)
-                            }
+                            onChange={(event) => {
+                                const nextId = event.target.value;
+                                const selected = availableServiceRecords.find(
+                                    (record) => record.id === nextId,
+                                );
+
+                                setData((previous) => ({
+                                    ...previous,
+                                    service_record_id: nextId,
+                                    amount:
+                                        previous.amount.trim() === '' &&
+                                        selected?.defaultPriceFormatted
+                                            ? selected.defaultPriceFormatted
+                                            : previous.amount,
+                                }));
+                            }}
                             className={selectClass}
                         >
                             <option value="">

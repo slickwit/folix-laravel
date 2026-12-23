@@ -56,6 +56,7 @@ import { Label } from '@/Components/ui/label';
 import { ClientAttachmentsCard } from '@/Components/workspace/client-attachments-card';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
+import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
 import { PaymentFormDialog } from '@/Components/workspace/payment-form-dialog';
 import { PaymentLedgerList } from '@/Components/workspace/payment-ledger-list';
@@ -73,12 +74,14 @@ import type {
     MetadataMap,
     PaymentItem,
     PaymentServiceRecordOption,
+    ServiceCatalogItem,
     ServiceRecordItem,
 } from '@/types';
 
 type ClientShowProps = {
     client: ClientDetail;
     serviceRecords: ServiceRecordItem[];
+    serviceCatalogItems: ServiceCatalogItem[];
     payments: PaymentItem[];
     attachments: ClientAttachmentItem[];
     currency: string;
@@ -87,9 +90,18 @@ type ClientShowProps = {
     linkableClients: LinkableClient[];
     defaultOccurredAtLocal: string;
     defaultPaidAtLocal: string;
+    prefillAppointment?: PrefillAppointment | null;
+};
+
+type PrefillAppointment = {
+    id: string;
+    serviceCatalogItemId: string | null;
+    title: string;
 };
 
 type ServiceRecordFormValues = {
+    appointment_id: string;
+    service_catalog_item_id: string;
     title: string;
     occurred_at: string;
     summary: string;
@@ -103,6 +115,9 @@ function ServiceRecordComposer({
     clientId,
     defaultOccurredAtLocal,
     existingRecord,
+    prefillAppointment,
+    serviceCatalogItems,
+    currency,
     isDental,
     verticalConfig,
     serviceRecordLabel,
@@ -111,6 +126,9 @@ function ServiceRecordComposer({
     clientId: string;
     defaultOccurredAtLocal: string;
     existingRecord?: ServiceRecordItem;
+    prefillAppointment?: PrefillAppointment | null;
+    serviceCatalogItems: ServiceCatalogItem[];
+    currency: string;
     isDental: boolean;
     verticalConfig: Record<string, unknown> | null;
     serviceRecordLabel: string;
@@ -126,12 +144,20 @@ function ServiceRecordComposer({
         : '';
 
     const [titleCustomized, setTitleCustomized] = useState(
-        Boolean(existingRecord),
+        Boolean(existingRecord || prefillAppointment),
     );
 
     const { data, setData, post, patch, processing, errors } =
         useForm<ServiceRecordFormValues>({
-            title: existingRecord?.title ?? (isDental ? defaultDentalTitle : ''),
+            appointment_id: prefillAppointment?.id ?? '',
+            service_catalog_item_id:
+                existingRecord?.serviceCatalogItemId ??
+                prefillAppointment?.serviceCatalogItemId ??
+                '',
+            title:
+                existingRecord?.title ??
+                prefillAppointment?.title ??
+                (isDental ? defaultDentalTitle : ''),
             occurred_at:
                 existingRecord?.occurredAtLocal ?? defaultOccurredAtLocal,
             summary: existingRecord?.summary ?? '',
@@ -202,6 +228,59 @@ function ServiceRecordComposer({
                         <p role="alert" className="text-sm text-destructive">
                             {clientError}
                         </p>
+                    )}
+
+                    {serviceCatalogItems.length > 0 && (
+                        <div className="flex flex-col gap-1.5">
+                            <Label
+                                htmlFor={`sr-catalog-${existingRecord?.id ?? 'new'}`}
+                            >
+                                Catalog Service (optional)
+                            </Label>
+                            <select
+                                id={`sr-catalog-${existingRecord?.id ?? 'new'}`}
+                                name="service_catalog_item_id"
+                                value={data.service_catalog_item_id}
+                                onChange={(event) => {
+                                    const nextId = event.target.value;
+                                    const chosen = serviceCatalogItems.find(
+                                        (item) => item.id === nextId,
+                                    );
+
+                                    if (chosen) {
+                                        setTitleCustomized(true);
+                                    }
+
+                                    setData((previous) => ({
+                                        ...previous,
+                                        service_catalog_item_id: nextId,
+                                        title: chosen
+                                            ? chosen.name
+                                            : previous.title,
+                                    }));
+                                }}
+                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            >
+                                <option value="">
+                                    Custom / Not from catalog
+                                </option>
+                                {serviceCatalogItems.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name} (
+                                        {formatMinorAmount(
+                                            item.defaultPriceMinor,
+                                            currency,
+                                        )}
+                                        )
+                                    </option>
+                                ))}
+                            </select>
+                            {errors.service_catalog_item_id && (
+                                <p className="text-xs text-destructive">
+                                    {errors.service_catalog_item_id}
+                                </p>
+                            )}
+                        </div>
                     )}
 
                     {isDental && (
@@ -429,6 +508,8 @@ function ServiceRecordCard({
     clientId,
     record,
     isClientArchived,
+    serviceCatalogItems,
+    currency,
     isDental,
     verticalConfig,
     serviceRecordLabel,
@@ -437,6 +518,8 @@ function ServiceRecordCard({
     clientId: string;
     record: ServiceRecordItem;
     isClientArchived: boolean;
+    serviceCatalogItems: ServiceCatalogItem[];
+    currency: string;
     isDental: boolean;
     verticalConfig: Record<string, unknown> | null;
     serviceRecordLabel: string;
@@ -453,6 +536,8 @@ function ServiceRecordCard({
                 clientId={clientId}
                 defaultOccurredAtLocal={defaultOccurredAtLocal}
                 existingRecord={record}
+                serviceCatalogItems={serviceCatalogItems}
+                currency={currency}
                 isDental={isDental}
                 verticalConfig={verticalConfig}
                 serviceRecordLabel={serviceRecordLabel}
@@ -742,6 +827,7 @@ function ServiceRecordCard({
 export default function ClientShow({
     client,
     serviceRecords,
+    serviceCatalogItems,
     payments,
     attachments,
     currency,
@@ -750,13 +836,16 @@ export default function ClientShow({
     linkableClients,
     defaultOccurredAtLocal,
     defaultPaidAtLocal,
+    prefillAppointment = null,
 }: ClientShowProps) {
     const { organization, labels } = useWorkspaceOrganization();
     const isDental = organization?.presetKey === 'dental';
     const verticalConfig = organization?.verticalConfig ?? null;
 
     const [editOpen, setEditOpen] = useState(false);
-    const [loggingNewRecord, setLoggingNewRecord] = useState(false);
+    const [loggingNewRecord, setLoggingNewRecord] = useState(
+        Boolean(prefillAppointment),
+    );
     const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
     const [isArchiving, setIsArchiving] = useState(false);
     const [activeSubmission, setActiveSubmission] =
@@ -797,6 +886,7 @@ export default function ClientShow({
                 id: record.id,
                 title: record.title,
                 occurredAt: record.occurredAt,
+                defaultPriceFormatted: record.defaultPriceFormatted ?? null,
             })),
         [serviceRecords],
     );
@@ -1010,6 +1100,9 @@ export default function ClientShow({
                                     defaultOccurredAtLocal={
                                         defaultOccurredAtLocal
                                     }
+                                    prefillAppointment={prefillAppointment}
+                                    serviceCatalogItems={serviceCatalogItems}
+                                    currency={currency}
                                     isDental={isDental}
                                     verticalConfig={verticalConfig}
                                     serviceRecordLabel={labels.serviceRecord}
@@ -1040,6 +1133,10 @@ export default function ClientShow({
                                             clientId={client.id}
                                             record={record}
                                             isClientArchived={client.isArchived}
+                                            serviceCatalogItems={
+                                                serviceCatalogItems
+                                            }
+                                            currency={currency}
                                             isDental={isDental}
                                             verticalConfig={verticalConfig}
                                             serviceRecordLabel={

@@ -32,11 +32,25 @@ export type WorkspacePermissions = {
     deleteAttachments: boolean;
     viewActivityLog: boolean;
     viewReports: boolean;
+    manageServiceCatalog: boolean;
+    manageAppointments: boolean;
+};
+
+export type ServiceCatalogItem = {
+    id: string;
+    name: string;
+    category: string | null;
+    description: string | null;
+    defaultPriceMinor: number;
+    defaultPriceFormatted: string;
+    defaultDurationMinutes: number | null;
+    isActive: boolean;
 };
 
 export type WorkspaceSidebarCounts = {
     unlinkedCheckIns: number;
     dueFollowUps: number;
+    todayAppointments: number;
 };
 
 export type WorkspaceOrganizationProp = {
@@ -120,6 +134,8 @@ export type ServiceRecordRevisionItem = {
 
 export type ServiceRecordItem = {
     id: string;
+    serviceCatalogItemId: string | null;
+    defaultPriceFormatted: string | null;
     title: string;
     summary: string | null;
     notes: string | null;
@@ -196,6 +212,7 @@ export type PaymentServiceRecordOption = {
     id: string;
     title: string;
     occurredAt: string;
+    defaultPriceFormatted?: string | null;
 };
 
 export type PaymentClientOption = {

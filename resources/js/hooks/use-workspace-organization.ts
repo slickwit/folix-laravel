@@ -37,11 +37,14 @@ const DEFAULT_PERMISSIONS: WorkspacePermissions = {
     deleteAttachments: false,
     viewActivityLog: false,
     viewReports: false,
+    manageServiceCatalog: false,
+    manageAppointments: false,
 };
 
 const DEFAULT_SIDEBAR_COUNTS: WorkspaceSidebarCounts = {
     unlinkedCheckIns: 0,
     dueFollowUps: 0,
+    todayAppointments: 0,
 };
 
 export function useWorkspaceOrganization(): {

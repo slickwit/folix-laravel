@@ -3,6 +3,7 @@
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\Workspace\ActivityLogController;
+use App\Http\Controllers\Workspace\AppointmentController;
 use App\Http\Controllers\Workspace\CheckInController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientAttachmentController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
 use App\Http\Controllers\Workspace\ReportController;
+use App\Http\Controllers\Workspace\ServiceCatalogController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
@@ -47,6 +49,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->name('workspace.')
         ->scopeBindings()
         ->group(function () {
+            Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+            Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+            Route::patch('appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
+            Route::post('appointments/{appointment}/transition', [AppointmentController::class, 'transition'])->name('appointments.transition');
+
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
             Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
 
@@ -86,6 +93,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
             Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
             Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
+
+            Route::get('service-catalog', [ServiceCatalogController::class, 'index'])->name('service-catalog.index');
+            Route::post('service-catalog', [ServiceCatalogController::class, 'store'])->name('service-catalog.store');
+            Route::patch('service-catalog/{serviceCatalogItem}', [ServiceCatalogController::class, 'update'])->name('service-catalog.update');
+            Route::post('service-catalog/{serviceCatalogItem}/toggle', [ServiceCatalogController::class, 'toggle'])->name('service-catalog.toggle');
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');

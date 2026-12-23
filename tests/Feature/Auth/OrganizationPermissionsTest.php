@@ -196,10 +196,11 @@ class OrganizationPermissionsTest extends TestCase
         $staffRole = Role::query()->where('name', OrganizationRole::Staff->value)->whereNull('organization_id')->firstOrFail();
 
         $this->assertCount(count(WorkspacePermission::cases()), $ownerRole->permissions);
-        $this->assertCount(4, $staffRole->permissions);
+        $this->assertCount(count(RolePermissionSync::permissionsForRole(OrganizationRole::Staff)), $staffRole->permissions);
         $this->assertTrue($ownerRole->hasPermissionTo(WorkspacePermission::AttachmentsDelete->value));
         $this->assertFalse($staffRole->hasPermissionTo(WorkspacePermission::AttachmentsDelete->value));
         $this->assertTrue($staffRole->hasPermissionTo(WorkspacePermission::PaymentsConfirm->value));
+        $this->assertTrue($staffRole->hasPermissionTo(WorkspacePermission::AppointmentsManage->value));
         $this->assertFalse($staffRole->hasPermissionTo(WorkspacePermission::PaymentsVoid->value));
     }
 }

@@ -328,7 +328,8 @@ class DashboardController extends Controller
             Client::query()
                 ->whereNull('archived_at')
                 ->with(['serviceRecords' => static function ($query): void {
-                    $query->select(['id', 'client_id', 'title', 'occurred_at'])
+                    $query->select(['id', 'client_id', 'service_catalog_item_id', 'title', 'occurred_at'])
+                        ->with('catalogItem:id,default_price_minor')
                         ->orderByDesc('occurred_at')
                         ->limit(25);
                 }])
@@ -347,6 +348,9 @@ class DashboardController extends Controller
                                 'id' => $record->id,
                                 'title' => $record->title,
                                 'occurredAt' => $record->occurred_at->toIso8601String(),
+                                'defaultPriceFormatted' => $record->catalogItem !== null
+                                    ? number_format($record->catalogItem->default_price_minor / 100, 2, '.', '')
+                                    : null,
                             ])
                             ->all(),
                     ),

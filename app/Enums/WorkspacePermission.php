@@ -15,6 +15,8 @@ enum WorkspacePermission: string
     case AttachmentsDelete = 'attachments.delete';
     case ActivityLogView = 'activity-log.view';
     case ReportsView = 'reports.view';
+    case ServiceCatalogManage = 'service-catalog.manage';
+    case AppointmentsManage = 'appointments.manage';
 
     /**
      * @return list<string>

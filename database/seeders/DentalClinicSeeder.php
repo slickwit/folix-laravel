@@ -2,11 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
@@ -66,13 +68,76 @@ class DentalClinicSeeder extends Seeder
 
         $this->context->run($clinic->id, function (): void {
             $this->version = $this->at($this->daysAgo(75), fn (): IntakeFormVersion => $this->form->publish());
+            $this->seedCatalogItems();
 
             foreach ($this->patients() as $index => $patient) {
                 $this->seedPatient($index, $patient);
             }
 
             $this->seedUnlinkedWalkIns();
+            $this->seedAppointments();
         });
+    }
+
+    private function seedAppointments(): void
+    {
+        $clients = Client::query()->whereNull('archived_at')->orderBy('display_name')->get()->keyBy('display_name');
+        $catalog = ServiceCatalogItem::query()->get()->keyBy('name');
+        $today = CarbonImmutable::now(self::TIMEZONE)->startOfDay();
+
+        $entries = [
+            ['day' => 0, 'hour' => 9, 'minute' => 0, 'client' => 'Maria Lourdes Dela Cruz', 'service' => 'Oral Prophylaxis', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_IN_PROGRESS, 'notes' => 'Morning cleaning slot.'],
+            ['day' => 0, 'hour' => 10, 'minute' => 30, 'client' => 'Rodel Cabahug', 'service' => 'Consultation', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_CHECKED_IN, 'notes' => 'Crown prep follow-up.'],
+            ['day' => 0, 'hour' => 14, 'minute' => 0, 'client' => null, 'walk_in_name' => 'Marco Dizon', 'walk_in_phone' => '+63 917 884 1200', 'service' => 'Dental X-ray', 'booking' => Appointment::BOOKING_WALK_IN, 'status' => Appointment::STATUS_SCHEDULED, 'notes' => 'Walk-in toothache assessment.'],
+            ['day' => 1, 'hour' => 9, 'minute' => 30, 'client' => 'Angelica Mae Santos', 'service' => 'Orthodontic Adjustment', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_SCHEDULED, 'notes' => null],
+            ['day' => 2, 'hour' => 11, 'minute' => 0, 'client' => 'Kristine Joy Abellana', 'service' => 'Composite Restoration', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_SCHEDULED, 'notes' => 'Upper premolar check.'],
+            ['day' => 3, 'hour' => 15, 'minute' => 0, 'client' => 'Christian Paul Reyes', 'service' => 'Consultation', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_SCHEDULED, 'notes' => 'Post-extraction healing check.'],
+            ['day' => 5, 'hour' => 10, 'minute' => 0, 'client' => 'Mark Anthony Tan', 'service' => 'Root Canal Treatment', 'booking' => Appointment::BOOKING_SCHEDULED, 'status' => Appointment::STATUS_SCHEDULED, 'notes' => 'Session 1.'],
+        ];
+
+        foreach ($entries as $entry) {
+            $client = $entry['client'] !== null ? $clients->get($entry['client']) : null;
+            $catalogItem = $catalog->get($entry['service']);
+            $duration = $catalogItem !== null ? ($catalogItem->default_duration_minutes ?? 30) : 30;
+            $startUtc = $today->addDays($entry['day'])->setTime($entry['hour'], $entry['minute'])->utc();
+
+            Appointment::query()->create([
+                'client_id' => $client?->id,
+                'service_catalog_item_id' => $catalogItem?->id,
+                'client_name' => $client !== null ? $client->display_name : ($entry['walk_in_name'] ?? 'Walk-In Guest'),
+                'client_phone' => $client !== null ? $client->phone : ($entry['walk_in_phone'] ?? null),
+                'title' => $catalogItem !== null ? $catalogItem->name : $entry['service'],
+                'scheduled_start_at' => $startUtc,
+                'scheduled_end_at' => $startUtc->addMinutes($duration),
+                'booking_type' => $entry['booking'],
+                'status' => $entry['status'],
+                'notes' => $entry['notes'],
+            ]);
+        }
+    }
+
+    private function seedCatalogItems(): void
+    {
+        $items = [
+            ['name' => 'Consultation', 'category' => 'Consultation', 'description' => 'Comprehensive oral exam and treatment planning.', 'price_pesos' => 500, 'duration' => 30],
+            ['name' => 'Oral Prophylaxis', 'category' => 'Preventive', 'description' => 'Ultrasonic scaling and polishing.', 'price_pesos' => 1200, 'duration' => 45],
+            ['name' => 'Composite Restoration', 'category' => 'Restorative', 'description' => 'Tooth-colored composite filling per tooth.', 'price_pesos' => 1500, 'duration' => 45],
+            ['name' => 'Dental X-ray', 'category' => 'Diagnostic', 'description' => 'Periapical digital radiograph.', 'price_pesos' => 450, 'duration' => 15],
+            ['name' => 'Tooth Extraction', 'category' => 'Surgery', 'description' => 'Simple or surgical tooth removal with local anesthesia.', 'price_pesos' => 1500, 'duration' => 45],
+            ['name' => 'Root Canal Treatment', 'category' => 'Endodontics', 'description' => 'Cleaning, shaping, and obturation per canal session.', 'price_pesos' => 4000, 'duration' => 60],
+            ['name' => 'Orthodontic Adjustment', 'category' => 'Orthodontics', 'description' => 'Monthly bracket, ligature, and archwire adjustment.', 'price_pesos' => 1500, 'duration' => 30],
+        ];
+
+        foreach ($items as $item) {
+            ServiceCatalogItem::query()->create([
+                'name' => $item['name'],
+                'category' => $item['category'],
+                'description' => $item['description'],
+                'default_price_minor' => $item['price_pesos'] * 100,
+                'default_duration_minutes' => $item['duration'],
+                'is_active' => true,
+            ]);
+        }
     }
 
     /**

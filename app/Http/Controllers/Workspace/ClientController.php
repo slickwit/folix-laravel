@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\UpsertClientRequest;
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Models\Payment;
+use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
@@ -121,12 +123,30 @@ class ClientController extends Controller
         ]);
     }
 
-    public function show(WorkspaceOrganization $workspace, Client $client): Response
+    public function show(Request $request, WorkspaceOrganization $workspace, Client $client): Response
     {
         $organization = $workspace->requireModel();
 
+        $appointmentId = $request->query('appointment_id');
+        $prefillAppointment = null;
+
+        if (is_string($appointmentId) && $appointmentId !== '') {
+            $appointment = Appointment::query()
+                ->where('client_id', $client->id)
+                ->whereNull('service_record_id')
+                ->find($appointmentId);
+
+            if ($appointment !== null) {
+                $prefillAppointment = [
+                    'id' => $appointment->id,
+                    'serviceCatalogItemId' => $appointment->service_catalog_item_id,
+                    'title' => $appointment->title,
+                ];
+            }
+        }
+
         $serviceRecords = $client->serviceRecords()
-            ->with(['recordedBy:id,name', 'revisions'])
+            ->with(['recordedBy:id,name', 'catalogItem:id,default_price_minor', 'revisions'])
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->get()
@@ -194,6 +214,24 @@ class ClientController extends Controller
             ->values()
             ->all();
 
+        $serviceCatalogItems = ServiceCatalogItem::query()
+            ->active()
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (ServiceCatalogItem $item): array => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'category' => $item->category,
+                'description' => $item->description,
+                'defaultPriceMinor' => $item->default_price_minor,
+                'defaultPriceFormatted' => number_format($item->default_price_minor / 100, 2, '.', ''),
+                'defaultDurationMinutes' => $item->default_duration_minutes,
+                'isActive' => $item->is_active,
+            ])
+            ->values()
+            ->all();
+
         $nowLocal = now($organization->timezone);
 
         return Inertia::render('Workspace/Clients/Show', [
@@ -208,6 +246,7 @@ class ClientController extends Controller
                 'createdAt' => $client->created_at?->toIso8601String(),
             ],
             'serviceRecords' => $serviceRecords,
+            'serviceCatalogItems' => $serviceCatalogItems,
             'payments' => $payments,
             'attachments' => $attachments,
             'currency' => $organization->default_currency ?? 'PHP',
@@ -216,6 +255,7 @@ class ClientController extends Controller
             'linkableClients' => $this->linkableClients(),
             'defaultOccurredAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
             'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
+            'prefillAppointment' => $prefillAppointment,
         ]);
     }
 
@@ -340,8 +380,14 @@ class ClientController extends Controller
      */
     private function serializeServiceRecord(ServiceRecord $record, string $timezone): array
     {
+        $catalogItem = $record->relationLoaded('catalogItem') ? $record->catalogItem : null;
+
         return [
             'id' => $record->id,
+            'serviceCatalogItemId' => $record->service_catalog_item_id,
+            'defaultPriceFormatted' => $catalogItem !== null
+                ? number_format($catalogItem->default_price_minor / 100, 2, '.', '')
+                : null,
             'title' => $record->title,
             'summary' => $record->summary,
             'notes' => $record->notes,

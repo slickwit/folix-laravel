@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
@@ -25,7 +26,25 @@ class UpsertServiceRecordRequest extends FormRequest
      */
     public function rules(): array
     {
+        $organization = app(WorkspaceOrganization::class)->model();
+
         return [
+            'appointment_id' => [
+                'nullable',
+                'string',
+                'ulid',
+                $organization !== null
+                    ? Rule::exists('appointments', 'id')->where('organization_id', $organization->id)
+                    : 'prohibited',
+            ],
+            'service_catalog_item_id' => [
+                'nullable',
+                'string',
+                'ulid',
+                $organization !== null
+                    ? Rule::exists('service_catalog_items', 'id')->where('organization_id', $organization->id)
+                    : 'prohibited',
+            ],
             'title' => ['required', 'string', 'max:255'],
             'occurred_at' => ['required', 'date'],
             'summary' => ['nullable', 'string', 'max:4000'],
@@ -102,16 +121,18 @@ class UpsertServiceRecordRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
+     * @return array{service_catalog_item_id: ?string, title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
      */
     public function serviceRecordAttributes(Organization $organization): array
     {
+        $catalogItemId = $this->validated('service_catalog_item_id');
         $summary = $this->validated('summary');
         $notes = $this->validated('notes');
         $nextFollowUpAt = $this->validated('next_follow_up_at');
         $followUpNote = $this->validated('follow_up_note');
 
         $attributes = [
+            'service_catalog_item_id' => is_string($catalogItemId) && trim($catalogItemId) !== '' ? trim($catalogItemId) : null,
             'title' => trim((string) $this->validated('title')),
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : null,
             'notes' => is_string($notes) && trim($notes) !== '' ? trim($notes) : null,

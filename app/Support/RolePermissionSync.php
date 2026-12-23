@@ -29,6 +29,7 @@ final class RolePermissionSync
                 WorkspacePermission::ServiceRecordsManage->value,
                 WorkspacePermission::PaymentsCreate->value,
                 WorkspacePermission::PaymentsConfirm->value,
+                WorkspacePermission::AppointmentsManage->value,
             ],
         };
     }

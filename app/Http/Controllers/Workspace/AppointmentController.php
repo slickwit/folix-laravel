@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Workspace\UpsertAppointmentRequest;
+use App\Models\Appointment;
+use App\Models\Client;
+use App\Models\ServiceCatalogItem;
+use App\Support\AuditLog;
+use App\Support\WorkspaceOrganization;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AppointmentController extends Controller
+{
+    /**
+     * @var list<string>
+     */
+    private const VIEWS = ['day', 'week'];
+
+    public function index(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Appointment::class, $organization]);
+
+        $validated = $request->validate([
+            'view' => ['nullable', Rule::in(self::VIEWS)],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
+            'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $currency = $organization->default_currency ?? 'PHP';
+        $nowLocal = CarbonImmutable::now($timezone);
+        $todayDateLocal = $nowLocal->format('Y-m-d');
+
+        $view = is_string($validated['view'] ?? null) ? $validated['view'] : 'day';
+        $anchorDateStr = is_string($validated['date'] ?? null) ? $validated['date'] : $todayDateLocal;
+        $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
+            ?? $nowLocal->startOfDay();
+
+        if ($view === 'week') {
+            $periodStartLocal = $anchorLocal->startOfWeek();
+            $periodEndLocal = $anchorLocal->endOfWeek();
+            $prevDate = $anchorLocal->subWeek()->format('Y-m-d');
+            $nextDate = $anchorLocal->addWeek()->format('Y-m-d');
+            $periodLabel = $periodStartLocal->format('M j').' – '.$periodEndLocal->format('M j, Y');
+        } else {
+            $periodStartLocal = $anchorLocal->startOfDay();
+            $periodEndLocal = $anchorLocal->endOfDay();
+            $prevDate = $anchorLocal->subDay()->format('Y-m-d');
+            $nextDate = $anchorLocal->addDay()->format('Y-m-d');
+            $periodLabel = $anchorLocal->format('l, M j, Y');
+        }
+
+        $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
+        $bookingType = is_string($validated['booking_type'] ?? null) ? $validated['booking_type'] : 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        $query = Appointment::query()
+            ->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if ($bookingType !== 'all') {
+            $query->where('booking_type', $bookingType);
+        }
+
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $like = '%'.$escaped.'%';
+
+            $query->where(function (Builder $subQuery) use ($like): void {
+                $subQuery->where('client_name', 'ilike', $like)
+                    ->orWhere('client_phone', 'ilike', $like)
+                    ->orWhere('title', 'ilike', $like);
+            });
+        }
+
+        $appointments = $query
+            ->orderBy('scheduled_start_at')
+            ->orderBy('id')
+            ->get()
+            ->map(static function (Appointment $appointment) use ($timezone): array {
+                $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
+                $endLocal = $appointment->scheduled_end_at->setTimezone($timezone);
+
+                return [
+                    'id' => $appointment->id,
+                    'clientId' => $appointment->client_id,
+                    'serviceCatalogItemId' => $appointment->service_catalog_item_id,
+                    'serviceRecordId' => $appointment->service_record_id,
+                    'clientName' => $appointment->client_name,
+                    'clientPhone' => $appointment->client_phone,
+                    'title' => $appointment->title,
+                    'scheduledStartAt' => $appointment->scheduled_start_at->toIso8601String(),
+                    'scheduledEndAt' => $appointment->scheduled_end_at->toIso8601String(),
+                    'dateLocal' => $startLocal->format('Y-m-d'),
+                    'dayLabel' => $startLocal->format('D, M j'),
+                    'startTimeLocal' => $startLocal->format('g:i A'),
+                    'endTimeLocal' => $endLocal->format('g:i A'),
+                    'startInputLocal' => $startLocal->format('Y-m-d\TH:i'),
+                    'endInputLocal' => $endLocal->format('Y-m-d\TH:i'),
+                    'bookingType' => $appointment->booking_type,
+                    'status' => $appointment->status,
+                    'notes' => $appointment->notes,
+                    'canLogService' => $appointment->client_id !== null
+                        && $appointment->service_record_id === null
+                        && ! in_array($appointment->status, [Appointment::STATUS_CANCELLED, Appointment::STATUS_NO_SHOW], true),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $clients = Client::query()
+            ->whereNull('archived_at')
+            ->orderBy('display_name')
+            ->orderBy('id')
+            ->limit(250)
+            ->get(['id', 'display_name', 'phone'])
+            ->map(static fn (Client $client): array => [
+                'id' => $client->id,
+                'displayName' => $client->display_name,
+                'phone' => $client->phone,
+            ])
+            ->values()
+            ->all();
+
+        $catalogItems = ServiceCatalogItem::query()
+            ->active()
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (ServiceCatalogItem $item): array => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'category' => $item->category,
+                'description' => $item->description,
+                'defaultPriceMinor' => $item->default_price_minor,
+                'defaultPriceFormatted' => number_format($item->default_price_minor / 100, 2, '.', ''),
+                'defaultDurationMinutes' => $item->default_duration_minutes,
+                'isActive' => $item->is_active,
+            ])
+            ->values()
+            ->all();
+
+        $defaultStartLocal = $anchorLocal->setTime($nowLocal->addHour()->hour, 0);
+
+        return Inertia::render('Workspace/Appointments/Index', [
+            'filters' => [
+                'view' => $view,
+                'date' => $anchorLocal->format('Y-m-d'),
+                'status' => $status,
+                'booking_type' => $bookingType,
+                'search' => $search,
+            ],
+            'navigation' => [
+                'periodLabel' => $periodLabel,
+                'prevDate' => $prevDate,
+                'nextDate' => $nextDate,
+                'todayDate' => $todayDateLocal,
+            ],
+            'timezone' => $timezone,
+            'currency' => $currency,
+            'defaultStartAtLocal' => $defaultStartLocal->format('Y-m-d\TH:i'),
+            'appointments' => $appointments,
+            'clients' => $clients,
+            'catalogItems' => $catalogItems,
+        ]);
+    }
+
+    public function store(UpsertAppointmentRequest $request, WorkspaceOrganization $workspace): RedirectResponse
+    {
+        $organization = $workspace->requireModel();
+        $attributes = $request->appointmentAttributes($organization);
+
+        $appointment = Appointment::query()->create([
+            ...$attributes,
+            'status' => Appointment::STATUS_SCHEDULED,
+        ]);
+
+        AuditLog::record(
+            'services',
+            'appointment_created',
+            "Scheduled appointment for {$appointment->client_name}: {$appointment->title}.",
+            $appointment,
+            [
+                'booking_type' => $appointment->booking_type,
+                'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
+                'status' => $appointment->status,
+            ],
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Appointment scheduled.',
+        ]);
+
+        return back();
+    }
+
+    public function update(
+        UpsertAppointmentRequest $request,
+        WorkspaceOrganization $workspace,
+        Appointment $appointment,
+    ): RedirectResponse {
+        Gate::authorize('manage', $appointment);
+
+        $organization = $workspace->requireModel();
+        $before = [
+            'title' => $appointment->title,
+            'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
+            'scheduled_end_at' => $appointment->scheduled_end_at->toIso8601String(),
+        ];
+
+        $appointment->fill($request->appointmentAttributes($organization))->save();
+
+        AuditLog::record(
+            'services',
+            'appointment_updated',
+            "Updated appointment for {$appointment->client_name}: {$appointment->title}.",
+            $appointment,
+            [
+                'before' => $before,
+                'after' => [
+                    'title' => $appointment->title,
+                    'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
+                    'scheduled_end_at' => $appointment->scheduled_end_at->toIso8601String(),
+                ],
+            ],
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Appointment updated.',
+        ]);
+
+        return back();
+    }
+
+    public function transition(Request $request, Appointment $appointment): RedirectResponse
+    {
+        Gate::authorize('manage', $appointment);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in([
+                Appointment::STATUS_CHECKED_IN,
+                Appointment::STATUS_IN_PROGRESS,
+                Appointment::STATUS_COMPLETED,
+                Appointment::STATUS_CANCELLED,
+                Appointment::STATUS_NO_SHOW,
+            ])],
+        ]);
+
+        $previousStatus = $appointment->status;
+        $nextStatus = (string) $validated['status'];
+
+        $appointment->forceFill(['status' => $nextStatus])->save();
+
+        $event = $nextStatus === Appointment::STATUS_CANCELLED
+            ? 'appointment_cancelled'
+            : 'appointment_status_changed';
+
+        AuditLog::record(
+            'services',
+            $event,
+            "Changed appointment status for {$appointment->client_name} from {$previousStatus} to {$nextStatus}.",
+            $appointment,
+            [
+                'from_status' => $previousStatus,
+                'to_status' => $nextStatus,
+            ],
+        );
+
+        Inertia::flash('toast', [
+            'type' => $nextStatus === Appointment::STATUS_CANCELLED ? 'info' : 'success',
+            'message' => 'Appointment status updated.',
+        ]);
+
+        return back();
+    }
+}
