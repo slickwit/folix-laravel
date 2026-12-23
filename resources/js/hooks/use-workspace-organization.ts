@@ -29,6 +29,7 @@ const DEFAULT_PERMISSIONS: WorkspacePermissions = {
     manageIntakeForms: false,
     voidOrReplacePayments: false,
     deleteAttachments: false,
+    viewActivityLog: false,
 };
 
 export function useWorkspaceOrganization(): {

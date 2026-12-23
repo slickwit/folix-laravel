@@ -17,4 +17,9 @@ class OrganizationPolicy
     {
         return $user->hasWorkspacePermission(WorkspacePermission::TeamManage, $organization);
     }
+
+    public function viewActivityLog(User $user, Organization $organization): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::ActivityLogView, $organization);
+    }
 }

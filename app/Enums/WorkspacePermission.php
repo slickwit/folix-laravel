@@ -13,6 +13,7 @@ enum WorkspacePermission: string
     case PaymentsConfirm = 'payments.confirm';
     case PaymentsVoid = 'payments.void';
     case AttachmentsDelete = 'attachments.delete';
+    case ActivityLogView = 'activity-log.view';
 
     /**
      * @return list<string>

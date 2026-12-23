@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\RescheduleFollowUpRequest;
 use App\Models\ServiceRecord;
+use App\Support\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -16,6 +17,14 @@ class ServiceRecordFollowUpController extends Controller
         Gate::authorize('manageFollowUp', $serviceRecord);
 
         $serviceRecord->markFollowUpDone();
+
+        AuditLog::record(
+            'services',
+            'follow_up_completed',
+            "Marked follow-up done for {$serviceRecord->title}.",
+            $serviceRecord,
+            ['next_follow_up_at' => $serviceRecord->next_follow_up_at?->format('Y-m-d')],
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -36,6 +45,13 @@ class ServiceRecordFollowUpController extends Controller
 
         $serviceRecord->undoFollowUpDone();
 
+        AuditLog::record(
+            'services',
+            'follow_up_reopened',
+            "Reopened follow-up for {$serviceRecord->title}.",
+            $serviceRecord,
+        );
+
         Inertia::flash('toast', [
             'type' => 'info',
             'message' => 'Follow-up reopened.',
@@ -53,6 +69,14 @@ class ServiceRecordFollowUpController extends Controller
         $serviceRecord->rescheduleFollowUp(
             $request->string('next_follow_up_at')->toString(),
             $note !== '' ? $note : null,
+        );
+
+        AuditLog::record(
+            'services',
+            'follow_up_rescheduled',
+            "Rescheduled follow-up for {$serviceRecord->title} to {$serviceRecord->next_follow_up_at?->format('Y-m-d')}.",
+            $serviceRecord,
+            ['next_follow_up_at' => $serviceRecord->next_follow_up_at?->format('Y-m-d')],
         );
 
         Inertia::flash('toast', [

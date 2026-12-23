@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\IntakeSubmission;
 use App\Models\User;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,6 +50,18 @@ class IntakeSubmissionClientLinkController extends Controller
         }
 
         $intakeSubmission->linkClient($client, $actor);
+
+        AuditLog::record(
+            'intake',
+            'linked',
+            "Linked intake submission to {$client->display_name}.",
+            $intakeSubmission,
+            [
+                'client_id' => $client->id,
+                'client_name' => $client->display_name,
+            ],
+            causer: $actor,
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

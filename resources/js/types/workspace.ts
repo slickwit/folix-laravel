@@ -25,6 +25,7 @@ export type WorkspacePermissions = {
     manageIntakeForms: boolean;
     voidOrReplacePayments: boolean;
     deleteAttachments: boolean;
+    viewActivityLog: boolean;
 };
 
 export type WorkspaceOrganizationProp = {

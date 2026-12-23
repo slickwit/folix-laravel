@@ -7,6 +7,7 @@ use App\Http\Requests\Workspace\UpsertServiceRecordRequest;
 use App\Models\Client;
 use App\Models\ServiceRecord;
 use App\Models\User;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -26,10 +27,19 @@ class ClientServiceRecordController extends Controller
             abort(401);
         }
 
-        $client->serviceRecords()->create([
+        $record = $client->serviceRecords()->create([
             ...$request->serviceRecordAttributes($organization),
             'recorded_by' => $actor->id,
         ]);
+
+        AuditLog::record(
+            'services',
+            'created',
+            "Logged service record: {$record->title}.",
+            $record,
+            ['client_id' => $client->id],
+            causer: $actor,
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -54,6 +64,15 @@ class ClientServiceRecordController extends Controller
         }
 
         $serviceRecord->correct($request->serviceRecordAttributes($organization), $actor);
+
+        AuditLog::record(
+            'services',
+            'revised',
+            "Revised service record: {$serviceRecord->title}.",
+            $serviceRecord,
+            ['client_id' => $client->id],
+            causer: $actor,
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

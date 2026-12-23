@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\UpdateIntakeFormRequest;
 use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
+use App\Support\AuditLog;
 use App\Support\IntakeQrCode;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
@@ -123,6 +124,19 @@ class IntakeFormController extends Controller
             return null;
         });
 
+        if ($publishedVersion !== null) {
+            AuditLog::record(
+                'intake',
+                'published',
+                "Published intake form {$intakeForm->name} v{$publishedVersion->version_number}.",
+                $intakeForm,
+                [
+                    'version_number' => $publishedVersion->version_number,
+                    'version_id' => $publishedVersion->id,
+                ],
+            );
+        }
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => $publishedVersion !== null
@@ -143,6 +157,17 @@ class IntakeFormController extends Controller
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
 
+        AuditLog::record(
+            'intake',
+            'published',
+            "Published intake form {$intakeForm->name} v{$version->version_number}.",
+            $intakeForm,
+            [
+                'version_number' => $version->version_number,
+                'version_id' => $version->id,
+            ],
+        );
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "Published version {$version->version_number}.",
@@ -156,6 +181,13 @@ class IntakeFormController extends Controller
         Gate::authorize('close', $intakeForm);
 
         $intakeForm->close();
+
+        AuditLog::record(
+            'intake',
+            'closed',
+            "Closed intake form {$intakeForm->name}.",
+            $intakeForm,
+        );
 
         Inertia::flash('toast', [
             'type' => 'info',
@@ -174,6 +206,13 @@ class IntakeFormController extends Controller
         } catch (LogicException $exception) {
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
+
+        AuditLog::record(
+            'intake',
+            'reopened',
+            "Reopened intake form {$intakeForm->name}.",
+            $intakeForm,
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

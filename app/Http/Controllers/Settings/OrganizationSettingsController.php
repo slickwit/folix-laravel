@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateOrganizationRequest;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -62,10 +63,29 @@ class OrganizationSettingsController extends Controller
     {
         $organization = $workspace->requireModel();
 
+        $before = [
+            'name' => $organization->name,
+            'timezone' => $organization->timezone,
+        ];
+
         $organization->update([
             'name' => trim((string) $request->validated('name')),
             'timezone' => (string) $request->validated('timezone'),
         ]);
+
+        AuditLog::record(
+            'organization',
+            'updated',
+            'Updated organization settings.',
+            $organization,
+            [
+                'before' => $before,
+                'after' => [
+                    'name' => $organization->name,
+                    'timezone' => $organization->timezone,
+                ],
+            ],
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',

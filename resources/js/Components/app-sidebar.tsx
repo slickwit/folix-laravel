@@ -1,5 +1,12 @@
 import { Link } from '@inertiajs/react';
-import { ClipboardList, LayoutGrid, Settings, Users } from 'lucide-react';
+import {
+    ClipboardList,
+    History,
+    LayoutGrid,
+    Settings,
+    Users,
+} from 'lucide-react';
+import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import AppLogo from '@/Components/app-logo';
@@ -43,6 +50,15 @@ export function AppSidebar() {
                       title: 'Intake Forms',
                       href: intakeFormsIndex(),
                       icon: ClipboardList,
+                  },
+              ]
+            : []),
+        ...(organization && permissions.viewActivityLog
+            ? [
+                  {
+                      title: 'Activity Log',
+                      href: activityLogIndex(),
+                      icon: History,
                   },
               ]
             : []),

@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Http\Controllers\Controller;
+use App\Models\Activity;
+use App\Models\User;
+use App\Support\WorkspaceOrganization;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ActivityLogController extends Controller
+{
+    /**
+     * @var list<string>
+     */
+    private const CATEGORIES = [
+        'all',
+        'intake',
+        'clients',
+        'services',
+        'payments',
+        'team',
+        'organization',
+    ];
+
+    public function index(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewActivityLog', $organization);
+
+        $validated = $request->validate([
+            'category' => ['nullable', Rule::in(self::CATEGORIES)],
+            'actor' => ['nullable', 'string', 'max:36'],
+        ]);
+
+        $category = $validated['category'] ?? 'all';
+        $actor = $validated['actor'] ?? 'all';
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+
+        $query = Activity::query()->with('causer');
+
+        if ($category !== 'all') {
+            $query->where('log_name', $category);
+        }
+
+        if ($actor === 'anonymous') {
+            $query->whereNull('causer_id');
+        } elseif ($actor !== 'all' && $actor !== '') {
+            $query->where('causer_type', (new User)->getMorphClass())
+                ->where('causer_id', $actor);
+        }
+
+        $paginator = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        $actors = $organization->users()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name'])
+            ->map(static fn (User $user): array => [
+                'id' => (string) $user->id,
+                'name' => $user->name,
+            ])
+            ->values()
+            ->all();
+
+        return Inertia::render('Workspace/ActivityLog/Index', [
+            'filters' => [
+                'category' => $category,
+                'actor' => $actor,
+            ],
+            'actors' => $actors,
+            'timezone' => $timezone,
+            'activities' => [
+                'data' => $paginator->getCollection()->map(
+                    static fn (Activity $activity): array => [
+                        'id' => $activity->id,
+                        'timestampLocal' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
+                        'category' => $activity->log_name ?? 'default',
+                        'event' => $activity->event ?? 'logged',
+                        'description' => $activity->description,
+                        'actorName' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
+                        'subjectLabel' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
+                        'details' => self::formatProperties($activity->properties?->toArray() ?? []),
+                    ],
+                )->values()->all(),
+                'currentPage' => $paginator->currentPage(),
+                'lastPage' => $paginator->lastPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+                'prevPageUrl' => $paginator->previousPageUrl(),
+                'nextPageUrl' => $paginator->nextPageUrl(),
+            ],
+        ]);
+    }
+
+    private static function formatSubjectLabel(?string $subjectType, ?string $subjectId): string
+    {
+        if ($subjectType === null || $subjectType === '') {
+            return '—';
+        }
+
+        $shortName = class_basename($subjectType);
+        $spaced = trim((string) preg_replace('/(?<!^)([A-Z])/', ' $1', $shortName));
+
+        if ($subjectId === null || $subjectId === '') {
+            return $spaced;
+        }
+
+        $shortId = strlen($subjectId) > 10 ? substr($subjectId, -8) : $subjectId;
+
+        return "{$spaced} #{$shortId}";
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     */
+    private static function formatProperties(array $properties): ?string
+    {
+        if ($properties === []) {
+            return null;
+        }
+
+        $parts = [];
+
+        foreach ($properties as $key => $value) {
+            if (is_array($value)) {
+                $encoded = json_encode($value);
+                if ($encoded !== false) {
+                    $parts[] = "{$key}: {$encoded}";
+                }
+            } elseif (is_bool($value)) {
+                $parts[] = "{$key}: ".($value ? 'yes' : 'no');
+            } elseif (is_scalar($value) && (string) $value !== '') {
+                $parts[] = "{$key}: {$value}";
+            }
+        }
+
+        return $parts !== [] ? implode(' · ', $parts) : null;
+    }
+}

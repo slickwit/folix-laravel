@@ -7,6 +7,7 @@ use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
 use App\Models\IntakeSubmission;
 use App\Models\Organization;
+use App\Support\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,20 @@ class PublicIntakeController extends Controller
             'respondentName' => $this->resolveRespondentName($version, $answers, $submission->signer_name),
             'submittedAt' => $submission->submitted_at->toIso8601String(),
         ]);
+
+        AuditLog::record(
+            'intake',
+            'submitted',
+            "Public intake submitted for {$intakeForm->name} (v{$version->version_number}).",
+            $submission,
+            [
+                'intake_form_id' => $intakeForm->id,
+                'version_number' => $version->version_number,
+                'has_signature' => $sanitizedPng !== null,
+                'consented' => $consented,
+            ],
+            anonymous: true,
+        );
 
         return to_route('intake.show', ['intakeForm' => $intakeForm->public_token]);
     }

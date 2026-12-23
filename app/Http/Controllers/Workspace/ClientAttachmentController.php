@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\StoreClientAttachmentRequest;
 use App\Models\Client;
+use App\Support\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -32,10 +33,14 @@ class ClientAttachmentController extends Controller
             abort(422, 'A valid file is required.');
         }
 
+        $originalFilename = $file->getClientOriginalName();
+        $mimeType = $file->getClientMimeType();
+        $fileSize = $file->getSize();
+
         $rawLabel = $request->validated('label');
         $displayName = is_string($rawLabel) && trim($rawLabel) !== ''
             ? trim($rawLabel)
-            : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+            : pathinfo($originalFilename, PATHINFO_FILENAME);
 
         $extension = strtolower($file->extension() ?: $file->getClientOriginalExtension());
         $storedFileName = strtolower((string) Str::ulid()).($extension !== '' ? '.'.$extension : '');
@@ -46,10 +51,22 @@ class ClientAttachmentController extends Controller
             ->usingFileName($storedFileName)
             ->withCustomProperties([
                 'organization_id' => $client->organization_id,
-                'original_filename' => $file->getClientOriginalName(),
+                'original_filename' => $originalFilename,
                 'uploaded_by_name' => $request->user()?->name,
             ])
             ->toMediaCollection(Client::MEDIA_COLLECTION_ATTACHMENTS, $disk);
+
+        AuditLog::record(
+            'clients',
+            'attachment_uploaded',
+            "Uploaded attachment {$originalFilename} for {$client->display_name}.",
+            $client,
+            [
+                'filename' => $originalFilename,
+                'mime_type' => $mimeType,
+                'size' => $fileSize,
+            ],
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -98,7 +115,22 @@ class ClientAttachmentController extends Controller
 
         $this->assertAttachmentBelongsToClient($client, $media);
 
+        $originalName = $media->getCustomProperty('original_filename');
+        $filename = is_string($originalName) && trim($originalName) !== '' ? $originalName : $media->file_name;
+        $mimeType = $media->mime_type;
+
         $media->delete();
+
+        AuditLog::record(
+            'clients',
+            'attachment_deleted',
+            "Deleted attachment {$filename} for {$client->display_name}.",
+            $client,
+            [
+                'filename' => $filename,
+                'mime_type' => $mimeType,
+            ],
+        );
 
         Inertia::flash('toast', [
             'type' => 'info',

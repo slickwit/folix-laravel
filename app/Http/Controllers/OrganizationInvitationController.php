@@ -7,6 +7,8 @@ use App\Http\Middleware\ResolveWorkspaceOrganization;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Support\AuditLog;
+use App\Support\OrganizationContext;
 use App\Support\RolePermissionSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -148,6 +150,7 @@ class OrganizationInvitationController extends Controller
             return [
                 'user' => $user,
                 'organization' => $organization,
+                'invitation' => $invitation,
                 'isNewUser' => $existingUser === null,
             ];
         });
@@ -157,6 +160,20 @@ class OrganizationInvitationController extends Controller
                 'invite' => 'This invitation link is no longer valid.',
             ]);
         }
+
+        app(OrganizationContext::class)->run($result['organization']->id, function () use ($result): void {
+            AuditLog::record(
+                'team',
+                'invite_accepted',
+                "{$result['user']->name} accepted invitation as {$result['invitation']->role}.",
+                $result['invitation'],
+                [
+                    'email' => $result['user']->email,
+                    'role' => $result['invitation']->role,
+                ],
+                causer: $result['user'],
+            );
+        });
 
         if ($result['isNewUser']) {
             Auth::login($result['user']);

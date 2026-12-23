@@ -131,6 +131,7 @@ final class WorkspaceOrganization
                 'manageIntakeForms' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::IntakeFormsManage, $organization),
                 'voidOrReplacePayments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization),
                 'deleteAttachments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::AttachmentsDelete, $organization),
+                'viewActivityLog' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::ActivityLogView, $organization),
             ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),

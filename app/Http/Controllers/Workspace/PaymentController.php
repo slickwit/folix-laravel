@@ -9,6 +9,7 @@ use App\Http\Requests\Workspace\StorePaymentRequest;
 use App\Http\Requests\Workspace\VoidPaymentRequest;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -19,7 +20,20 @@ class PaymentController extends Controller
     {
         $organization = $workspace->requireModel();
 
-        Payment::query()->create($request->paymentAttributes($organization));
+        $payment = Payment::query()->create($request->paymentAttributes($organization));
+
+        AuditLog::record(
+            'payments',
+            'created',
+            "Recorded {$payment->method} payment.",
+            $payment,
+            [
+                'amount_minor' => $payment->amount_minor,
+                'currency' => $payment->currency,
+                'method' => $payment->method,
+                'status' => $payment->status,
+            ],
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -38,6 +52,19 @@ class PaymentController extends Controller
 
         $payment->confirm($request->receivedAt($organization));
 
+        AuditLog::record(
+            'payments',
+            'confirmed',
+            "Confirmed {$payment->method} payment.",
+            $payment,
+            [
+                'amount_minor' => $payment->amount_minor,
+                'currency' => $payment->currency,
+                'method' => $payment->method,
+                'status' => $payment->status,
+            ],
+        );
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Payment confirmed.',
@@ -55,6 +82,19 @@ class PaymentController extends Controller
         }
 
         $payment->voidEntry($actor, $request->reason());
+
+        AuditLog::record(
+            'payments',
+            'voided',
+            "Voided {$payment->method} payment.",
+            $payment,
+            [
+                'amount_minor' => $payment->amount_minor,
+                'currency' => $payment->currency,
+                'reason' => $request->reason(),
+            ],
+            causer: $actor,
+        );
 
         Inertia::flash('toast', [
             'type' => 'info',
@@ -76,10 +116,25 @@ class PaymentController extends Controller
             abort(401);
         }
 
-        $payment->correct(
+        $replacement = $payment->correct(
             $request->replacementChanges($organization),
             $actor,
             $request->reason(),
+        );
+
+        AuditLog::record(
+            'payments',
+            'replaced',
+            'Voided and replaced payment.',
+            $replacement,
+            [
+                'replaces_payment_id' => $payment->id,
+                'amount_minor' => $replacement->amount_minor,
+                'currency' => $replacement->currency,
+                'method' => $replacement->method,
+                'reason' => $request->reason(),
+            ],
+            causer: $actor,
         );
 
         Inertia::flash('toast', [

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Models\IntakeSubmission;
+use App\Support\AuditLog;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 
@@ -47,6 +48,13 @@ class IntakeSubmissionSignatureController extends Controller
         if (! is_string($contents) || $contents === '') {
             abort(404);
         }
+
+        AuditLog::record(
+            'intake',
+            'signature_viewed',
+            'Viewed intake submission signature.',
+            $intakeSubmission,
+        );
 
         return response($contents, 200, [
             'Content-Type' => 'image/png',

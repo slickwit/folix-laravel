@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Models\IntakeSubmission;
+use App\Support\AuditLog;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Gate;
@@ -25,6 +26,16 @@ class IntakeSubmissionPrintController extends Controller
         ]);
 
         $presented = IntakeSubmissionPresenter::toArray($intakeSubmission);
+
+        AuditLog::record(
+            'intake',
+            'printed',
+            'Opened print view for intake submission.',
+            $intakeSubmission,
+            [
+                'version_number' => $intakeSubmission->formVersion?->version_number,
+            ],
+        );
         $timezone = $organization->timezone;
         $metadata = is_array($organization->metadata) ? $organization->metadata : [];
         $client = $intakeSubmission->client;

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
+use App\Http\Controllers\Workspace\ActivityLogController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientAttachmentController;
 use App\Http\Controllers\Workspace\ClientController;
@@ -90,6 +91,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('intake-submissions.signature');
             Route::get('intake-submissions/{intakeSubmission}/print', [IntakeSubmissionPrintController::class, 'show'])
                 ->name('intake-submissions.print');
+
+            Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
         });
 });
 

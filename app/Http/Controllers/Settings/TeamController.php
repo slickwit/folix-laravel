@@ -9,6 +9,7 @@ use App\Http\Requests\Settings\UpdateOrganizationMemberRoleRequest;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
 use App\Notifications\OrganizationInvitationNotification;
+use App\Support\AuditLog;
 use App\Support\RolePermissionSync;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonInterface;
@@ -105,6 +106,18 @@ class TeamController extends Controller
             'role' => $request->role(),
         ]);
 
+        AuditLog::record(
+            'team',
+            'invite_created',
+            "Invited {$invitation->email} as {$invitation->role}.",
+            $invitation,
+            [
+                'email' => $invitation->email,
+                'role' => $invitation->role,
+            ],
+            causer: $actor instanceof User ? $actor : null,
+        );
+
         try {
             Notification::route('mail', $invitation->email)->notify(
                 new OrganizationInvitationNotification(
@@ -138,6 +151,14 @@ class TeamController extends Controller
         }
 
         $invitation->forceFill(['revoked_at' => now()])->save();
+
+        AuditLog::record(
+            'team',
+            'invite_revoked',
+            "Revoked invitation for {$invitation->email}.",
+            $invitation,
+            ['email' => $invitation->email],
+        );
 
         Inertia::flash('toast', [
             'type' => 'info',
@@ -186,6 +207,18 @@ class TeamController extends Controller
             return back()->withErrors(['role' => $error]);
         }
 
+        AuditLog::record(
+            'team',
+            'role_changed',
+            "Changed role for {$member->name} from {$currentRole} to {$newRole}.",
+            $member,
+            [
+                'member_email' => $member->email,
+                'from_role' => $currentRole,
+                'to_role' => $newRole,
+            ],
+        );
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "Updated role for {$member->name}.",
@@ -227,6 +260,17 @@ class TeamController extends Controller
         if ($error !== null) {
             return back()->withErrors(['member' => $error]);
         }
+
+        AuditLog::record(
+            'team',
+            'member_removed',
+            "Removed {$member->name} ({$currentRole}) from organization.",
+            $member,
+            [
+                'member_email' => $member->email,
+                'previous_role' => $currentRole,
+            ],
+        );
 
         Inertia::flash('toast', [
             'type' => 'info',

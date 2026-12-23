@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,6 +70,19 @@ class PaymentExportController extends Controller
         $payments = $query
             ->orderByRaw('COALESCE(paid_at, created_at) asc')
             ->get();
+
+        AuditLog::record(
+            'payments',
+            'exported',
+            "Exported {$payments->count()} payment rows to CSV ({$dateFromStr} to {$dateToStr}).",
+            $organization,
+            [
+                'date_from' => $dateFromStr,
+                'date_to' => $dateToStr,
+                'status' => $statusFilter,
+                'row_count' => $payments->count(),
+            ],
+        );
 
         $filename = $dateFromStr === $dateToStr
             ? sprintf('payments-%s.csv', $dateFromStr)

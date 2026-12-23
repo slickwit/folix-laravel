@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
+use App\Support\AuditLog;
 use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
@@ -241,6 +242,17 @@ class ClientController extends Controller
             return $created;
         });
 
+        AuditLog::record(
+            'clients',
+            'created',
+            "Created client {$client->display_name}.",
+            $client,
+            $linkSubmissionId !== null && $linkSubmissionId !== ''
+                ? ['linked_submission_id' => $linkSubmissionId]
+                : [],
+            causer: $actor,
+        );
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "{$labels['client']} saved.",
@@ -254,7 +266,17 @@ class ClientController extends Controller
         $organization = $workspace->requireModel();
         $labels = WorkspaceOrganization::labelsFor($organization);
 
-        $client->fill($request->clientAttributes())->save();
+        $client->fill($request->clientAttributes());
+        $changedFields = array_keys($client->getDirty());
+        $client->save();
+
+        AuditLog::record(
+            'clients',
+            'updated',
+            "Updated client {$client->display_name}.",
+            $client,
+            ['changed_fields' => $changedFields],
+        );
 
         Inertia::flash('toast', [
             'type' => 'success',
