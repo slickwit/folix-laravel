@@ -1,7 +1,10 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { Phone, Printer, Search, X } from 'lucide-react';
+import { FileText, Phone, Printer, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    index as clientsIndex,
+    show as showClient,
+} from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import { show as printServiceRecord } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordPrintController';
 import { DentalServiceRecordBadge } from '@/Components/Modules/Dental/DentalServiceRecordBadge';
@@ -10,6 +13,7 @@ import { Button } from '@/Components/ui/button';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -297,10 +301,20 @@ export default function ServiceRecordsIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {records.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No {labels.serviceRecords.toLowerCase()} match
-                                the selected filters.
-                            </p>
+                            <EmptyState
+                                icon={FileText}
+                                title={`No ${labels.serviceRecords.toLowerCase()} yet`}
+                                description={`Open a ${labels.client.toLowerCase()} profile to log their first ${labels.serviceRecord.toLowerCase()}.`}
+                                action={
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link href={clientsIndex()}>
+                                            <span>
+                                                Go to {labels.clients}
+                                            </span>
+                                        </Link>
+                                    </Button>
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

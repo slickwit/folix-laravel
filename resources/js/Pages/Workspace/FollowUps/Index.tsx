@@ -1,7 +1,10 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
 import { CalendarClock, Check, Loader2, Phone, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    index as clientsIndex,
+    show as showClient,
+} from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -16,6 +19,7 @@ import {
 } from '@/Components/ui/dialog';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
 import {
@@ -301,9 +305,20 @@ export default function FollowUpsIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {followUps.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No follow-ups match the selected tab and search.
-                            </p>
+                            <EmptyState
+                                icon={CalendarClock}
+                                title="No follow-ups in this queue"
+                                description={`Schedule a follow-up date when logging or revising a ${labels.serviceRecord.toLowerCase()}.`}
+                                action={
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link href={clientsIndex()}>
+                                            <span>
+                                                Open {labels.clients}
+                                            </span>
+                                        </Link>
+                                    </Button>
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

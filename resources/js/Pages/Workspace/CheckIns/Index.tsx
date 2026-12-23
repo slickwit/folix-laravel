@@ -1,6 +1,7 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     Check,
+    ClipboardCheck,
     Copy,
     Link2,
     Printer,
@@ -11,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
@@ -18,6 +20,7 @@ import { Card, CardContent } from '@/Components/ui/card';
 import { Input } from '@/Components/ui/input';
 import { Label } from '@/Components/ui/label';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { IntakeQrDialog } from '@/Components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
@@ -67,7 +70,7 @@ export default function CheckInsIndex({
     publicIntakeQrSvg,
     publicIntakeFormName,
 }: CheckInsIndexProps) {
-    const { labels } = useWorkspaceOrganization();
+    const { labels, permissions } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
     const [dateFromInput, setDateFromInput] = useState(filters.date_from);
     const [dateToInput, setDateToInput] = useState(filters.date_to);
@@ -341,10 +344,32 @@ export default function CheckInsIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {submissions.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No check-in submissions match the selected
-                                filters.
-                            </p>
+                            <EmptyState
+                                icon={ClipboardCheck}
+                                title="No check-ins yet"
+                                description="Share your public intake link or QR code so respondents can check in from their phone or waiting-room tablet."
+                                action={
+                                    publicIntakeUrl ? (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => setQrOpen(true)}
+                                        >
+                                            <QrCode aria-hidden="true" />
+                                            <span>Show QR Code</span>
+                                        </Button>
+                                    ) : permissions.manageIntakeForms ? (
+                                        <Button asChild size="sm">
+                                            <Link href={intakeFormsIndex()}>
+                                                <span>
+                                                    Configure Intake Form
+                                                </span>
+                                            </Link>
+                                        </Button>
+                                    ) : undefined
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

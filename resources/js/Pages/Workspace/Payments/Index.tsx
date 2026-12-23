@@ -7,6 +7,7 @@ import {
     Printer,
     RefreshCw,
     Search,
+    Wallet,
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -25,6 +26,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/Components/ui/select';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { PaymentFormDialog } from '@/Components/workspace/payment-form-dialog';
@@ -527,9 +529,25 @@ export default function PaymentsIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {payments.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No payments match the selected filters.
-                            </p>
+                            <EmptyState
+                                icon={Wallet}
+                                title="No payments found"
+                                description="Record a client payment or adjust your date and status filters to view transactions."
+                                action={
+                                    permissions.createPayments ? (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() =>
+                                                setRecordPaymentOpen(true)
+                                            }
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            <span>Record Payment</span>
+                                        </Button>
+                                    ) : undefined
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

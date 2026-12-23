@@ -9,6 +9,7 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import {
     batchConfirm,
@@ -36,6 +37,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/Components/ui/select';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -615,10 +617,18 @@ export default function ReceivablesIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {receivables.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No third-party receivables match the selected
-                                filters.
-                            </p>
+                            <EmptyState
+                                icon={Building2}
+                                title="No third-party receivables"
+                                description="Pending or confirmed third-party payer claims will appear here once recorded."
+                                action={
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link href={paymentsIndex()}>
+                                            <span>Open Payment Ledger</span>
+                                        </Link>
+                                    </Button>
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

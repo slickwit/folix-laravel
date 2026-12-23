@@ -1,10 +1,13 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { History } from 'lucide-react';
 import { useEffect } from 'react';
 import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import { Card, CardContent } from '@/Components/ui/card';
 import { Label } from '@/Components/ui/label';
+import { EmptyState } from '@/Components/workspace/empty-state';
+import { dashboard } from '@/routes';
 import {
     Select,
     SelectContent,
@@ -164,9 +167,18 @@ export default function ActivityLogIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {activities.data.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No activity entries match the selected filters.
-                            </p>
+                            <EmptyState
+                                icon={History}
+                                title="No activity logged yet"
+                                description="Actions on intake forms, clients, service records, payments, and team settings will appear here."
+                                action={
+                                    <Button asChild size="sm" variant="outline">
+                                        <Link href={dashboard()}>
+                                            <span>Back to Dashboard</span>
+                                        </Link>
+                                    </Button>
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

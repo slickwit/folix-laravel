@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Models\Payment;
+use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Support\IntakeQrCode;
 use App\Support\WorkspaceOrganization;
@@ -367,6 +369,10 @@ class DashboardController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
+        $clientsTotal = Client::query()->count();
+        $serviceRecordsTotal = ServiceRecord::query()->count();
+        $showOnboarding = $clientsTotal === 0 && $serviceRecordsTotal === 0;
+
         return Inertia::render('dashboard', [
             'hasOrganization' => true,
             'summary' => [
@@ -412,6 +418,12 @@ class DashboardController extends Controller
                 'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
                 'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
                 'allClientsForPayment' => $allClientsForPayment,
+                'showOnboarding' => $showOnboarding,
+                'onboarding' => $showOnboarding ? [
+                    'hasCatalogItems' => ServiceCatalogItem::query()->exists(),
+                    'hasPublishedForm' => $publishedForm !== null,
+                    'hasAppointmentOrClient' => Appointment::query()->exists(),
+                ] : null,
             ],
         ]);
     }

@@ -419,6 +419,12 @@ export type DashboardSummary = {
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
     allClientsForPayment: PaymentClientOption[];
+    showOnboarding?: boolean;
+    onboarding?: {
+        hasCatalogItems: boolean;
+        hasPublishedForm: boolean;
+        hasAppointmentOrClient: boolean;
+    } | null;
 };
 
 export type IntakeFieldType =

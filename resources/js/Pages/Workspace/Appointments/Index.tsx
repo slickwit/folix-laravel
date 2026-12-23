@@ -47,6 +47,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/Components/ui/select';
+import { FormattedTimestamp } from '@/Components/workspace/format-date';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
@@ -597,10 +599,21 @@ export default function AppointmentsIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {appointments.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No appointments scheduled for this{' '}
-                                {filters.view === 'week' ? 'week' : 'day'}.
-                            </p>
+                            <EmptyState
+                                icon={Calendar}
+                                title={`No appointments for this ${filters.view === 'week' ? 'week' : 'day'}`}
+                                description="Schedule an upcoming visit or log a walk-in to start tracking your daily queue."
+                                action={
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={openCreate}
+                                    >
+                                        <Plus aria-hidden="true" />
+                                        <span>New Appointment</span>
+                                    </Button>
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">

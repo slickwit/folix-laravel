@@ -6,6 +6,7 @@ import {
     Pencil,
     Plus,
     Search,
+    Tags,
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -35,6 +36,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/Components/ui/select';
+import { EmptyState } from '@/Components/workspace/empty-state';
 import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
@@ -344,9 +346,23 @@ export default function ServiceCatalogIndex({
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {items.length === 0 ? (
-                            <p className="p-8 text-center text-sm text-muted-foreground">
-                                No catalog services match the selected filters.
-                            </p>
+                            <EmptyState
+                                icon={Tags}
+                                title="No catalog services yet"
+                                description="Add your standard services, fees, and durations to auto-fill appointments and billing."
+                                action={
+                                    canManage ? (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={openCreate}
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            <span>Add Service</span>
+                                        </Button>
+                                    ) : undefined
+                                }
+                            />
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
