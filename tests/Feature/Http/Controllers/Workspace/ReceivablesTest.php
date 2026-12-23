@@ -99,7 +99,7 @@ class ReceivablesTest extends TestCase
             ->get(route('workspace.receivables.index'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Workspace/Receivables/Index')
+                ->component('workspace/receivables/index')
                 ->where('workspaceOrganization.labels.receivables', 'HMO & Receivables')
                 ->where('workspaceOrganization.sidebarCounts.pendingReceivables', 2)
                 ->where('summary.totalPendingCount', 2)

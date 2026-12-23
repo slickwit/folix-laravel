@@ -195,7 +195,7 @@ class ReceivablesController extends Controller
             ->values()
             ->all();
 
-        return Inertia::render('Workspace/Receivables/Index', [
+        return Inertia::render('workspace/receivables/index', [
             'filters' => [
                 'status' => $status,
                 'payer' => $payer,

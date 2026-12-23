@@ -160,7 +160,7 @@ class AppointmentController extends Controller
 
         $defaultStartLocal = $anchorLocal->setTime($nowLocal->addHour()->hour, 0);
 
-        return Inertia::render('Workspace/Appointments/Index', [
+        return Inertia::render('workspace/appointments/index', [
             'filters' => [
                 'view' => $view,
                 'date' => $anchorLocal->format('Y-m-d'),

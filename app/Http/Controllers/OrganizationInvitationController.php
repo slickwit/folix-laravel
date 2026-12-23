@@ -28,7 +28,7 @@ class OrganizationInvitationController extends Controller
             ->first();
 
         if ($invitation === null) {
-            return Inertia::render('Invites/Show', [
+            return Inertia::render('invites/show', [
                 'status' => 'invalid',
                 'token' => $token,
                 'invitation' => null,
@@ -65,7 +65,7 @@ class OrganizationInvitationController extends Controller
         $organization = $invitation->organization;
         $roleLabel = OrganizationRole::tryFrom($invitation->role)?->label() ?? ucfirst($invitation->role);
 
-        return Inertia::render('Invites/Show', [
+        return Inertia::render('invites/show', [
             'status' => $status,
             'token' => $token,
             'invitation' => [

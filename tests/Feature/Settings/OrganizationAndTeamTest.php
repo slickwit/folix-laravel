@@ -145,7 +145,7 @@ class OrganizationAndTeamTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Invites/Show')
+                    ->component('invites/show')
                     ->where('status', 'pending')
                     ->where('accountMode', 'new')
                     ->where('invitation.organizationName', 'Metro Care')

@@ -173,7 +173,7 @@ class AppointmentTest extends TestCase
             ->get(route('workspace.appointments.index', ['view' => 'day', 'date' => '2026-12-24']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Workspace/Appointments/Index')
+                ->component('workspace/appointments/index')
                 ->where('workspaceOrganization.sidebarCounts.todayAppointments', 1)
                 ->has('appointments', 2)
                 ->where('appointments.0.clientName', 'Done Today')
@@ -185,7 +185,7 @@ class AppointmentTest extends TestCase
             ->get(route('workspace.appointments.index', ['view' => 'week', 'date' => '2026-12-24']))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Workspace/Appointments/Index')
+                ->component('workspace/appointments/index')
                 ->has('appointments', 3),
             );
     }
@@ -243,7 +243,7 @@ class AppointmentTest extends TestCase
             ->get(route('workspace.clients.show', ['client' => $client, 'appointment_id' => $appointment->id]))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Workspace/Clients/Show')
+                ->component('workspace/clients/show')
                 ->where('prefillAppointment.id', $appointment->id)
                 ->where('prefillAppointment.serviceCatalogItemId', $catalogItem->id)
                 ->where('prefillAppointment.title', 'Composite Restoration'),

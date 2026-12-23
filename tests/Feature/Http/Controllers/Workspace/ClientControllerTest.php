@@ -81,7 +81,7 @@ class ClientControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Clients/Index')
+                    ->component('workspace/clients/index')
                     ->where('workspaceOrganization.labels.client', 'Patient')
                     ->where('workspaceOrganization.labels.clients', 'Patients')
                     ->where('counts.active', 2)

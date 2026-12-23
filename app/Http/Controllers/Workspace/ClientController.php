@@ -130,7 +130,7 @@ class ClientController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
-        return Inertia::render('Workspace/Clients/Index', [
+        return Inertia::render('workspace/clients/index', [
             'filters' => [
                 'search' => $search,
                 'status' => $status,
@@ -292,7 +292,7 @@ class ClientController extends Controller
             )),
         ];
 
-        return Inertia::render('Workspace/Clients/Show', [
+        return Inertia::render('workspace/clients/show', [
             'client' => [
                 'id' => $client->id,
                 'displayName' => $client->display_name,
