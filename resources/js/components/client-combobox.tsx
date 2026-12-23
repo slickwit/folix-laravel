@@ -45,7 +45,7 @@ export function ClientCombobox({
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<ClientSearchResult[]>([]);
     const [loading, setLoading] = useState(false);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const [activeIndex, setActiveIndex] = useState(-1);
     const [chosenLabel, setChosenLabel] = useState(selectedLabel);
     const containerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -102,7 +102,7 @@ export function ClientCombobox({
                         clients?: ClientSearchResult[];
                     };
                     setResults(json.clients ?? []);
-                    setActiveIndex(0);
+                    setActiveIndex(-1);
                 }
             } catch {
                 // Ignore aborted requests
@@ -136,7 +136,7 @@ export function ClientCombobox({
         if (event.key === 'ArrowDown') {
             event.preventDefault();
             setActiveIndex((prev) =>
-                results.length === 0 ? 0 : (prev + 1) % results.length,
+                results.length === 0 ? -1 : (prev + 1) % results.length,
             );
             return;
         }
@@ -145,13 +145,15 @@ export function ClientCombobox({
             event.preventDefault();
             setActiveIndex((prev) =>
                 results.length === 0
-                    ? 0
-                    : (prev - 1 + results.length) % results.length,
+                    ? -1
+                    : prev <= 0
+                      ? results.length - 1
+                      : prev - 1,
             );
             return;
         }
 
-        if (event.key === 'Enter' && open && results[activeIndex]) {
+        if (event.key === 'Enter' && open && activeIndex >= 0 && results[activeIndex]) {
             event.preventDefault();
             handleChoose(results[activeIndex]);
         }
@@ -228,7 +230,7 @@ export function ClientCombobox({
 
                     <ul
                         role="listbox"
-                        className="h-52 overflow-y-auto text-sm"
+                        className="flex h-52 flex-col gap-1 overflow-y-auto pr-1 text-sm"
                     >
                         {clearable && emptyOptionLabel && (
                             <li>
@@ -236,8 +238,9 @@ export function ClientCombobox({
                                     type="button"
                                     onClick={() => handleChoose(null)}
                                     className={cn(
-                                        'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent',
-                                        value === '' && 'bg-accent font-medium',
+                                        'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-muted',
+                                        value === '' &&
+                                            'bg-accent font-medium text-accent-foreground',
                                     )}
                                 >
                                     <span>{emptyOptionLabel}</span>
@@ -270,8 +273,12 @@ export function ClientCombobox({
                                             aria-selected={isSelected}
                                             onClick={() => handleChoose(client)}
                                             className={cn(
-                                                'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent',
-                                                isHighlighted && 'bg-accent',
+                                                'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted',
+                                                isSelected &&
+                                                    'bg-accent text-accent-foreground',
+                                                isHighlighted &&
+                                                    !isSelected &&
+                                                    'bg-muted',
                                             )}
                                         >
                                             <div className="min-w-0 flex-1">
