@@ -28,6 +28,10 @@ import {
 } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { ClientCombobox } from '@/components/client-combobox';
+import {
+    formatPhPhoneDisplay,
+    formatPhPhoneInput,
+} from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -703,9 +707,9 @@ export default function AppointmentsIndex({
                                                                     aria-hidden="true"
                                                                     className="size-3"
                                                                 />
-                                                                {
-                                                                    item.clientPhone
-                                                                }
+                                                                {formatPhPhoneDisplay(
+                                                                    item.clientPhone,
+                                                                )}
                                                             </p>
                                                         )}
                                                     </td>
@@ -1044,7 +1048,9 @@ export default function AppointmentsIndex({
                                         onChange={(event) =>
                                             setData(
                                                 'client_phone',
-                                                event.target.value,
+                                                formatPhPhoneInput(
+                                                    event.target.value,
+                                                ),
                                             )
                                         }
                                         placeholder="+63 917 000 0000"
@@ -1372,7 +1378,9 @@ export default function AppointmentsIndex({
                                         onChange={(event) =>
                                             linkForm.setData(
                                                 'phone',
-                                                event.target.value,
+                                                formatPhPhoneInput(
+                                                    event.target.value,
+                                                ),
                                             )
                                         }
                                         placeholder="+63 917 000 0000"

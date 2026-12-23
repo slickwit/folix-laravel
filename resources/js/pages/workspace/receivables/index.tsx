@@ -299,7 +299,7 @@ export default function ReceivablesIndex({
         <>
             <Head title={labels.receivables} />
 
-            <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-6">
+            <div className="flex w-full flex-col gap-6 p-4 sm:p-6">
                 {/* Header */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <div>

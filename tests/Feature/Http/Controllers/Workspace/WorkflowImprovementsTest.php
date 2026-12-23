@@ -85,6 +85,54 @@ class WorkflowImprovementsTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_client_search_normalizes_philippine_phone_formats(): void
+    {
+        $context = app(OrganizationContext::class);
+        $org = Organization::factory()->create();
+        $staff = User::factory()->memberOf($org, OrganizationRole::Staff->value)->create();
+
+        $localClient = null;
+        $intlClient = null;
+
+        $context->run($org->id, function () use ($org, &$localClient, &$intlClient): void {
+            $localClient = Client::factory()->for($org)->create([
+                'display_name' => 'Local Mobile Client',
+                'phone' => '0917 123 4567',
+            ]);
+
+            $intlClient = Client::factory()->for($org)->create([
+                'display_name' => 'Intl Mobile Client',
+                'phone' => '+63 918 765 4321',
+            ]);
+        });
+
+        // 09171234567 and +63 917 123 4567 both match "0917 123 4567"
+        $this->actingAs($staff)
+            ->getJson(route('workspace.clients.search', ['q' => '09171234567']))
+            ->assertOk()
+            ->assertJsonCount(1, 'clients')
+            ->assertJsonPath('clients.0.id', $localClient->id);
+
+        $this->actingAs($staff)
+            ->getJson(route('workspace.clients.search', ['q' => '+63 917 123 4567']))
+            ->assertOk()
+            ->assertJsonCount(1, 'clients')
+            ->assertJsonPath('clients.0.id', $localClient->id);
+
+        // 0918 765 and 09187654321 both match "+63 918 765 4321"
+        $this->actingAs($staff)
+            ->getJson(route('workspace.clients.search', ['q' => '0918 765']))
+            ->assertOk()
+            ->assertJsonCount(1, 'clients')
+            ->assertJsonPath('clients.0.id', $intlClient->id);
+
+        $this->actingAs($staff)
+            ->getJson(route('workspace.clients.search', ['q' => '09187654321']))
+            ->assertOk()
+            ->assertJsonCount(1, 'clients')
+            ->assertJsonPath('clients.0.id', $intlClient->id);
+    }
+
     public function test_linking_existing_client_from_check_in_can_add_walk_in_to_todays_queue(): void
     {
         $context = app(OrganizationContext::class);

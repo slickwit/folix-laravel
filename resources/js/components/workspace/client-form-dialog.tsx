@@ -19,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 import type { ClientDetail, IntakeSubmissionItem, MetadataMap } from '@/types';
 
 type ClientFormDialogProps = {
@@ -71,7 +72,7 @@ export function ClientFormDialog({
         if (client) {
             setData({
                 display_name: client.displayName,
-                phone: client.phone ?? '',
+                phone: formatPhPhoneDisplay(client.phone),
                 email: client.email ?? '',
                 metadata: client.metadata,
                 link_submission_id: '',
@@ -84,7 +85,9 @@ export function ClientFormDialog({
         if (fromSubmission) {
             setData({
                 display_name: fromSubmission.suggestedClient.displayName,
-                phone: fromSubmission.suggestedClient.phone,
+                phone: formatPhPhoneDisplay(
+                    fromSubmission.suggestedClient.phone,
+                ),
                 email: fromSubmission.suggestedClient.email,
                 metadata: fromSubmission.suggestedClient.metadata,
                 link_submission_id: fromSubmission.id,
@@ -188,7 +191,10 @@ export function ClientFormDialog({
                                 placeholder="+63 917 000 0000…"
                                 value={data.phone}
                                 onChange={(event) =>
-                                    setData('phone', event.target.value)
+                                    setData(
+                                        'phone',
+                                        formatPhPhoneInput(event.target.value),
+                                    )
                                 }
                                 className="h-10"
                             />

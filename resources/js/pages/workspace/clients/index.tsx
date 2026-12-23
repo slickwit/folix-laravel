@@ -24,6 +24,7 @@ import {
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -635,7 +636,9 @@ export default function ClientsIndex({
                                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                                             {client.phone && (
                                                 <span className="font-medium tabular-nums">
-                                                    {client.phone}
+                                                    {formatPhPhoneDisplay(
+                                                        client.phone,
+                                                    )}
                                                 </span>
                                             )}
 

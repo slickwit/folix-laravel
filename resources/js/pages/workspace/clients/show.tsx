@@ -27,6 +27,7 @@ import {
     index as clientsIndex,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import {
     store as storeServiceRecord,
     update as updateServiceRecord,
@@ -1181,7 +1182,11 @@ export default function ClientShow({
                                                 aria-hidden="true"
                                                 className="size-3.5 text-muted-foreground"
                                             />
-                                            <span>{client.phone}</span>
+                                            <span>
+                                                {formatPhPhoneDisplay(
+                                                    client.phone,
+                                                )}
+                                            </span>
                                         </a>
                                     )}
 

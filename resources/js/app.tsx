@@ -7,10 +7,18 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Folix';
-const pages = import.meta.glob<Record<string, unknown>>('./pages/**/*.tsx');
+type InertiaPageComponent = ComponentType<Record<string, unknown>> & {
+    layout?: (page: ReactNode) => ReactNode;
+};
 
-async function resolvePage(name: string) {
+type InertiaPageModule = {
+    default: InertiaPageComponent;
+};
+
+const appName = import.meta.env.VITE_APP_NAME || 'Folix';
+const pages = import.meta.glob<InertiaPageModule>('./pages/**/*.tsx');
+
+async function resolvePage(name: string): Promise<InertiaPageComponent> {
     const exactKey = `./pages/${name}.tsx`;
     const matchedKey =
         exactKey in pages
@@ -20,7 +28,9 @@ async function resolvePage(name: string) {
               );
 
     if (matchedKey) {
-        return pages[matchedKey]();
+        const pageModule = await pages[matchedKey]();
+
+        return pageModule.default;
     }
 
     const errorModule = await pages['./pages/error.tsx']();
@@ -34,7 +44,7 @@ async function resolvePage(name: string) {
 
     MissingPageFallback.layout = (page: ReactNode) => page;
 
-    return { default: MissingPageFallback };
+    return MissingPageFallback;
 }
 
 void createInertiaApp({

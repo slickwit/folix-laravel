@@ -537,7 +537,9 @@ class ClientController extends Controller
         $like = '%'.$escaped.'%';
         $digits = preg_replace('/\D+/', '', $search) ?? '';
 
-        if (strlen($digits) >= 4 && str_starts_with($digits, '0')) {
+        if (strlen($digits) >= 5 && str_starts_with($digits, '63')) {
+            $digits = substr($digits, 2);
+        } elseif (strlen($digits) >= 4 && str_starts_with($digits, '0')) {
             $digits = substr($digits, 1);
         }
 

@@ -23,6 +23,15 @@
                         document.documentElement.classList.add('dark');
                     }
                 }
+
+                const storedWidth = localStorage.getItem('content_width');
+                const contentWidth =
+                    storedWidth === 'standard' ||
+                    storedWidth === 'wide' ||
+                    storedWidth === 'full'
+                        ? storedWidth
+                        : 'wide';
+                document.documentElement.dataset.contentWidth = contentWidth;
             })();
         </script>
 

@@ -17,6 +17,7 @@ import { IntakeSignaturePad } from '@/components/intake-signature-pad';
 import IntakeLayout, {
     type IntakeOrganizationSummary,
 } from '@/layouts/intake-layout';
+import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 
 type FieldOption = {
     value: string;
@@ -263,7 +264,9 @@ function UnavailableView({
                             aria-hidden="true"
                             className="size-4 text-primary"
                         />
-                        <span>Call {organization.phone}</span>
+                        <span>
+                            Call {formatPhPhoneDisplay(organization.phone)}
+                        </span>
                     </a>
                 </div>
             )}
@@ -935,8 +938,16 @@ export default function Show({
                                                         onChange={(event) =>
                                                             updateAnswer(
                                                                 field.key,
-                                                                event.target
-                                                                    .value,
+                                                                field.type ===
+                                                                    'tel'
+                                                                    ? formatPhPhoneInput(
+                                                                          event
+                                                                              .target
+                                                                              .value,
+                                                                      )
+                                                                    : event
+                                                                          .target
+                                                                          .value,
                                                             )
                                                         }
                                                         className={
@@ -968,8 +979,16 @@ export default function Show({
                                                         onChange={(event) =>
                                                             updateAnswer(
                                                                 field.key,
-                                                                event.target
-                                                                    .value,
+                                                                field.type ===
+                                                                    'tel'
+                                                                    ? formatPhPhoneInput(
+                                                                          event
+                                                                              .target
+                                                                              .value,
+                                                                      )
+                                                                    : event
+                                                                          .target
+                                                                          .value,
                                                             )
                                                         }
                                                         className={`min-h-12 ${inputBaseClass}`}
@@ -1049,8 +1068,16 @@ export default function Show({
                                                         onChange={(event) =>
                                                             updateAnswer(
                                                                 field.key,
-                                                                event.target
-                                                                    .value,
+                                                                field.type ===
+                                                                    'tel'
+                                                                    ? formatPhPhoneInput(
+                                                                          event
+                                                                              .target
+                                                                              .value,
+                                                                      )
+                                                                    : event
+                                                                          .target
+                                                                          .value,
                                                             )
                                                         }
                                                         className={`min-h-12 ${inputBaseClass}`}

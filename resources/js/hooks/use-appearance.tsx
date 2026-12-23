@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
+export type ContentWidth = 'standard' | 'wide' | 'full';
 
 export type UseAppearanceReturn = {
     readonly appearance: Appearance;
@@ -9,8 +10,15 @@ export type UseAppearanceReturn = {
     readonly updateAppearance: (mode: Appearance) => void;
 };
 
+export type UseContentWidthReturn = {
+    readonly contentWidth: ContentWidth;
+    readonly updateContentWidth: (width: ContentWidth) => void;
+};
+
 const listeners = new Set<() => void>();
+const contentWidthListeners = new Set<() => void>();
 let currentAppearance: Appearance = 'light';
+let currentContentWidth: ContentWidth = 'wide';
 
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
@@ -60,6 +68,37 @@ const subscribe = (callback: () => void) => {
 
 const notify = (): void => listeners.forEach((listener) => listener());
 
+const getStoredContentWidth = (): ContentWidth => {
+    if (typeof window === 'undefined') {
+        return 'wide';
+    }
+
+    const stored = localStorage.getItem('content_width');
+
+    if (stored === 'standard' || stored === 'wide' || stored === 'full') {
+        return stored;
+    }
+
+    return 'wide';
+};
+
+const applyContentWidth = (width: ContentWidth): void => {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    document.documentElement.dataset.contentWidth = width;
+};
+
+const subscribeContentWidth = (callback: () => void) => {
+    contentWidthListeners.add(callback);
+
+    return () => contentWidthListeners.delete(callback);
+};
+
+const notifyContentWidth = (): void =>
+    contentWidthListeners.forEach((listener) => listener());
+
 const mediaQuery = (): MediaQueryList | null => {
     if (typeof window === 'undefined') {
         return null;
@@ -82,6 +121,9 @@ export function initializeTheme(): void {
 
     currentAppearance = getStoredAppearance();
     applyTheme(currentAppearance);
+
+    currentContentWidth = getStoredContentWidth();
+    applyContentWidth(currentContentWidth);
 
     // Set up system theme change listener
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
@@ -112,4 +154,21 @@ export function useAppearance(): UseAppearanceReturn {
     };
 
     return { appearance, resolvedAppearance, updateAppearance } as const;
+}
+
+export function useContentWidth(): UseContentWidthReturn {
+    const contentWidth: ContentWidth = useSyncExternalStore(
+        subscribeContentWidth,
+        () => currentContentWidth,
+        () => 'wide',
+    );
+
+    const updateContentWidth = (width: ContentWidth): void => {
+        currentContentWidth = width;
+        localStorage.setItem('content_width', width);
+        applyContentWidth(width);
+        notifyContentWidth();
+    };
+
+    return { contentWidth, updateContentWidth } as const;
 }

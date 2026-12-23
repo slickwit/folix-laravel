@@ -25,6 +25,7 @@ import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { IntakeQrDialog } from '@/components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import type { IntakeSubmissionItem } from '@/types';
 
@@ -419,7 +420,9 @@ export default function CheckInsIndex({
                                                         </p>
                                                         {phone && (
                                                             <p className="text-xs text-muted-foreground tabular-nums">
-                                                                {phone}
+                                                                {formatPhPhoneDisplay(
+                                                                    phone,
+                                                                )}
                                                             </p>
                                                         )}
                                                     </td>

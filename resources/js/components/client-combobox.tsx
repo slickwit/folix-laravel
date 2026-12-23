@@ -5,6 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatMinorAmount } from '@/components/workspace/format-money';
+import {
+    formatPhPhoneDisplay,
+    normalizePhPhoneSearch,
+} from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import type { PaymentServiceRecordOption } from '@/types';
 
@@ -84,9 +88,12 @@ export function ClientCombobox({
         const timer = window.setTimeout(async () => {
             setLoading(true);
             try {
+                const normalizedQuery = normalizePhPhoneSearch(query);
                 const url = searchClients.url({
                     query: {
-                        ...(query.trim() !== '' ? { q: query.trim() } : {}),
+                        ...(normalizedQuery !== ''
+                            ? { q: normalizedQuery }
+                            : {}),
                         ...(includeServiceRecords
                             ? { include_service_records: '1' }
                             : {}),
@@ -287,7 +294,9 @@ export function ClientCombobox({
                                                 </p>
                                                 {client.phone && (
                                                     <p className="text-[11px] text-muted-foreground tabular-nums">
-                                                        {client.phone}
+                                                        {formatPhPhoneDisplay(
+                                                            client.phone,
+                                                        )}
                                                     </p>
                                                 )}
                                             </div>
