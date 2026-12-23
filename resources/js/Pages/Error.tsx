@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, ShieldAlert, SearchX, ServerCrash, Wrench } from 'lucide-react';
 import AppLogoIcon from '@/Components/app-logo-icon';
 import { Button } from '@/Components/ui/button';
@@ -44,6 +44,8 @@ const ERROR_CONTENT: Record<
 };
 
 export default function ErrorPage({ status }: ErrorPageProps) {
+    const { auth } = usePage<{ auth?: { user?: unknown } }>().props;
+    const isAuthenticated = Boolean(auth?.user);
     const content = ERROR_CONTENT[status] ?? {
         title: 'Unexpected Error',
         description: 'Something went wrong while loading this page.',
@@ -83,9 +85,13 @@ export default function ErrorPage({ status }: ErrorPageProps) {
 
                         <div className="pt-2">
                             <Button asChild>
-                                <Link href={dashboard()}>
+                                <Link href={isAuthenticated ? dashboard() : '/'}>
                                     <ArrowLeft aria-hidden="true" />
-                                    <span>Back to Dashboard</span>
+                                    <span>
+                                        {isAuthenticated
+                                            ? 'Back to Dashboard'
+                                            : 'Back to Home'}
+                                    </span>
                                 </Link>
                             </Button>
                         </div>

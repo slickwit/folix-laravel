@@ -12,6 +12,7 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            case name === 'Error':
             case name === 'welcome':
             case name.startsWith('Intake/'):
             case name.startsWith('Workspace/Print/'):
