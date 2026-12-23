@@ -203,7 +203,7 @@ export function ClientCombobox({
             </div>
 
             {open && (
-                <div className="mt-1.5 w-full rounded-lg border bg-card p-2 text-card-foreground shadow-sm">
+                <div className="absolute right-0 left-0 z-50 mt-1.5 min-w-[260px] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-xl ring-1 ring-black/10 dark:ring-white/10">
                     <div className="relative mb-2">
                         <Search
                             aria-hidden="true"
@@ -216,13 +216,19 @@ export function ClientCombobox({
                             onChange={(event) => setQuery(event.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder={placeholder}
-                            className="h-8 pl-8 text-xs"
+                            className="h-8 pr-8 pl-8 text-xs"
                         />
+                        {loading && (
+                            <Loader2
+                                aria-hidden="true"
+                                className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground"
+                            />
+                        )}
                     </div>
 
                     <ul
                         role="listbox"
-                        className="max-h-56 overflow-y-auto text-sm"
+                        className="h-52 overflow-y-auto text-sm"
                     >
                         {clearable && emptyOptionLabel && (
                             <li>
@@ -245,17 +251,11 @@ export function ClientCombobox({
                             </li>
                         )}
 
-                        {loading ? (
-                            <li className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
-                                <Loader2
-                                    aria-hidden="true"
-                                    className="size-3.5 animate-spin"
-                                />
-                                <span>Searching…</span>
-                            </li>
-                        ) : results.length === 0 ? (
-                            <li className="py-4 text-center text-xs text-muted-foreground">
-                                No matching records found.
+                        {results.length === 0 ? (
+                            <li className="flex h-36 items-center justify-center text-center text-xs text-muted-foreground">
+                                {loading
+                                    ? 'Searching…'
+                                    : 'No matching records found.'}
                             </li>
                         ) : (
                             results.map((client, index) => {
