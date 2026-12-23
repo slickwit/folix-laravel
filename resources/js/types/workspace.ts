@@ -31,6 +31,7 @@ export type WorkspacePermissions = {
     voidOrReplacePayments: boolean;
     deleteAttachments: boolean;
     viewActivityLog: boolean;
+    viewReports: boolean;
 };
 
 export type WorkspaceSidebarCounts = {
@@ -229,11 +230,53 @@ export type PaymentItem = {
     voidReason: string | null;
 };
 
+export type DashboardRange = '7d' | '30d' | 'month';
+
 export type DashboardMethodTotal = {
     key: string;
     label: string;
     totalMinor: number;
     count: number;
+    sharePercent: number;
+};
+
+export type DashboardTrendPoint = {
+    date: string;
+    label: string;
+    revenueMinor: number;
+    revenueMajor: number;
+    visitsCount: number;
+};
+
+export type DashboardAttentionCheckIn = {
+    id: string;
+    displayName: string;
+    phone: string | null;
+    formName: string;
+    submittedAt: string;
+};
+
+export type DashboardAttentionFollowUp = {
+    id: string;
+    clientId: string;
+    clientName: string;
+    clientPhone: string | null;
+    title: string;
+    nextFollowUpAt: string;
+    followUpNote: string | null;
+    bucket: 'overdue' | 'due_today';
+};
+
+export type DashboardAttentionPayment = {
+    id: string;
+    clientId: string;
+    clientName: string;
+    serviceRecordTitle: string | null;
+    amountMinor: number;
+    currency: string;
+    methodLabel: string;
+    payerName: string | null;
+    createdAt: string | null;
 };
 
 export type FollowUpBucket = 'overdue' | 'due_today' | 'upcoming';
@@ -250,27 +293,102 @@ export type FollowUpItem = {
     bucket: FollowUpBucket;
 };
 
+export type FinancialReportMethodRow = {
+    key: string;
+    label: string;
+    confirmedCount: number;
+    confirmedTotalMinor: number;
+    pendingCount: number;
+    pendingTotalMinor: number;
+    sharePercent: number;
+};
+
+export type FinancialReportPayerRow = {
+    payerName: string;
+    confirmedCount: number;
+    confirmedTotalMinor: number;
+    pendingCount: number;
+    pendingTotalMinor: number;
+    totalMinor: number;
+};
+
+export type FinancialReportDailyRow = {
+    date: string;
+    label: string;
+    visitsCount: number;
+    confirmedCount: number;
+    confirmedTotalMinor: number;
+    pendingTotalMinor: number;
+    voidedCount: number;
+};
+
+export type FinancialReportData = {
+    filters: {
+        preset: 'today' | 'this_week' | 'this_month' | 'last_month' | 'custom';
+        date_from: string;
+        date_to: string;
+    };
+    periodLabel: string;
+    currency: string;
+    timezone: string;
+    generatedAtFormatted: string;
+    summary: {
+        confirmedTotalMinor: number;
+        confirmedCount: number;
+        pendingTotalMinor: number;
+        pendingCount: number;
+        voidedTotalMinor: number;
+        voidedCount: number;
+        serviceRecordsCount: number;
+        submissionsCount: number;
+    };
+    methodBreakdown: FinancialReportMethodRow[];
+    payerBreakdown: FinancialReportPayerRow[];
+    dailyBreakdown: FinancialReportDailyRow[];
+};
+
 export type DashboardSummary = {
+    range: DashboardRange;
+    rangeLabel: string;
+    comparisonLabel: string;
     todayLabel: string;
     todayDateLocal: string;
+    timezone: string;
     currency: string;
     defaultPaidAtLocal: string;
-    todaySubmissionsCount: number;
-    unlinkedIntakeCount: number;
-    todayServiceRecordsCount: number;
     confirmedTotalMinor: number;
     confirmedCount: number;
-    byMethod: DashboardMethodTotal[];
+    previousConfirmedTotalMinor: number;
+    revenueDeltaPercent: number | null;
     pendingTotalMinor: number;
     pendingCount: number;
+    serviceRecordsCount: number;
+    previousServiceRecordsCount: number;
+    submissionsCount: number;
+    previousSubmissionsCount: number;
+    unlinkedIntakeCount: number;
+    trend: DashboardTrendPoint[];
+    byMethod: DashboardMethodTotal[];
+    needsAttention: {
+        unlinkedCheckIns: {
+            count: number;
+            items: DashboardAttentionCheckIn[];
+        };
+        dueFollowUps: {
+            count: number;
+            overdueCount: number;
+            dueTodayCount: number;
+            items: DashboardAttentionFollowUp[];
+        };
+        pendingPayments: {
+            count: number;
+            totalMinor: number;
+            items: DashboardAttentionPayment[];
+        };
+    };
     publicIntakeUrl: string | null;
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
-    recentSubmissions: IntakeSubmissionItem[];
-    inspectedSubmission: IntakeSubmissionItem | null;
-    todayPayments: PaymentItem[];
-    followUps: FollowUpItem[];
-    linkableClients: LinkableClient[];
     allClientsForPayment: PaymentClientOption[];
 };
 

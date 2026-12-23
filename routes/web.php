@@ -17,6 +17,7 @@ use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
@@ -81,6 +82,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
             Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
             Route::get('payments/export', [PaymentExportController::class, 'export'])->name('payments.export');
+
+            Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+            Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
+            Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');

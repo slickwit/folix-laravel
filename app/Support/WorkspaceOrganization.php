@@ -103,7 +103,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -160,6 +160,7 @@ final class WorkspaceOrganization
                 'voidOrReplacePayments' => $canVoidPayments,
                 'deleteAttachments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::AttachmentsDelete, $organization),
                 'viewActivityLog' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::ActivityLogView, $organization),
+                'viewReports' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::ReportsView, $organization),
             ],
             'sidebarCounts' => [
                 'unlinkedCheckIns' => $unlinkedCheckIns,

@@ -36,6 +36,7 @@ const DEFAULT_PERMISSIONS: WorkspacePermissions = {
     voidOrReplacePayments: false,
     deleteAttachments: false,
     viewActivityLog: false,
+    viewReports: false,
 };
 
 const DEFAULT_SIDEBAR_COUNTS: WorkspaceSidebarCounts = {

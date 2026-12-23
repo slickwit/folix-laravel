@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import {
+    BarChart3,
     CalendarClock,
     ClipboardCheck,
     ClipboardList,
@@ -16,6 +17,7 @@ import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import AppLogo from '@/Components/app-logo';
 import { NavMain } from '@/Components/nav-main';
@@ -98,16 +100,30 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(organization && permissions.managePayments
+        ...(organization &&
+        (permissions.managePayments || permissions.viewReports)
             ? [
                   {
                       label: 'Finance',
                       items: [
-                          {
-                              title: 'Payment Ledger',
-                              href: paymentsIndex(),
-                              icon: Wallet,
-                          },
+                          ...(permissions.managePayments
+                              ? [
+                                    {
+                                        title: 'Payment Ledger',
+                                        href: paymentsIndex(),
+                                        icon: Wallet,
+                                    },
+                                ]
+                              : []),
+                          ...(permissions.viewReports
+                              ? [
+                                    {
+                                        title: 'Reports',
+                                        href: reportsIndex(),
+                                        icon: BarChart3,
+                                    },
+                                ]
+                              : []),
                       ],
                   },
               ]

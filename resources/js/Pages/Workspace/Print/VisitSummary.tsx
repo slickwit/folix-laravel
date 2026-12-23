@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { DentalServiceRecordBadge } from '@/Components/Modules/Dental/DentalServiceRecordBadge';
 import { Button } from '@/Components/ui/button';
@@ -85,6 +85,16 @@ export default function PrintVisitSummary({
         .reduce((sum, payment) => sum + payment.amountMinor, 0);
     const displayCurrency = payments[0]?.currency ?? 'PHP';
 
+    const handleBack = () => {
+        if (window.history.length > 1) {
+            window.history.back();
+
+            return;
+        }
+
+        router.visit(backUrl);
+    };
+
     return (
         <>
             <Head
@@ -94,15 +104,14 @@ export default function PrintVisitSummary({
             <div className="min-h-screen bg-slate-100 px-4 py-6 text-slate-900 print:min-h-0 print:bg-white print:p-0">
                 <div className="mx-auto mb-4 flex max-w-3xl items-center justify-between gap-3 print:hidden">
                     <Button
-                        asChild
+                        type="button"
                         variant="outline"
                         size="sm"
-                        className="border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+                        onClick={handleBack}
+                        className="border-slate-300 bg-white text-slate-900 hover:bg-slate-50 hover:text-slate-900"
                     >
-                        <Link href={backUrl}>
-                            <ArrowLeft aria-hidden="true" />
-                            <span>Back</span>
-                        </Link>
+                        <ArrowLeft aria-hidden="true" />
+                        <span>Back</span>
                     </Button>
 
                     <Button

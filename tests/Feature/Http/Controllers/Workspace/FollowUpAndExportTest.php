@@ -138,13 +138,14 @@ class FollowUpAndExportTest extends TestCase
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
                     ->where('summary.todayDateLocal', '2026-12-21')
-                    ->has('summary.followUps', 3)
-                    ->where('summary.followUps.0.title', 'Overdue Visit')
-                    ->where('summary.followUps.0.bucket', 'overdue')
-                    ->where('summary.followUps.1.title', 'Today Visit')
-                    ->where('summary.followUps.1.bucket', 'due_today')
-                    ->where('summary.followUps.2.title', 'Upcoming Visit')
-                    ->where('summary.followUps.2.bucket', 'upcoming'),
+                    ->where('summary.needsAttention.dueFollowUps.count', 2)
+                    ->where('summary.needsAttention.dueFollowUps.overdueCount', 1)
+                    ->where('summary.needsAttention.dueFollowUps.dueTodayCount', 1)
+                    ->has('summary.needsAttention.dueFollowUps.items', 2)
+                    ->where('summary.needsAttention.dueFollowUps.items.0.title', 'Overdue Visit')
+                    ->where('summary.needsAttention.dueFollowUps.items.0.bucket', 'overdue')
+                    ->where('summary.needsAttention.dueFollowUps.items.1.title', 'Today Visit')
+                    ->where('summary.needsAttention.dueFollowUps.items.1.bucket', 'due_today'),
             );
     }
 

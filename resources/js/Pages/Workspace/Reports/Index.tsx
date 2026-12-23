@@ -1,0 +1,529 @@
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { Download, Printer } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+    exportMethod as exportReport,
+    print as printReport,
+    index as reportsIndex,
+} from '@/actions/App/Http/Controllers/Workspace/ReportController';
+import { Badge } from '@/Components/ui/badge';
+import { Button } from '@/Components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/Components/ui/card';
+import { Input } from '@/Components/ui/input';
+import { Label } from '@/Components/ui/label';
+import { formatMinorAmount } from '@/Components/workspace/format-money';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { cn } from '@/lib/utils';
+import type { FinancialReportData } from '@/types';
+
+type ReportPreset = FinancialReportData['filters']['preset'];
+
+const PRESET_OPTIONS: Array<{ key: Exclude<ReportPreset, 'custom'>; label: string }> = [
+    { key: 'today', label: 'Today (End-of-Day)' },
+    { key: 'this_week', label: 'This Week' },
+    { key: 'this_month', label: 'This Month' },
+    { key: 'last_month', label: 'Last Month' },
+];
+
+export default function ReportsIndex({
+    report,
+}: {
+    report: FinancialReportData;
+}) {
+    const { labels } = useWorkspaceOrganization();
+    const [dateFromInput, setDateFromInput] = useState(report.filters.date_from);
+    const [dateToInput, setDateToInput] = useState(report.filters.date_to);
+
+    useEffect(() => {
+        setLayoutProps({
+            breadcrumbs: [
+                {
+                    title: 'Reports',
+                    href: reportsIndex(),
+                },
+            ],
+        });
+    }, []);
+
+    useEffect(() => {
+        setDateFromInput(report.filters.date_from);
+        setDateToInput(report.filters.date_to);
+    }, [report.filters.date_from, report.filters.date_to]);
+
+    const activeQuery = useMemo(() => {
+        if (report.filters.preset === 'custom') {
+            return {
+                preset: 'custom',
+                date_from: report.filters.date_from,
+                date_to: report.filters.date_to,
+            };
+        }
+
+        return {
+            preset: report.filters.preset,
+        };
+    }, [
+        report.filters.preset,
+        report.filters.date_from,
+        report.filters.date_to,
+    ]);
+
+    const printUrl = printReport.url({ query: activeQuery });
+    const exportUrl = exportReport.url({ query: activeQuery });
+
+    const applyCustomRange = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        router.get(
+            reportsIndex.url({
+                query: {
+                    preset: 'custom',
+                    date_from: dateFromInput,
+                    date_to: dateToInput,
+                },
+            }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    };
+
+    return (
+        <>
+            <Head title="Financial & End-of-Day Reports" />
+
+            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+                {/* Header */}
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                            Financial &amp; End-of-Day Reports
+                        </h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
+                            {report.periodLabel} · {report.filters.date_from} to{' '}
+                            {report.filters.date_to} ({report.timezone})
+                        </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button asChild variant="outline">
+                            <a href={exportUrl}>
+                                <Download aria-hidden="true" />
+                                <span>Export Summary CSV</span>
+                            </a>
+                        </Button>
+
+                        <Button asChild>
+                            <Link href={printUrl}>
+                                <Printer aria-hidden="true" />
+                                <span>Print Close-Out Report</span>
+                            </Link>
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Preset Pills + Custom Date Range */}
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                        {PRESET_OPTIONS.map((option) => {
+                            const isActive = report.filters.preset === option.key;
+
+                            return (
+                                <Link
+                                    key={option.key}
+                                    href={reportsIndex.url({
+                                        query: { preset: option.key },
+                                    })}
+                                    preserveScroll
+                                    className={cn(
+                                        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                        isActive
+                                            ? 'border-primary bg-primary text-primary-foreground'
+                                            : 'border-border bg-card text-foreground hover:bg-accent',
+                                    )}
+                                >
+                                    {option.label}
+                                </Link>
+                            );
+                        })}
+                    </div>
+
+                    <form
+                        onSubmit={applyCustomRange}
+                        className="flex flex-wrap items-end gap-2"
+                    >
+                        <div className="flex flex-col gap-1">
+                            <Label htmlFor="report-date-from">From</Label>
+                            <Input
+                                id="report-date-from"
+                                type="date"
+                                required
+                                value={dateFromInput}
+                                onChange={(event) =>
+                                    setDateFromInput(event.target.value)
+                                }
+                                className="w-40"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label htmlFor="report-date-to">To</Label>
+                            <Input
+                                id="report-date-to"
+                                type="date"
+                                required
+                                value={dateToInput}
+                                onChange={(event) =>
+                                    setDateToInput(event.target.value)
+                                }
+                                className="w-40"
+                            />
+                        </div>
+                        <Button type="submit" variant="outline">
+                            Apply
+                        </Button>
+                    </form>
+                </div>
+
+                {/* 1. Collection Summary KPIs */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Card className="gap-1.5 py-4">
+                        <CardHeader className="px-5 pb-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Confirmed Collections
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="px-5">
+                            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                                {formatMinorAmount(
+                                    report.summary.confirmedTotalMinor,
+                                    report.currency,
+                                )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                {report.summary.confirmedCount}{' '}
+                                {report.summary.confirmedCount === 1
+                                    ? 'confirmed payment'
+                                    : 'confirmed payments'}
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="gap-1.5 py-4">
+                        <CardHeader className="px-5 pb-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Pending Receivables
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="px-5">
+                            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                                {formatMinorAmount(
+                                    report.summary.pendingTotalMinor,
+                                    report.currency,
+                                )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                {report.summary.pendingCount}{' '}
+                                {report.summary.pendingCount === 1
+                                    ? 'pending payment'
+                                    : 'pending payments'}
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="gap-1.5 py-4">
+                        <CardHeader className="px-5 pb-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Voided Transactions
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="px-5">
+                            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                                {report.summary.voidedCount}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                {formatMinorAmount(
+                                    report.summary.voidedTotalMinor,
+                                    report.currency,
+                                )}{' '}
+                                excluded from revenue
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="gap-1.5 py-4">
+                        <CardHeader className="px-5 pb-0">
+                            <CardTitle className="text-sm font-medium text-muted-foreground">
+                                Completed {labels.serviceRecords} &amp;
+                                Check-Ins
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="px-5">
+                            <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                                {report.summary.serviceRecordsCount}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                {report.summary.submissionsCount}{' '}
+                                {report.summary.submissionsCount === 1
+                                    ? 'check-in submitted'
+                                    : 'check-ins submitted'}
+                            </p>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* 2. Breakdown by Payment Method + 3. Third-Party Payers */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <Card className="overflow-hidden py-0">
+                        <CardHeader className="border-b px-5 py-4">
+                            <CardTitle className="text-base">
+                                Breakdown by Payment Method
+                            </CardTitle>
+                            <CardDescription>
+                                Confirmed and pending amounts per method
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
+                                        <tr>
+                                            <th className="px-4 py-3">
+                                                Method
+                                            </th>
+                                            <th className="px-4 py-3 text-right">
+                                                Confirmed
+                                            </th>
+                                            <th className="px-4 py-3 text-right">
+                                                Pending
+                                            </th>
+                                            <th className="px-4 py-3 text-right">
+                                                Share
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-dashed divide-border/80">
+                                        {report.methodBreakdown.map((row) => (
+                                            <tr key={row.key}>
+                                                <td className="px-4 py-3 font-medium text-foreground">
+                                                    {row.label}
+                                                </td>
+                                                <td className="px-4 py-3 text-right tabular-nums">
+                                                    <span className="font-semibold text-foreground">
+                                                        {formatMinorAmount(
+                                                            row.confirmedTotalMinor,
+                                                            report.currency,
+                                                        )}
+                                                    </span>
+                                                    <span className="ml-1.5 text-xs text-muted-foreground">
+                                                        ({row.confirmedCount})
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                                                    {formatMinorAmount(
+                                                        row.pendingTotalMinor,
+                                                        report.currency,
+                                                    )}
+                                                    <span className="ml-1.5 text-xs">
+                                                        ({row.pendingCount})
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-right text-xs text-muted-foreground tabular-nums">
+                                                    {row.sharePercent.toFixed(
+                                                        1,
+                                                    )}
+                                                    %
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="overflow-hidden py-0">
+                        <CardHeader className="border-b px-5 py-4">
+                            <CardTitle className="text-base">
+                                Third-Party Payers / HMO Summary
+                            </CardTitle>
+                            <CardDescription>
+                                Receivables and collections grouped by payer
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {report.payerBreakdown.length === 0 ? (
+                                <p className="p-8 text-center text-sm text-muted-foreground">
+                                    No third-party or named payer transactions
+                                    in this period.
+                                </p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
+                                            <tr>
+                                                <th className="px-4 py-3">
+                                                    Payer
+                                                </th>
+                                                <th className="px-4 py-3 text-right">
+                                                    Confirmed
+                                                </th>
+                                                <th className="px-4 py-3 text-right">
+                                                    Pending
+                                                </th>
+                                                <th className="px-4 py-3 text-right">
+                                                    Total
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-dashed divide-border/80">
+                                            {report.payerBreakdown.map(
+                                                (row) => (
+                                                    <tr key={row.payerName}>
+                                                        <td className="px-4 py-3 font-medium text-foreground">
+                                                            {row.payerName}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right tabular-nums">
+                                                            {formatMinorAmount(
+                                                                row.confirmedTotalMinor,
+                                                                report.currency,
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                                                            {formatMinorAmount(
+                                                                row.pendingTotalMinor,
+                                                                report.currency,
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right font-semibold text-foreground tabular-nums">
+                                                            {formatMinorAmount(
+                                                                row.totalMinor,
+                                                                report.currency,
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* 4. Daily Breakdown Table */}
+                <Card className="overflow-hidden py-0">
+                    <CardHeader className="border-b px-5 py-4">
+                        <CardTitle className="text-base">
+                            Daily Breakdown
+                        </CardTitle>
+                        <CardDescription>
+                            Day-by-day rollup in {report.timezone}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                                <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
+                                    <tr>
+                                        <th className="px-4 py-3">Date</th>
+                                        <th className="px-4 py-3 text-right">
+                                            {labels.serviceRecords}
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Confirmed Count
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Confirmed Total
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Pending Total
+                                        </th>
+                                        <th className="px-4 py-3 text-right">
+                                            Voided
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-dashed divide-border/80">
+                                    {report.dailyBreakdown.map((day) => (
+                                        <tr key={day.date}>
+                                            <td className="px-4 py-2.5 font-medium text-foreground tabular-nums">
+                                                {day.label}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                                                {day.visitsCount}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                                                {day.confirmedCount}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right font-semibold text-foreground tabular-nums">
+                                                {formatMinorAmount(
+                                                    day.confirmedTotalMinor,
+                                                    report.currency,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                                                {formatMinorAmount(
+                                                    day.pendingTotalMinor,
+                                                    report.currency,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums">
+                                                {day.voidedCount > 0 ? (
+                                                    <Badge variant="danger">
+                                                        {day.voidedCount}
+                                                    </Badge>
+                                                ) : (
+                                                    <span className="text-muted-foreground">
+                                                        0
+                                                    </span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot className="border-t bg-muted/40 font-semibold text-foreground">
+                                    <tr>
+                                        <td className="px-4 py-3">Total</td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {report.summary.serviceRecordsCount}
+                                        </td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {report.summary.confirmedCount}
+                                        </td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {formatMinorAmount(
+                                                report.summary
+                                                    .confirmedTotalMinor,
+                                                report.currency,
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {formatMinorAmount(
+                                                report.summary
+                                                    .pendingTotalMinor,
+                                                report.currency,
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3 text-right tabular-nums">
+                                            {report.summary.voidedCount}
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </>
+    );
+}

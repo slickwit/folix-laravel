@@ -22,4 +22,9 @@ class OrganizationPolicy
     {
         return $user->hasWorkspacePermission(WorkspacePermission::ActivityLogView, $organization);
     }
+
+    public function viewReports(User $user, Organization $organization): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::ReportsView, $organization);
+    }
 }
