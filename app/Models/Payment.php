@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use Database\Factories\PaymentFactory;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -280,5 +281,21 @@ class Payment extends Model
     public function voidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeThirdPartyReceivable(Builder $query): Builder
+    {
+        return $query->where(static function (Builder $subQuery): void {
+            $subQuery->where('payer_type', self::PAYER_THIRD_PARTY)
+                ->orWhere(static function (Builder $payerQuery): void {
+                    $payerQuery->whereNotNull('payer_name')
+                        ->where('payer_name', '!=', '');
+                })
+                ->orWhere('method', 'hmo');
+        });
     }
 }

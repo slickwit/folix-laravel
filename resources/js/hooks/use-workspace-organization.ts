@@ -14,6 +14,7 @@ const DEFAULT_LABELS: WorkspaceLabels = {
     serviceRecords: 'Service Records',
     intakeForm: 'Intake Form',
     intakeSubmission: 'Intake Submission',
+    receivables: 'Payer Receivables',
 };
 
 const DEFAULT_PAYMENT_METHODS: Record<string, string> = {
@@ -45,6 +46,7 @@ const DEFAULT_SIDEBAR_COUNTS: WorkspaceSidebarCounts = {
     unlinkedCheckIns: 0,
     dueFollowUps: 0,
     todayAppointments: 0,
+    pendingReceivables: 0,
 };
 
 export function useWorkspaceOrganization(): {

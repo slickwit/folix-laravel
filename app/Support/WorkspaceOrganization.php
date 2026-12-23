@@ -7,6 +7,7 @@ use App\Enums\WorkspacePermission;
 use App\Models\Appointment;
 use App\Models\IntakeSubmission;
 use App\Models\Organization;
+use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
@@ -53,7 +54,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}
+     * @return array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string}
      */
     public static function labelsFor(Organization $organization): array
     {
@@ -72,6 +73,7 @@ final class WorkspaceOrganization
             'serviceRecords' => $pick('service_records', 'Service Records'),
             'intakeForm' => $pick('intake_form', 'Intake Form'),
             'intakeSubmission' => $pick('intake_submission', 'Intake Submission'),
+            'receivables' => $pick('receivables', 'Payer Receivables'),
         ];
     }
 
@@ -104,7 +106,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -152,6 +154,13 @@ final class WorkspaceOrganization
                 ->count()
             : 0;
 
+        $pendingReceivables = $canManagePayments
+            ? Payment::query()
+                ->thirdPartyReceivable()
+                ->where('status', Payment::STATUS_PENDING)
+                ->count()
+            : 0;
+
         return [
             'id' => $organization->id,
             'name' => $organization->name,
@@ -180,6 +189,7 @@ final class WorkspaceOrganization
                 'unlinkedCheckIns' => $unlinkedCheckIns,
                 'dueFollowUps' => $dueFollowUps,
                 'todayAppointments' => $todayAppointments,
+                'pendingReceivables' => $pendingReceivables,
             ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),

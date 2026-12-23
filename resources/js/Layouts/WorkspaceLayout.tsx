@@ -24,6 +24,7 @@ const DEFAULT_LABELS: WorkspaceLabels = {
     serviceRecords: 'Service Records',
     intakeForm: 'Intake Form',
     intakeSubmission: 'Intake Submission',
+    receivables: 'Payer Receivables',
 };
 
 function getMonogram(name: string): string {

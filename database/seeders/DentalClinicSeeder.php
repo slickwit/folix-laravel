@@ -462,7 +462,7 @@ class DentalClinicSeeder extends Seeder
                 'emergency' => ['name' => 'Grace Tan', 'phone' => '+63 908 556 1291', 'relationship' => 'Sister'],
                 'reason' => 'Filling',
                 'visits' => [
-                    [5, 'consultation', [], [], 'Sensitivity on upper left premolars.', 500, 'hmo', $pending],
+                    [32, 'consultation', [], [], 'Sensitivity on upper left premolars.', 500, 'hmo', $pending],
                     [0, 'restoration', [24, 25], ['M', 'O'], 'Composite restorations on 24 and 25.', 3000, 'hmo', $pending],
                 ],
             ],
@@ -527,7 +527,7 @@ class DentalClinicSeeder extends Seeder
                 'follow_up' => [1, -2, 'Follow-up BP check & suture site review'],
                 'visits' => [
                     [0, 'consultation', [], [], 'Toothache upper right; X-ray taken.', 500, 'cash', $confirmed],
-                    [0, 'xray', [16], [], null, 450, 'hmo', $pending],
+                    [12, 'xray', [16], [], null, 450, 'hmo', $pending],
                 ],
             ],
             [

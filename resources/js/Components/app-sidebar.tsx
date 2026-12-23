@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import {
     BarChart3,
+    Building2,
     CalendarClock,
     CalendarDays,
     ClipboardCheck,
@@ -20,6 +21,7 @@ import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
@@ -129,6 +131,16 @@ export function AppSidebar() {
                                         title: 'Payment Ledger',
                                         href: paymentsIndex(),
                                         icon: Wallet,
+                                    },
+                                    {
+                                        title: labels.receivables,
+                                        href: receivablesIndex(),
+                                        icon: Building2,
+                                        badge:
+                                            sidebarCounts.pendingReceivables > 0
+                                                ? sidebarCounts.pendingReceivables
+                                                : undefined,
+                                        badgeVariant: 'warning' as const,
                                     },
                                 ]
                               : []),

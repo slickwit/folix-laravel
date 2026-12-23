@@ -18,6 +18,7 @@ use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
@@ -91,6 +92,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
             Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
             Route::get('payments/export', [PaymentExportController::class, 'export'])->name('payments.export');
+
+            Route::get('receivables', [ReceivablesController::class, 'index'])->name('receivables.index');
+            Route::patch('receivables/{payment}/reference', [ReceivablesController::class, 'updateReference'])->name('receivables.update-reference');
+            Route::post('receivables/batch-confirm', [ReceivablesController::class, 'batchConfirm'])->name('receivables.batch-confirm');
 
             Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
             Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');

@@ -15,6 +15,7 @@ export type WorkspaceLabels = {
     serviceRecords: string;
     intakeForm: string;
     intakeSubmission: string;
+    receivables: string;
 };
 
 export type OrganizationRoleValue = 'owner' | 'staff';
@@ -51,6 +52,7 @@ export type WorkspaceSidebarCounts = {
     unlinkedCheckIns: number;
     dueFollowUps: number;
     todayAppointments: number;
+    pendingReceivables: number;
 };
 
 export type WorkspaceOrganizationProp = {
