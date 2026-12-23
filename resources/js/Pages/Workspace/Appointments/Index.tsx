@@ -5,6 +5,7 @@ import {
     Check,
     ChevronLeft,
     ChevronRight,
+    Link2,
     Loader2,
     Pencil,
     Phone,
@@ -13,12 +14,14 @@ import {
     Search,
     Stethoscope,
     UserCheck,
+    UserPlus,
     UserX,
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as appointmentsIndex,
+    linkClient as linkAppointmentClient,
     store as storeAppointment,
     transition as transitionAppointment,
     update as updateAppointment,
@@ -153,6 +156,17 @@ export default function AppointmentsIndex({
     const [transitioningId, setTransitioningId] = useState<string | null>(null);
     const [confirmCancelItem, setConfirmCancelItem] =
         useState<AppointmentItem | null>(null);
+    const [linkingItem, setLinkingItem] = useState<AppointmentItem | null>(
+        null,
+    );
+
+    const linkForm = useForm({
+        mode: 'existing' as 'existing' | 'create',
+        client_id: '',
+        display_name: '',
+        phone: '',
+        email: '',
+    });
 
     const { data, setData, post, patch, processing, errors, clearErrors } =
         useForm({
@@ -294,6 +308,30 @@ export default function AppointmentsIndex({
         post(storeAppointment.url(), {
             preserveScroll: true,
             onSuccess: () => setDialogOpen(false),
+        });
+    };
+
+    const openLinkDialog = (item: AppointmentItem) => {
+        linkForm.clearErrors();
+        linkForm.setData({
+            mode: clients.length > 0 ? 'existing' : 'create',
+            client_id: '',
+            display_name: item.clientName,
+            phone: item.clientPhone ?? '',
+            email: '',
+        });
+        setLinkingItem(item);
+    };
+
+    const handleLinkSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!linkingItem) {
+            return;
+        }
+
+        linkForm.post(linkAppointmentClient.url(linkingItem.id), {
+            preserveScroll: true,
+            onSuccess: () => setLinkingItem(null),
         });
     };
 
@@ -740,6 +778,31 @@ export default function AppointmentsIndex({
                                                                 </Button>
                                                             )}
 
+                                                            {!item.clientId &&
+                                                                item.status !==
+                                                                    'cancelled' &&
+                                                                item.status !==
+                                                                    'no_show' && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        onClick={() =>
+                                                                            openLinkDialog(
+                                                                                item,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Link2 aria-hidden="true" />
+                                                                        <span>
+                                                                            Link{' '}
+                                                                            {
+                                                                                labels.client
+                                                                            }
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
+
                                                             {item.canLogService &&
                                                                 item.clientId && (
                                                                     <Button
@@ -899,10 +962,10 @@ export default function AppointmentsIndex({
                                             client_id: nextId,
                                             client_name: chosen
                                                 ? chosen.displayName
-                                                : previous.client_name,
+                                                : '',
                                             client_phone: chosen
                                                 ? (chosen.phone ?? '')
-                                                : previous.client_phone,
+                                                : '',
                                         }));
                                     }}
                                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -930,53 +993,55 @@ export default function AppointmentsIndex({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-client-name">
-                                    {labels.client} Name
-                                    <span
-                                        aria-hidden="true"
-                                        className="text-destructive"
-                                    >
-                                        *
-                                    </span>
-                                </Label>
-                                <Input
-                                    id="appt-client-name"
-                                    required={!data.client_id}
-                                    value={data.client_name}
-                                    onChange={(event) =>
-                                        setData(
-                                            'client_name',
-                                            event.target.value,
-                                        )
-                                    }
-                                    placeholder="Full name"
-                                />
-                                {errors.client_name && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.client_name}
-                                    </p>
-                                )}
-                            </div>
+                        {!data.client_id && (
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="appt-client-name">
+                                        {labels.client} Name
+                                        <span
+                                            aria-hidden="true"
+                                            className="text-destructive"
+                                        >
+                                            *
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id="appt-client-name"
+                                        required
+                                        value={data.client_name}
+                                        onChange={(event) =>
+                                            setData(
+                                                'client_name',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Full name"
+                                    />
+                                    {errors.client_name && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.client_name}
+                                        </p>
+                                    )}
+                                </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-client-phone">
-                                    Phone (optional)
-                                </Label>
-                                <Input
-                                    id="appt-client-phone"
-                                    value={data.client_phone}
-                                    onChange={(event) =>
-                                        setData(
-                                            'client_phone',
-                                            event.target.value,
-                                        )
-                                    }
-                                    placeholder="+63 917 000 0000"
-                                />
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="appt-client-phone">
+                                        Phone (optional)
+                                    </Label>
+                                    <Input
+                                        id="appt-client-phone"
+                                        value={data.client_phone}
+                                        onChange={(event) =>
+                                            setData(
+                                                'client_phone',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="+63 917 000 0000"
+                                    />
+                                </div>
                             </div>
-                        </div>
+                        )}
 
                         {catalogItems.length > 0 && (
                             <div className="flex flex-col gap-1.5">
@@ -1155,6 +1220,216 @@ export default function AppointmentsIndex({
                                     {editingItem
                                         ? 'Save Changes'
                                         : 'Save Appointment'}
+                                </span>
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Link / Create Client Dialog */}
+            <Dialog
+                open={linkingItem !== null}
+                onOpenChange={(open) => {
+                    if (!open && !linkForm.processing) {
+                        setLinkingItem(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Link or Create {labels.client}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {linkingItem
+                                ? `Attach ${linkingItem.clientName}'s appointment (${linkingItem.title}) to a ${labels.client.toLowerCase()} record so you can log a ${labels.serviceRecord.toLowerCase()}.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form
+                        onSubmit={handleLinkSubmit}
+                        className="flex flex-col gap-4"
+                    >
+                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    linkForm.setData('mode', 'existing')
+                                }
+                                className={cn(
+                                    'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                    linkForm.data.mode === 'existing'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <Link2
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                />
+                                <span>Link Existing</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    linkForm.setData('mode', 'create')
+                                }
+                                className={cn(
+                                    'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                    linkForm.data.mode === 'create'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <UserPlus
+                                    aria-hidden="true"
+                                    className="size-3.5"
+                                />
+                                <span>Create &amp; Link New</span>
+                            </button>
+                        </div>
+
+                        {linkForm.data.mode === 'existing' ? (
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="link-existing-client">
+                                    Select {labels.client}
+                                </Label>
+                                <select
+                                    id="link-existing-client"
+                                    required
+                                    value={linkForm.data.client_id}
+                                    onChange={(event) =>
+                                        linkForm.setData(
+                                            'client_id',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                >
+                                    <option value="">
+                                        Choose a {labels.client.toLowerCase()}…
+                                    </option>
+                                    {clients.map((client) => (
+                                        <option
+                                            key={client.id}
+                                            value={client.id}
+                                        >
+                                            {client.displayName}
+                                            {client.phone
+                                                ? ` (${client.phone})`
+                                                : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                {linkForm.errors.client_id && (
+                                    <p className="text-xs text-destructive">
+                                        {linkForm.errors.client_id}
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-3">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="link-new-name">
+                                        {labels.client} Name
+                                        <span
+                                            aria-hidden="true"
+                                            className="text-destructive"
+                                        >
+                                            *
+                                        </span>
+                                    </Label>
+                                    <Input
+                                        id="link-new-name"
+                                        required
+                                        value={linkForm.data.display_name}
+                                        onChange={(event) =>
+                                            linkForm.setData(
+                                                'display_name',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Full name"
+                                    />
+                                    {linkForm.errors.display_name && (
+                                        <p className="text-xs text-destructive">
+                                            {linkForm.errors.display_name}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="link-new-phone">
+                                        Phone (optional)
+                                    </Label>
+                                    <Input
+                                        id="link-new-phone"
+                                        value={linkForm.data.phone}
+                                        onChange={(event) =>
+                                            linkForm.setData(
+                                                'phone',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="+63 917 000 0000"
+                                    />
+                                    {linkForm.errors.phone && (
+                                        <p className="text-xs text-destructive">
+                                            {linkForm.errors.phone}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="link-new-email">
+                                        Email (optional)
+                                    </Label>
+                                    <Input
+                                        id="link-new-email"
+                                        type="email"
+                                        value={linkForm.data.email}
+                                        onChange={(event) =>
+                                            linkForm.setData(
+                                                'email',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="name@example.com"
+                                    />
+                                    {linkForm.errors.email && (
+                                        <p className="text-xs text-destructive">
+                                            {linkForm.errors.email}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setLinkingItem(null)}
+                                disabled={linkForm.processing}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={linkForm.processing}
+                            >
+                                {linkForm.processing && (
+                                    <Loader2
+                                        aria-hidden="true"
+                                        className="animate-spin"
+                                    />
+                                )}
+                                <span>
+                                    {linkForm.data.mode === 'existing'
+                                        ? `Link ${labels.client}`
+                                        : `Create & Link ${labels.client}`}
                                 </span>
                             </Button>
                         </DialogFooter>

@@ -210,7 +210,20 @@ class AppointmentTest extends TestCase
             'status' => Appointment::STATUS_SCHEDULED,
         ]));
 
-        // Check in -> Start
+        // Check in -> flashes Undo toast action, Undo reverts back to scheduled -> Check in again -> Start
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.transition', $appointment), [
+                'status' => Appointment::STATUS_CHECKED_IN,
+            ])
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.action.url', route('workspace.appointments.undo-check-in', $appointment));
+        $this->assertSame(Appointment::STATUS_CHECKED_IN, $appointment->fresh()->status);
+
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.undo-check-in', $appointment))
+            ->assertRedirect();
+        $this->assertSame(Appointment::STATUS_SCHEDULED, $appointment->fresh()->status);
+
         $this->actingAs($owner)
             ->post(route('workspace.appointments.transition', $appointment), [
                 'status' => Appointment::STATUS_CHECKED_IN,
@@ -341,5 +354,130 @@ class AppointmentTest extends TestCase
         $this->actingAs($staffA)
             ->get(route('workspace.appointments.index'))
             ->assertForbidden();
+    }
+
+    public function test_unlinked_appointment_can_be_linked_to_existing_or_new_client_with_org_isolation(): void
+    {
+        $context = app(OrganizationContext::class);
+        $orgA = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+        $orgB = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+
+        $staffA = User::factory()->memberOf($orgA, OrganizationRole::Staff->value)->create();
+        $existingClientA = $context->run($orgA->id, fn (): Client => Client::factory()->create([
+            'display_name' => 'Elena Navarro',
+            'phone' => '+63 917 222 3333',
+        ]));
+        $clientB = $context->run($orgB->id, fn (): Client => Client::factory()->create());
+
+        $walkInOne = $context->run($orgA->id, fn (): Appointment => Appointment::factory()->walkIn()->create([
+            'client_id' => null,
+            'client_name' => 'Walk-In Elena',
+            'client_phone' => null,
+            'title' => 'Consultation',
+            'scheduled_start_at' => CarbonImmutable::parse('2026-12-24 09:00:00', 'Asia/Manila')->utc(),
+            'scheduled_end_at' => CarbonImmutable::parse('2026-12-24 09:30:00', 'Asia/Manila')->utc(),
+            'status' => Appointment::STATUS_CHECKED_IN,
+        ]));
+
+        $walkInTwo = $context->run($orgA->id, fn (): Appointment => Appointment::factory()->walkIn()->create([
+            'client_id' => null,
+            'client_name' => 'Marco Dizon',
+            'client_phone' => '+63 917 884 1200',
+            'title' => 'Dental X-ray',
+            'scheduled_start_at' => CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Manila')->utc(),
+            'scheduled_end_at' => CarbonImmutable::parse('2026-12-24 10:30:00', 'Asia/Manila')->utc(),
+            'status' => Appointment::STATUS_SCHEDULED,
+        ]));
+
+        $appointmentB = $context->run($orgB->id, fn (): Appointment => Appointment::factory()->walkIn()->create([
+            'client_id' => null,
+        ]));
+
+        // 1. Cross-org client_id rejected & cross-org appointment returns 404
+        $this->actingAs($staffA)
+            ->post(route('workspace.appointments.link-client', $walkInOne), [
+                'mode' => 'existing',
+                'client_id' => $clientB->id,
+            ])
+            ->assertSessionHasErrors(['client_id']);
+
+        $this->actingAs($staffA)
+            ->post(route('workspace.appointments.link-client', $appointmentB), [
+                'mode' => 'create',
+                'display_name' => 'Blocked',
+            ])
+            ->assertNotFound();
+
+        // 2. Link walkInOne to existingClientA
+        $this->actingAs($staffA)
+            ->post(route('workspace.appointments.link-client', $walkInOne), [
+                'mode' => 'existing',
+                'client_id' => $existingClientA->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $walkInOne->refresh();
+        $this->assertSame($existingClientA->id, $walkInOne->client_id);
+        $this->assertSame('Elena Navarro', $walkInOne->client_name);
+        $this->assertSame('+63 917 222 3333', $walkInOne->client_phone);
+
+        // Already-linked appointment cannot be linked again
+        $this->actingAs($staffA)
+            ->post(route('workspace.appointments.link-client', $walkInOne), [
+                'mode' => 'existing',
+                'client_id' => $existingClientA->id,
+            ])
+            ->assertSessionHasErrors(['appointment']);
+
+        // 3. Create & link new client from walkInTwo
+        $this->actingAs($staffA)
+            ->post(route('workspace.appointments.link-client', $walkInTwo), [
+                'mode' => 'create',
+                'display_name' => 'Marco Dizon',
+                'phone' => '+63 917 884 1200',
+                'email' => 'marco@example.com',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $walkInTwo->refresh();
+        $this->assertNotNull($walkInTwo->client_id);
+        $createdClient = $context->run(
+            $orgA->id,
+            fn (): Client => Client::query()->findOrFail($walkInTwo->client_id),
+        );
+        $this->assertSame('Marco Dizon', $createdClient->display_name);
+        $this->assertSame('marco@example.com', $createdClient->email);
+
+        // Both appointments now have canLogService = true on appointments.index
+        $this->actingAs($staffA)
+            ->get(route('workspace.appointments.index', ['view' => 'day', 'date' => '2026-12-24']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->has('appointments', 2)
+                ->where('appointments.0.canLogService', true)
+                ->where('appointments.1.canLogService', true),
+            );
+
+        // Verify Activity logs
+        $serviceEvents = $context->run(
+            $orgA->id,
+            fn (): array => Activity::query()
+                ->where('log_name', 'services')
+                ->pluck('event')
+                ->all(),
+        );
+        $this->assertContains('appointment_client_linked', $serviceEvents);
+
+        $clientCreatedLogged = $context->run(
+            $orgA->id,
+            fn (): bool => Activity::query()
+                ->where('log_name', 'clients')
+                ->where('subject_id', $createdClient->id)
+                ->where('event', 'created')
+                ->exists(),
+        );
+        $this->assertTrue($clientCreatedLogged);
     }
 }

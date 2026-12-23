@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workspace\LinkAppointmentClientRequest;
 use App\Http\Requests\Workspace\UpsertAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\ServiceCatalogItem;
+use App\Models\User;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -283,9 +286,124 @@ class AppointmentController extends Controller
             ],
         );
 
-        Inertia::flash('toast', [
+        $toast = [
             'type' => $nextStatus === Appointment::STATUS_CANCELLED ? 'info' : 'success',
-            'message' => 'Appointment status updated.',
+            'message' => $nextStatus === Appointment::STATUS_CHECKED_IN
+                ? "{$appointment->client_name} checked in."
+                : 'Appointment status updated.',
+        ];
+
+        if ($nextStatus === Appointment::STATUS_CHECKED_IN && $previousStatus === Appointment::STATUS_SCHEDULED) {
+            $toast['action'] = [
+                'label' => 'Undo',
+                'url' => route('workspace.appointments.undo-check-in', $appointment),
+                'method' => 'post',
+            ];
+        }
+
+        Inertia::flash('toast', $toast);
+
+        return back();
+    }
+
+    public function undoCheckIn(Appointment $appointment): RedirectResponse
+    {
+        Gate::authorize('manage', $appointment);
+
+        if ($appointment->status !== Appointment::STATUS_CHECKED_IN) {
+            Inertia::flash('toast', [
+                'type' => 'info',
+                'message' => 'Appointment is no longer checked in.',
+            ]);
+
+            return back();
+        }
+
+        $appointment->forceFill(['status' => Appointment::STATUS_SCHEDULED])->save();
+
+        AuditLog::record(
+            'services',
+            'appointment_status_changed',
+            "Reverted check-in for {$appointment->client_name} back to scheduled.",
+            $appointment,
+            [
+                'from_status' => Appointment::STATUS_CHECKED_IN,
+                'to_status' => Appointment::STATUS_SCHEDULED,
+            ],
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'info',
+            'message' => 'Check-in undone.',
+        ]);
+
+        return back();
+    }
+
+    public function linkClient(
+        LinkAppointmentClientRequest $request,
+        WorkspaceOrganization $workspace,
+        Appointment $appointment,
+    ): RedirectResponse {
+        Gate::authorize('manage', $appointment);
+
+        $organization = $workspace->requireModel();
+        $labels = WorkspaceOrganization::labelsFor($organization);
+        $actor = $request->user();
+
+        if (! $actor instanceof User) {
+            abort(401);
+        }
+
+        $mode = (string) $request->validated('mode');
+
+        DB::transaction(function () use ($request, $appointment, $labels, $actor, $mode): void {
+            if ($mode === 'existing') {
+                $client = Client::query()->findOrFail((string) $request->validated('client_id'));
+                $createdClient = false;
+            } else {
+                $rawPhone = $request->validated('phone');
+                $rawEmail = $request->validated('email');
+
+                $client = Client::query()->create([
+                    'display_name' => trim((string) $request->validated('display_name')),
+                    'phone' => is_string($rawPhone) && trim($rawPhone) !== '' ? trim($rawPhone) : null,
+                    'email' => is_string($rawEmail) && trim($rawEmail) !== '' ? trim($rawEmail) : null,
+                ]);
+                $createdClient = true;
+
+                AuditLog::record(
+                    'clients',
+                    'created',
+                    "Created {$labels['client']} {$client->display_name} from appointment.",
+                    $client,
+                    ['appointment_id' => $appointment->id],
+                    causer: $actor,
+                );
+            }
+
+            $appointment->forceFill([
+                'client_id' => $client->id,
+                'client_name' => $client->display_name,
+                'client_phone' => $client->phone,
+            ])->save();
+
+            AuditLog::record(
+                'services',
+                'appointment_client_linked',
+                "Linked appointment {$appointment->title} to {$client->display_name}.",
+                $appointment,
+                [
+                    'client_id' => $client->id,
+                    'created_client' => $createdClient,
+                ],
+                causer: $actor,
+            );
+        });
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "{$labels['client']} linked to appointment.",
         ]);
 
         return back();

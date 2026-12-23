@@ -53,6 +53,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
             Route::patch('appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
             Route::post('appointments/{appointment}/transition', [AppointmentController::class, 'transition'])->name('appointments.transition');
+            Route::post('appointments/{appointment}/undo-check-in', [AppointmentController::class, 'undoCheckIn'])->name('appointments.undo-check-in');
+            Route::post('appointments/{appointment}/link-client', [AppointmentController::class, 'linkClient'])->name('appointments.link-client');
 
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
             Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
