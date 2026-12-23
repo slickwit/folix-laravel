@@ -1,7 +1,11 @@
 import { useForm } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { store as storePayment } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import {
+    ClientCombobox,
+    type ClientSearchResult,
+} from '@/components/client-combobox';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -57,6 +61,10 @@ export function PaymentFormDialog({
     const { labels, paymentMethods } = useWorkspaceOrganization();
     const methodKeys = Object.keys(paymentMethods);
     const defaultMethod = methodKeys[0] ?? 'cash';
+    const [selectedClientRecords, setSelectedClientRecords] = useState<
+        PaymentServiceRecordOption[]
+    >([]);
+    const [selectedClientLabel, setSelectedClientLabel] = useState('');
 
     const { data, setData, post, processing, errors, clearErrors } =
         useForm<PaymentFormValues>({
@@ -84,6 +92,8 @@ export function PaymentFormDialog({
                 : undefined;
 
         clearErrors();
+        setSelectedClientRecords([]);
+        setSelectedClientLabel('');
         setData({
             client_id: fixedClient?.id ?? '',
             service_record_id: initialServiceRecordId,
@@ -114,11 +124,15 @@ export function PaymentFormDialog({
             return fixedClient.serviceRecords;
         }
 
+        if (selectedClientRecords.length > 0) {
+            return selectedClientRecords;
+        }
+
         return (
             clients.find((client) => client.id === data.client_id)
                 ?.serviceRecords ?? []
         );
-    }, [fixedClient, clients, data.client_id]);
+    }, [fixedClient, clients, data.client_id, selectedClientRecords]);
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -157,33 +171,29 @@ export function PaymentFormDialog({
                                     *
                                 </span>
                             </Label>
-                            <select
+                            <ClientCombobox
                                 id="payment-client-id"
-                                name="client_id"
                                 value={data.client_id}
-                                onChange={(event) => {
+                                selectedLabel={selectedClientLabel}
+                                includeServiceRecords
+                                currency={currency}
+                                placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
+                                onSelect={(chosen: ClientSearchResult | null) => {
+                                    setSelectedClientRecords(
+                                        chosen?.serviceRecords ?? [],
+                                    );
+                                    setSelectedClientLabel(
+                                        chosen
+                                            ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                            : '',
+                                    );
                                     setData((previous) => ({
                                         ...previous,
-                                        client_id: event.target.value,
+                                        client_id: chosen?.id ?? '',
                                         service_record_id: '',
                                     }));
                                 }}
-                                className={selectClass}
-                            >
-                                <option value="">
-                                    Select {labels.client.toLowerCase()}…
-                                </option>
-                                {clients.map((client) => (
-                                    <option key={client.id} value={client.id}>
-                                        {client.displayName}
-                                        {client.isArchived
-                                            ? ' (Archived)'
-                                            : client.phone
-                                              ? ` (${client.phone})`
-                                              : ''}
-                                    </option>
-                                ))}
-                            </select>
+                            />
                             {errors.client_id && (
                                 <p className="text-xs text-destructive">
                                     {errors.client_id}

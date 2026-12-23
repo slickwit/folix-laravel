@@ -11,7 +11,10 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    search as searchClients,
+    show as showClient,
+} from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +41,7 @@ import {
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
 import { exportMethod as exportPayments } from '@/routes/workspace/payments';
-import type { PaymentClientOption, PaymentItem } from '@/types';
+import type { PaymentItem, PaymentServiceRecordOption } from '@/types';
 
 type PaymentPreset =
     | 'today'
@@ -80,7 +83,6 @@ type PaymentsIndexProps = {
         prevPageUrl: string | null;
         nextPageUrl: string | null;
     };
-    allClientsForPayment: PaymentClientOption[];
 };
 
 const DATE_PRESETS: Array<{ key: PaymentPreset; label: string }> = [
@@ -125,7 +127,6 @@ export default function PaymentsIndex({
     defaultPaidAtLocal,
     methodOptions,
     payments,
-    allClientsForPayment,
 }: PaymentsIndexProps) {
     const { labels, permissions } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
@@ -168,17 +169,50 @@ export default function PaymentsIndex({
         filters.method,
     ]);
 
-    const replaceServiceRecords = useMemo(() => {
+    const [replaceServiceRecords, setReplaceServiceRecords] = useState<
+        PaymentServiceRecordOption[]
+    >([]);
+
+    useEffect(() => {
         if (!replacingPayment) {
-            return [];
+            setReplaceServiceRecords([]);
+            return;
         }
 
-        return (
-            allClientsForPayment.find(
-                (client) => client.id === replacingPayment.clientId,
-            )?.serviceRecords ?? []
-        );
-    }, [allClientsForPayment, replacingPayment]);
+        const controller = new AbortController();
+        const url = searchClients.url({
+            query: {
+                ...(replacingPayment.clientName
+                    ? { q: replacingPayment.clientName }
+                    : {}),
+                include_service_records: '1',
+            },
+        });
+
+        fetch(url, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then(
+                (
+                    json: {
+                        clients?: Array<{
+                            id: string;
+                            serviceRecords?: PaymentServiceRecordOption[];
+                        }>;
+                    } | null,
+                ) => {
+                    const matched = json?.clients?.find(
+                        (c) => c.id === replacingPayment.clientId,
+                    );
+                    setReplaceServiceRecords(matched?.serviceRecords ?? []);
+                },
+            )
+            .catch(() => {});
+
+        return () => controller.abort();
+    }, [replacingPayment]);
 
     const exportUrl = useMemo(() => {
         const query: Record<string, string> = {};
@@ -835,7 +869,6 @@ export default function PaymentsIndex({
                 onOpenChange={setRecordPaymentOpen}
                 currency={currency}
                 defaultPaidAtLocal={defaultPaidAtLocal}
-                clients={allClientsForPayment}
             />
 
             <ConfirmPaymentDialog

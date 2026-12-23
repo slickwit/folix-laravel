@@ -325,41 +325,6 @@ class DashboardController extends Controller
             ->values()
             ->all();
 
-        // 9. Quick actions support.
-        $allClientsForPayment = array_values(
-            Client::query()
-                ->whereNull('archived_at')
-                ->with(['serviceRecords' => static function ($query): void {
-                    $query->select(['id', 'client_id', 'service_catalog_item_id', 'title', 'occurred_at'])
-                        ->with('catalogItem:id,default_price_minor')
-                        ->orderByDesc('occurred_at')
-                        ->limit(25);
-                }])
-                ->orderBy('display_name')
-                ->orderBy('id')
-                ->limit(250)
-                ->get(['id', 'display_name', 'phone', 'archived_at'])
-                ->map(static fn (Client $client): array => [
-                    'id' => $client->id,
-                    'displayName' => $client->display_name,
-                    'phone' => $client->phone,
-                    'isArchived' => $client->isArchived(),
-                    'serviceRecords' => array_values(
-                        $client->serviceRecords
-                            ->map(static fn (ServiceRecord $record): array => [
-                                'id' => $record->id,
-                                'title' => $record->title,
-                                'occurredAt' => $record->occurred_at->toIso8601String(),
-                                'defaultPriceFormatted' => $record->catalogItem !== null
-                                    ? number_format($record->catalogItem->default_price_minor / 100, 2, '.', '')
-                                    : null,
-                            ])
-                            ->all(),
-                    ),
-                ])
-                ->all(),
-        );
-
         $publishedForm = IntakeForm::query()
             ->where('status', IntakeForm::STATUS_PUBLISHED)
             ->orderByDesc('published_at')
@@ -417,7 +382,6 @@ class DashboardController extends Controller
                 'publicIntakeUrl' => $publicIntakeUrl,
                 'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
                 'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
-                'allClientsForPayment' => $allClientsForPayment,
                 'showOnboarding' => $showOnboarding,
                 'onboarding' => $showOnboarding ? [
                     'hasCatalogItems' => ServiceCatalogItem::query()->exists(),

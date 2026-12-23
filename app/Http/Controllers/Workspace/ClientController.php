@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Workspace;
 
+use App\Enums\WorkspacePermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\UpsertClientRequest;
 use App\Models\Appointment;
@@ -21,6 +22,7 @@ use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -152,7 +154,6 @@ class ClientController extends Controller
             'unlinkedCount' => IntakeSubmission::query()->whereNull('client_id')->count(),
             'unlinkedSubmissions' => $unlinkedSubmissions,
             'recentSubmissions' => $recentSubmissions,
-            'linkableClients' => $this->linkableClients(),
             'publicIntakeUrl' => $publicIntakeUrl,
             'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
             'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
@@ -311,10 +312,107 @@ class ClientController extends Controller
             'currency' => $organization->default_currency ?? 'PHP',
             'intakeSubmissions' => $intakeSubmissions,
             'unlinkedSubmissions' => $unlinkedSubmissions,
-            'linkableClients' => $this->linkableClients(),
             'defaultOccurredAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
             'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
             'prefillAppointment' => $prefillAppointment,
+        ]);
+    }
+
+    public function search(Request $request, WorkspaceOrganization $workspace): JsonResponse
+    {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+
+        if (! $actor instanceof User || ! $actor->hasWorkspacePermission(WorkspacePermission::ClientsManage, $organization)) {
+            abort(403);
+        }
+
+        $q = trim($request->string('q')->toString());
+        $includeServiceRecords = $request->boolean('include_service_records');
+
+        $query = Client::query()->whereNull('archived_at');
+
+        if ($includeServiceRecords) {
+            $query->with(['serviceRecords' => static function ($subQuery): void {
+                $subQuery->select(['id', 'client_id', 'service_catalog_item_id', 'billed_amount_minor', 'title', 'occurred_at'])
+                    ->with('catalogItem:id,default_price_minor')
+                    ->withSum(['payments as confirmed_paid_minor' => static fn ($p) => $p->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+                    ->orderByDesc('occurred_at')
+                    ->limit(25);
+            }]);
+        }
+
+        if ($q !== '') {
+            $this->applySearch($query, $q);
+            $clients = $query
+                ->orderBy('display_name')
+                ->orderBy('id')
+                ->limit(20)
+                ->get(['id', 'display_name', 'phone']);
+        } else {
+            $clients = $query
+                ->orderByDesc('updated_at')
+                ->orderBy('display_name')
+                ->limit(15)
+                ->get(['id', 'display_name', 'phone']);
+        }
+
+        $clientIds = $clients->pluck('id')->all();
+        /** @var array<string, int> $balances */
+        $balances = [];
+
+        if ($clientIds !== []) {
+            $billedRecords = ServiceRecord::query()
+                ->whereIn('client_id', $clientIds)
+                ->where('billed_amount_minor', '>', 0)
+                ->withSum(['payments as confirmed_paid_minor' => static fn ($p) => $p->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+                ->get(['id', 'client_id', 'billed_amount_minor']);
+
+            foreach ($billedRecords as $billedRecord) {
+                $confirmedMinor = (int) ($billedRecord->getAttribute('confirmed_paid_minor') ?? 0);
+                $remainingMinor = max(0, ((int) $billedRecord->billed_amount_minor) - $confirmedMinor);
+                $balances[$billedRecord->client_id] = ($balances[$billedRecord->client_id] ?? 0) + $remainingMinor;
+            }
+        }
+
+        return response()->json([
+            'clients' => $clients->map(static function (Client $client) use ($balances, $includeServiceRecords): array {
+                $payload = [
+                    'id' => $client->id,
+                    'displayName' => $client->display_name,
+                    'phone' => $client->phone,
+                    'balanceDueMinor' => $balances[$client->id] ?? 0,
+                ];
+
+                if ($includeServiceRecords) {
+                    $payload['serviceRecords'] = array_values(
+                        $client->serviceRecords
+                            ->map(static function (ServiceRecord $record): array {
+                                $defaultPriceFormatted = $record->catalogItem !== null
+                                    ? number_format($record->catalogItem->default_price_minor / 100, 2, '.', '')
+                                    : null;
+                                $confirmed = (int) ($record->getAttribute('confirmed_paid_minor') ?? 0);
+                                $billed = $record->billed_amount_minor;
+                                $suggested = ($billed !== null && $billed > 0)
+                                    ? (max(0, $billed - $confirmed) > 0
+                                        ? number_format(max(0, $billed - $confirmed) / 100, 2, '.', '')
+                                        : null)
+                                    : $defaultPriceFormatted;
+
+                                return [
+                                    'id' => $record->id,
+                                    'title' => $record->title,
+                                    'occurredAt' => $record->occurred_at->toIso8601String(),
+                                    'defaultPriceFormatted' => $defaultPriceFormatted,
+                                    'suggestedAmountFormatted' => $suggested,
+                                ];
+                            })
+                            ->all(),
+                    );
+                }
+
+                return $payload;
+            })->values()->all(),
         ]);
     }
 
@@ -329,13 +427,44 @@ class ClientController extends Controller
         }
 
         $linkSubmissionId = $request->validated('link_submission_id');
+        $addToQueue = $request->boolean('add_to_queue')
+            && $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $stayOnCheckIns = $request->boolean('stay_on_check_ins');
+        $timezone = $organization->timezone ?: 'Asia/Manila';
 
-        $client = DB::transaction(function () use ($request, $actor, $linkSubmissionId): Client {
+        $client = DB::transaction(function () use ($request, $actor, $linkSubmissionId, $addToQueue, $timezone): Client {
             $created = Client::query()->create($request->clientAttributes());
 
             if (is_string($linkSubmissionId) && $linkSubmissionId !== '') {
                 $submission = IntakeSubmission::query()->findOrFail($linkSubmissionId);
                 $submission->linkClient($created, $actor);
+            }
+
+            if ($addToQueue) {
+                $nowUtc = CarbonImmutable::now($timezone)->utc();
+                $appointment = Appointment::query()->create([
+                    'client_id' => $created->id,
+                    'client_name' => $created->display_name,
+                    'client_phone' => $created->phone,
+                    'title' => 'Walk-In Check-In',
+                    'scheduled_start_at' => $nowUtc,
+                    'scheduled_end_at' => $nowUtc->addMinutes(30),
+                    'booking_type' => Appointment::BOOKING_WALK_IN,
+                    'status' => Appointment::STATUS_CHECKED_IN,
+                ]);
+
+                AuditLog::record(
+                    'services',
+                    'appointment_created',
+                    "Added walk-in {$created->display_name} to today's queue.",
+                    $appointment,
+                    array_filter([
+                        'booking_type' => Appointment::BOOKING_WALK_IN,
+                        'status' => Appointment::STATUS_CHECKED_IN,
+                        'intake_submission_id' => is_string($linkSubmissionId) && $linkSubmissionId !== '' ? $linkSubmissionId : null,
+                    ], static fn (mixed $v): bool => $v !== null),
+                    causer: $actor,
+                );
             }
 
             return $created;
@@ -351,6 +480,20 @@ class ClientController extends Controller
                 : [],
             causer: $actor,
         );
+
+        if ($stayOnCheckIns) {
+            Inertia::flash('toast', [
+                'type' => 'success',
+                'message' => "{$labels['client']} {$client->display_name} created and linked.",
+                'action' => [
+                    'label' => 'Open Profile',
+                    'url' => route('workspace.clients.show', $client),
+                    'method' => 'get',
+                ],
+            ]);
+
+            return to_route('workspace.check-ins.index');
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -483,26 +626,5 @@ class ClientController extends Controller
                 ])->values()->all()
                 : [],
         ];
-    }
-
-    /**
-     * @return list<array{id: string, displayName: string, phone: ?string}>
-     */
-    private function linkableClients(): array
-    {
-        return array_values(
-            Client::query()
-                ->whereNull('archived_at')
-                ->orderBy('display_name')
-                ->orderBy('id')
-                ->limit(250)
-                ->get(['id', 'display_name', 'phone'])
-                ->map(static fn (Client $client): array => [
-                    'id' => $client->id,
-                    'displayName' => $client->display_name,
-                    'phone' => $client->phone,
-                ])
-                ->all(),
-        );
     }
 }

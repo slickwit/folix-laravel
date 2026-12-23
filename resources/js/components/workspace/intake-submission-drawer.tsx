@@ -8,13 +8,15 @@ import {
     ShieldCheck,
     UserPlus,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { update as linkSubmissionClient } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionClientLinkController';
 import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
+import { ClientCombobox } from '@/components/client-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -22,7 +24,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -32,7 +33,7 @@ type IntakeSubmissionDrawerProps = {
     submission: IntakeSubmissionItem | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    linkableClients: LinkableClient[];
+    linkableClients?: LinkableClient[];
     onCreateAndLink?: (submission: IntakeSubmissionItem) => void;
 };
 
@@ -40,15 +41,15 @@ export function IntakeSubmissionDrawer({
     submission,
     open,
     onOpenChange,
-    linkableClients,
     onCreateAndLink,
 }: IntakeSubmissionDrawerProps) {
-    const { labels } = useWorkspaceOrganization();
-    const [clientFilter, setClientFilter] = useState('');
+    const { labels, permissions } = useWorkspaceOrganization();
+    const [selectedLabel, setSelectedLabel] = useState('');
     const [signatureFailed, setSignatureFailed] = useState(false);
 
     const { data, setData, patch, processing, errors, clearErrors } = useForm({
         client_id: '',
+        add_to_queue: false,
     });
 
     useEffect(() => {
@@ -57,24 +58,13 @@ export function IntakeSubmissionDrawer({
         }
 
         clearErrors();
-        setClientFilter('');
         setSignatureFailed(false);
-        setData('client_id', submission.linkedClient?.id ?? '');
+        setSelectedLabel(submission.linkedClient?.displayName ?? '');
+        setData({
+            client_id: submission.linkedClient?.id ?? '',
+            add_to_queue: false,
+        });
     }, [open, submission, clearErrors, setData]);
-
-    const filteredClients = useMemo(() => {
-        const needle = clientFilter.trim().toLowerCase();
-
-        if (needle === '') {
-            return linkableClients;
-        }
-
-        return linkableClients.filter(
-            (client) =>
-                client.displayName.toLowerCase().includes(needle) ||
-                (client.phone ?? '').toLowerCase().includes(needle),
-        );
-    }, [clientFilter, linkableClients]);
 
     if (!submission) {
         return null;
@@ -181,55 +171,34 @@ export function IntakeSubmissionDrawer({
                                     : `Or link to an existing active ${labels.client}`}
                             </Label>
 
-                            {linkableClients.length > 8 && (
-                                <Input
-                                    type="search"
-                                    aria-label={`Filter ${labels.clients}`}
-                                    autoComplete="off"
-                                    placeholder={`Filter ${labels.clients.toLowerCase()} by name or phone…`}
-                                    value={clientFilter}
-                                    onChange={(event) =>
-                                        setClientFilter(event.target.value)
-                                    }
-                                    className="h-9"
-                                />
-                            )}
-
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <select
-                                    id="link-client-select"
-                                    name="client_id"
-                                    value={data.client_id}
-                                    onChange={(event) =>
-                                        setData('client_id', event.target.value)
-                                    }
-                                    className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    <option value="">
-                                        Select {labels.client.toLowerCase()}…
-                                    </option>
-                                    {filteredClients.map((client) => (
-                                        <option
-                                            key={client.id}
-                                            value={client.id}
-                                        >
-                                            {client.displayName}
-                                            {client.phone
-                                                ? ` (${client.phone})`
-                                                : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <div className="flex-1">
+                                    <ClientCombobox
+                                        id="link-client-select"
+                                        value={data.client_id}
+                                        selectedLabel={selectedLabel}
+                                        clearable={false}
+                                        placeholder={`Search active ${labels.clients.toLowerCase()}…`}
+                                        onSelect={(chosen) => {
+                                            setSelectedLabel(
+                                                chosen
+                                                    ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                    : '',
+                                            );
+                                            setData(
+                                                'client_id',
+                                                chosen?.id ?? '',
+                                            );
+                                        }}
+                                    />
+                                </div>
 
                                 <Button
                                     type="submit"
                                     variant="outline"
                                     className="h-10 shrink-0"
                                     disabled={
-                                        processing ||
-                                        data.client_id === '' ||
-                                        data.client_id ===
-                                            (submission.linkedClient?.id ?? '')
+                                        processing || data.client_id === ''
                                     }
                                 >
                                     {processing && (
@@ -245,6 +214,23 @@ export function IntakeSubmissionDrawer({
                                     </span>
                                 </Button>
                             </div>
+
+                            {permissions.manageAppointments && (
+                                <label className="flex items-center gap-2 text-xs text-foreground">
+                                    <Checkbox
+                                        checked={data.add_to_queue}
+                                        onCheckedChange={(checked) =>
+                                            setData(
+                                                'add_to_queue',
+                                                checked === true,
+                                            )
+                                        }
+                                    />
+                                    <span>
+                                        Add to Today&apos;s Queue (Walk-In)
+                                    </span>
+                                </label>
+                            )}
 
                             {errors.client_id && (
                                 <p className="text-xs text-destructive">

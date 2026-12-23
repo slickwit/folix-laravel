@@ -45,7 +45,6 @@ import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import type {
     DirectoryClient,
     IntakeSubmissionItem,
-    LinkableClient,
     PaginatedClients,
 } from '@/types';
 
@@ -65,7 +64,6 @@ type ClientsIndexProps = {
     unlinkedCount: number;
     unlinkedSubmissions: IntakeSubmissionItem[];
     recentSubmissions: IntakeSubmissionItem[];
-    linkableClients: LinkableClient[];
     publicIntakeUrl: string | null;
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
@@ -79,7 +77,6 @@ export default function ClientsIndex({
     unlinkedCount,
     unlinkedSubmissions,
     recentSubmissions,
-    linkableClients,
     publicIntakeUrl,
     publicIntakeQrSvg,
     publicIntakeFormName,
@@ -792,7 +789,6 @@ export default function ClientsIndex({
                         setActiveSubmission(null);
                     }
                 }}
-                linkableClients={linkableClients}
                 onCreateAndLink={(submission) => {
                     setPrefillSubmission(submission);
                     setCreateOpen(true);

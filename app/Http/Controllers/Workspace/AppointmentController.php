@@ -126,20 +126,6 @@ class AppointmentController extends Controller
             ->values()
             ->all();
 
-        $clients = Client::query()
-            ->whereNull('archived_at')
-            ->orderBy('display_name')
-            ->orderBy('id')
-            ->limit(250)
-            ->get(['id', 'display_name', 'phone'])
-            ->map(static fn (Client $client): array => [
-                'id' => $client->id,
-                'displayName' => $client->display_name,
-                'phone' => $client->phone,
-            ])
-            ->values()
-            ->all();
-
         $catalogItems = ServiceCatalogItem::query()
             ->active()
             ->orderBy('name')
@@ -178,7 +164,6 @@ class AppointmentController extends Controller
             'currency' => $currency,
             'defaultStartAtLocal' => $defaultStartLocal->format('Y-m-d\TH:i'),
             'appointments' => $appointments,
-            'clients' => $clients,
             'catalogItems' => $catalogItems,
         ]);
     }

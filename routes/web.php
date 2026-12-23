@@ -61,6 +61,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
 
             Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+            Route::get('clients/search', [ClientController::class, 'search'])->name('clients.search');
             Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
             Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
             Route::patch('clients/{client}', [ClientController::class, 'update'])->name('clients.update');

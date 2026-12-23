@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
-use App\Models\Client;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Support\IntakeQrCode;
@@ -112,21 +111,6 @@ class CheckInController extends Controller
             }
         }
 
-        $linkableClients = array_values(
-            Client::query()
-                ->whereNull('archived_at')
-                ->orderBy('display_name')
-                ->orderBy('id')
-                ->limit(250)
-                ->get(['id', 'display_name', 'phone'])
-                ->map(static fn (Client $client): array => [
-                    'id' => $client->id,
-                    'displayName' => $client->display_name,
-                    'phone' => $client->phone,
-                ])
-                ->all(),
-        );
-
         $publishedForm = IntakeForm::query()
             ->where('status', IntakeForm::STATUS_PUBLISHED)
             ->orderByDesc('published_at')
@@ -160,7 +144,6 @@ class CheckInController extends Controller
                 'nextPageUrl' => $paginator->nextPageUrl(),
             ],
             'inspectedSubmission' => $inspectedSubmission,
-            'linkableClients' => $linkableClients,
             'publicIntakeUrl' => $publicIntakeUrl,
             'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
             'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,

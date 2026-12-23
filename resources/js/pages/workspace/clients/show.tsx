@@ -93,7 +93,6 @@ type ClientShowProps = {
     currency: string;
     intakeSubmissions: IntakeSubmissionItem[];
     unlinkedSubmissions: IntakeSubmissionItem[];
-    linkableClients: LinkableClient[];
     defaultOccurredAtLocal: string;
     defaultPaidAtLocal: string;
     prefillAppointment?: PrefillAppointment | null;
@@ -268,18 +267,57 @@ function ServiceRecordComposer({
                                         setTitleCustomized(true);
                                     }
 
-                                    setData((previous) => ({
-                                        ...previous,
-                                        service_catalog_item_id: nextId,
-                                        title: chosen
-                                            ? chosen.name
-                                            : previous.title,
-                                        billed_amount: chosen
-                                            ? (
-                                                  chosen.defaultPriceMinor / 100
-                                              ).toFixed(2)
-                                            : previous.billed_amount,
-                                    }));
+                                    const matchedProcedureEntry =
+                                        chosen && isDental && dentalConfig
+                                            ? Object.entries(
+                                                  dentalConfig.procedures,
+                                              ).find(
+                                                  ([, label]) =>
+                                                      label
+                                                          .trim()
+                                                          .toLowerCase() ===
+                                                      chosen.name
+                                                          .trim()
+                                                          .toLowerCase(),
+                                              )
+                                            : undefined;
+
+                                    setData((previous) => {
+                                        const nextMetadata =
+                                            matchedProcedureEntry &&
+                                            previous.metadata &&
+                                            typeof previous.metadata.dental ===
+                                                'object' &&
+                                            previous.metadata.dental !== null &&
+                                            !Array.isArray(
+                                                previous.metadata.dental,
+                                            )
+                                                ? {
+                                                      ...previous.metadata,
+                                                      dental: {
+                                                          ...previous.metadata
+                                                              .dental,
+                                                          procedure:
+                                                              matchedProcedureEntry[0],
+                                                      },
+                                                  }
+                                                : previous.metadata;
+
+                                        return {
+                                            ...previous,
+                                            service_catalog_item_id: nextId,
+                                            title: chosen
+                                                ? chosen.name
+                                                : previous.title,
+                                            billed_amount: chosen
+                                                ? (
+                                                      chosen.defaultPriceMinor /
+                                                      100
+                                                  ).toFixed(2)
+                                                : previous.billed_amount,
+                                            metadata: nextMetadata,
+                                        };
+                                    });
                                 }}
                                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >
@@ -967,7 +1005,6 @@ export default function ClientShow({
     currency,
     intakeSubmissions,
     unlinkedSubmissions,
-    linkableClients,
     defaultOccurredAtLocal,
     defaultPaidAtLocal,
     prefillAppointment = null,
@@ -1636,7 +1673,6 @@ export default function ClientShow({
                         setActiveSubmission(null);
                     }
                 }}
-                linkableClients={linkableClients}
             />
 
             <PaymentFormDialog

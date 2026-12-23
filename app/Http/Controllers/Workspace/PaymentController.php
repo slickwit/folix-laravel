@@ -7,9 +7,7 @@ use App\Http\Requests\Workspace\ConfirmPaymentRequest;
 use App\Http\Requests\Workspace\ReplacePaymentRequest;
 use App\Http\Requests\Workspace\StorePaymentRequest;
 use App\Http\Requests\Workspace\VoidPaymentRequest;
-use App\Models\Client;
 use App\Models\Payment;
-use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Support\AuditLog;
 use App\Support\PaymentPresenter;
@@ -130,40 +128,6 @@ class PaymentController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $allClientsForPayment = array_values(
-            Client::query()
-                ->whereNull('archived_at')
-                ->with(['serviceRecords' => static function ($query): void {
-                    $query->select(['id', 'client_id', 'service_catalog_item_id', 'title', 'occurred_at'])
-                        ->with('catalogItem:id,default_price_minor')
-                        ->orderByDesc('occurred_at')
-                        ->limit(25);
-                }])
-                ->orderBy('display_name')
-                ->orderBy('id')
-                ->limit(250)
-                ->get(['id', 'display_name', 'phone', 'archived_at'])
-                ->map(static fn (Client $client): array => [
-                    'id' => $client->id,
-                    'displayName' => $client->display_name,
-                    'phone' => $client->phone,
-                    'isArchived' => $client->isArchived(),
-                    'serviceRecords' => array_values(
-                        $client->serviceRecords
-                            ->map(static fn (ServiceRecord $record): array => [
-                                'id' => $record->id,
-                                'title' => $record->title,
-                                'occurredAt' => $record->occurred_at->toIso8601String(),
-                                'defaultPriceFormatted' => $record->catalogItem !== null
-                                    ? number_format($record->catalogItem->default_price_minor / 100, 2, '.', '')
-                                    : null,
-                            ])
-                            ->all(),
-                    ),
-                ])
-                ->all(),
-        );
-
         $methodOptions = [];
         foreach ($methodLabels as $key => $label) {
             $methodOptions[] = [
@@ -208,7 +172,6 @@ class PaymentController extends Controller
                 'prevPageUrl' => $paginator->previousPageUrl(),
                 'nextPageUrl' => $paginator->nextPageUrl(),
             ],
-            'allClientsForPayment' => $allClientsForPayment,
         ]);
     }
 

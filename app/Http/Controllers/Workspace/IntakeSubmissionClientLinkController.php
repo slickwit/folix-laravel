@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Workspace;
 
+use App\Enums\WorkspacePermission;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\IntakeSubmission;
 use App\Models\User;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -36,6 +40,7 @@ class IntakeSubmissionClientLinkController extends Controller
                 'ulid',
                 Rule::exists('clients', 'id')->where('organization_id', $organization->id),
             ],
+            'add_to_queue' => ['nullable', 'boolean'],
         ], [
             'client_id.required' => "Select an active {$labels['client']} to link this response.",
         ]);
@@ -49,7 +54,40 @@ class IntakeSubmissionClientLinkController extends Controller
             ]);
         }
 
-        $intakeSubmission->linkClient($client, $actor);
+        $addToQueue = (bool) ($validated['add_to_queue'] ?? false)
+            && $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+
+        DB::transaction(function () use ($intakeSubmission, $client, $actor, $addToQueue, $timezone): void {
+            $intakeSubmission->linkClient($client, $actor);
+
+            if ($addToQueue) {
+                $nowUtc = CarbonImmutable::now($timezone)->utc();
+                $appointment = Appointment::query()->create([
+                    'client_id' => $client->id,
+                    'client_name' => $client->display_name,
+                    'client_phone' => $client->phone,
+                    'title' => 'Walk-In Check-In',
+                    'scheduled_start_at' => $nowUtc,
+                    'scheduled_end_at' => $nowUtc->addMinutes(30),
+                    'booking_type' => Appointment::BOOKING_WALK_IN,
+                    'status' => Appointment::STATUS_CHECKED_IN,
+                ]);
+
+                AuditLog::record(
+                    'services',
+                    'appointment_created',
+                    "Added walk-in {$client->display_name} to today's queue.",
+                    $appointment,
+                    [
+                        'booking_type' => Appointment::BOOKING_WALK_IN,
+                        'status' => Appointment::STATUS_CHECKED_IN,
+                        'intake_submission_id' => $intakeSubmission->id,
+                    ],
+                    causer: $actor,
+                );
+            }
+        });
 
         AuditLog::record(
             'intake',

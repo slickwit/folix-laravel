@@ -827,7 +827,6 @@ export default function Dashboard({
                 onOpenChange={setRecordPaymentOpen}
                 currency={summary.currency}
                 defaultPaidAtLocal={summary.defaultPaidAtLocal}
-                clients={summary.allClientsForPayment}
             />
 
             {summary.publicIntakeUrl && summary.publicIntakeQrSvg && (

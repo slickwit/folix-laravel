@@ -26,7 +26,7 @@ import { IntakeQrDialog } from '@/components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
-import type { IntakeSubmissionItem, LinkableClient } from '@/types';
+import type { IntakeSubmissionItem } from '@/types';
 
 type CheckInsIndexProps = {
     filters: {
@@ -53,7 +53,6 @@ type CheckInsIndexProps = {
         nextPageUrl: string | null;
     };
     inspectedSubmission: IntakeSubmissionItem | null;
-    linkableClients: LinkableClient[];
     publicIntakeUrl: string | null;
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
@@ -65,7 +64,6 @@ export default function CheckInsIndex({
     timezone,
     submissions,
     inspectedSubmission,
-    linkableClients,
     publicIntakeUrl,
     publicIntakeQrSvg,
     publicIntakeFormName,
@@ -607,7 +605,6 @@ export default function CheckInsIndex({
                         setActiveSubmission(null);
                     }
                 }}
-                linkableClients={linkableClients}
                 onCreateAndLink={(submission) => {
                     setPrefillSubmission(submission);
                     setCreateClientOpen(true);
@@ -618,6 +615,7 @@ export default function CheckInsIndex({
                 open={createClientOpen}
                 onOpenChange={setCreateClientOpen}
                 fromSubmission={prefillSubmission}
+                stayOnCheckIns
             />
 
             {publicIntakeUrl && publicIntakeQrSvg && (

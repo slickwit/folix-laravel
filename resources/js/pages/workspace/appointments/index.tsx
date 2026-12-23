@@ -27,6 +27,7 @@ import {
     update as updateAppointment,
 } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { ClientCombobox } from '@/components/client-combobox';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -102,7 +103,6 @@ type AppointmentsIndexProps = {
     currency: string;
     defaultStartAtLocal: string;
     appointments: AppointmentItem[];
-    clients: Array<{ id: string; displayName: string; phone: string | null }>;
     catalogItems: ServiceCatalogItem[];
 };
 
@@ -141,7 +141,6 @@ export default function AppointmentsIndex({
     currency,
     defaultStartAtLocal,
     appointments,
-    clients,
     catalogItems,
 }: AppointmentsIndexProps) {
     const { labels } = useWorkspaceOrganization();
@@ -161,6 +160,8 @@ export default function AppointmentsIndex({
     const [linkingItem, setLinkingItem] = useState<AppointmentItem | null>(
         null,
     );
+    const [selectedClientLabel, setSelectedClientLabel] = useState('');
+    const [linkClientLabel, setLinkClientLabel] = useState('');
 
     const linkForm = useForm({
         mode: 'existing' as 'existing' | 'create',
@@ -276,12 +277,18 @@ export default function AppointmentsIndex({
             booking_type: 'scheduled',
             notes: '',
         });
+        setSelectedClientLabel('');
         setDialogOpen(true);
     };
 
     const openEdit = (item: AppointmentItem) => {
         clearErrors();
         setEditingItem(item);
+        setSelectedClientLabel(
+            item.clientId
+                ? `${item.clientName}${item.clientPhone ? ` (${item.clientPhone})` : ''}`
+                : '',
+        );
         setData({
             client_id: item.clientId ?? '',
             service_catalog_item_id: item.serviceCatalogItemId ?? '',
@@ -315,8 +322,9 @@ export default function AppointmentsIndex({
 
     const openLinkDialog = (item: AppointmentItem) => {
         linkForm.clearErrors();
+        setLinkClientLabel('');
         linkForm.setData({
-            mode: clients.length > 0 ? 'existing' : 'create',
+            mode: 'existing',
             client_id: '',
             display_name: item.clientName,
             phone: item.clientPhone ?? '',
@@ -962,17 +970,22 @@ export default function AppointmentsIndex({
                                 <Label htmlFor="appt-client-select">
                                     Existing {labels.client} (optional)
                                 </Label>
-                                <select
+                                <ClientCombobox
                                     id="appt-client-select"
                                     value={data.client_id}
-                                    onChange={(event) => {
-                                        const nextId = event.target.value;
-                                        const chosen = clients.find(
-                                            (c) => c.id === nextId,
+                                    selectedLabel={selectedClientLabel}
+                                    currency={currency}
+                                    emptyOptionLabel={`Walk-in / New ${labels.client}`}
+                                    placeholder={`Search ${labels.client.toLowerCase()}…`}
+                                    onSelect={(chosen) => {
+                                        setSelectedClientLabel(
+                                            chosen
+                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                : '',
                                         );
                                         setData((previous) => ({
                                             ...previous,
-                                            client_id: nextId,
+                                            client_id: chosen?.id ?? '',
                                             client_name: chosen
                                                 ? chosen.displayName
                                                 : '',
@@ -981,23 +994,7 @@ export default function AppointmentsIndex({
                                                 : '',
                                         }));
                                     }}
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    <option value="">
-                                        Walk-in / New {labels.client}
-                                    </option>
-                                    {clients.map((client) => (
-                                        <option
-                                            key={client.id}
-                                            value={client.id}
-                                        >
-                                            {client.displayName}
-                                            {client.phone
-                                                ? ` (${client.phone})`
-                                                : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                />
                                 {errors.client_id && (
                                     <p className="text-xs text-destructive">
                                         {errors.client_id}
@@ -1309,33 +1306,25 @@ export default function AppointmentsIndex({
                                 <Label htmlFor="link-existing-client">
                                     Select {labels.client}
                                 </Label>
-                                <select
+                                <ClientCombobox
                                     id="link-existing-client"
-                                    required
                                     value={linkForm.data.client_id}
-                                    onChange={(event) =>
+                                    selectedLabel={linkClientLabel}
+                                    clearable={false}
+                                    currency={currency}
+                                    placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
+                                    onSelect={(chosen) => {
+                                        setLinkClientLabel(
+                                            chosen
+                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                : '',
+                                        );
                                         linkForm.setData(
                                             'client_id',
-                                            event.target.value,
-                                        )
-                                    }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    <option value="">
-                                        Choose a {labels.client.toLowerCase()}…
-                                    </option>
-                                    {clients.map((client) => (
-                                        <option
-                                            key={client.id}
-                                            value={client.id}
-                                        >
-                                            {client.displayName}
-                                            {client.phone
-                                                ? ` (${client.phone})`
-                                                : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                            chosen?.id ?? '',
+                                        );
+                                    }}
+                                />
                                 {linkForm.errors.client_id && (
                                     <p className="text-xs text-destructive">
                                         {linkForm.errors.client_id}

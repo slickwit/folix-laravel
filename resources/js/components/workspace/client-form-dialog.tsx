@@ -7,6 +7,7 @@ import {
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { DentalClientFields } from '@/components/modules/dental/dental-client-fields';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -25,6 +26,7 @@ type ClientFormDialogProps = {
     onOpenChange: (open: boolean) => void;
     client?: ClientDetail | null;
     fromSubmission?: IntakeSubmissionItem | null;
+    stayOnCheckIns?: boolean;
 };
 
 type ClientFormValues = {
@@ -33,6 +35,8 @@ type ClientFormValues = {
     email: string;
     metadata: MetadataMap | null;
     link_submission_id: string;
+    add_to_queue: boolean;
+    stay_on_check_ins: boolean;
 };
 
 export function ClientFormDialog({
@@ -40,8 +44,9 @@ export function ClientFormDialog({
     onOpenChange,
     client = null,
     fromSubmission = null,
+    stayOnCheckIns = false,
 }: ClientFormDialogProps) {
-    const { organization, labels } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
     const isEditing = client !== null;
     const isDental = organization?.presetKey === 'dental';
 
@@ -52,6 +57,8 @@ export function ClientFormDialog({
             email: '',
             metadata: null,
             link_submission_id: '',
+            add_to_queue: false,
+            stay_on_check_ins: stayOnCheckIns,
         });
 
     useEffect(() => {
@@ -68,6 +75,8 @@ export function ClientFormDialog({
                 email: client.email ?? '',
                 metadata: client.metadata,
                 link_submission_id: '',
+                add_to_queue: false,
+                stay_on_check_ins: false,
             });
             return;
         }
@@ -79,6 +88,8 @@ export function ClientFormDialog({
                 email: fromSubmission.suggestedClient.email,
                 metadata: fromSubmission.suggestedClient.metadata,
                 link_submission_id: fromSubmission.id,
+                add_to_queue: false,
+                stay_on_check_ins: stayOnCheckIns,
             });
             return;
         }
@@ -89,8 +100,10 @@ export function ClientFormDialog({
             email: '',
             metadata: null,
             link_submission_id: '',
+            add_to_queue: false,
+            stay_on_check_ins: stayOnCheckIns,
         });
-    }, [open, client, fromSubmission, clearErrors, setData]);
+    }, [open, client, fromSubmission, stayOnCheckIns, clearErrors, setData]);
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -225,6 +238,18 @@ export function ClientFormDialog({
                                 setData('metadata', nextMetadata)
                             }
                         />
+                    )}
+
+                    {fromSubmission && permissions.manageAppointments && (
+                        <label className="flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-foreground">
+                            <Checkbox
+                                checked={data.add_to_queue}
+                                onCheckedChange={(checked) =>
+                                    setData('add_to_queue', checked === true)
+                                }
+                            />
+                            <span>Add to Today&apos;s Queue (Walk-In)</span>
+                        </label>
                     )}
 
                     <DialogFooter className="gap-2 pt-2">

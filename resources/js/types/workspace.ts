@@ -418,7 +418,6 @@ export type DashboardSummary = {
     publicIntakeUrl: string | null;
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
-    allClientsForPayment: PaymentClientOption[];
     showOnboarding?: boolean;
     onboarding?: {
         hasCatalogItems: boolean;
