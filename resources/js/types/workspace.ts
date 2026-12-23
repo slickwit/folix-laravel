@@ -20,12 +20,22 @@ export type WorkspaceLabels = {
 export type OrganizationRoleValue = 'owner' | 'staff';
 
 export type WorkspacePermissions = {
+    manageClients: boolean;
+    manageServiceRecords: boolean;
+    managePayments: boolean;
+    createPayments: boolean;
+    confirmPayments: boolean;
     manageOrganization: boolean;
     manageTeam: boolean;
     manageIntakeForms: boolean;
     voidOrReplacePayments: boolean;
     deleteAttachments: boolean;
     viewActivityLog: boolean;
+};
+
+export type WorkspaceSidebarCounts = {
+    unlinkedCheckIns: number;
+    dueFollowUps: number;
 };
 
 export type WorkspaceOrganizationProp = {
@@ -37,6 +47,7 @@ export type WorkspaceOrganizationProp = {
     presetKey: string | null;
     currentRole: OrganizationRoleValue | null;
     permissions: WorkspacePermissions;
+    sidebarCounts?: WorkspaceSidebarCounts;
     labels: WorkspaceLabels;
     paymentMethods: Record<string, string>;
     verticalConfig: Record<string, unknown> | null;

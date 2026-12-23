@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
 import { CalendarClock, Check, Loader2, Phone } from 'lucide-react';
 import { useState } from 'react';
+import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import {
@@ -111,9 +112,16 @@ export function FollowUpQueueCard({
                             Overdue, due today, or scheduled in the next 14 days
                         </CardDescription>
                     </div>
-                    <Badge variant="outline" className="tabular-nums">
-                        {followUps.length} open
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="tabular-nums">
+                            {followUps.length} open
+                        </Badge>
+                        <Button asChild variant="ghost" size="sm">
+                            <Link href={followUpsIndex()} prefetch>
+                                View all
+                            </Link>
+                        </Button>
+                    </div>
                 </CardHeader>
 
                 <CardContent>

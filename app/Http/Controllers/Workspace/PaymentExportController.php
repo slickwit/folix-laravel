@@ -22,6 +22,7 @@ class PaymentExportController extends Controller
         Gate::authorize('export', [Payment::class, $organization]);
 
         $validated = $request->validate([
+            'all_time' => ['nullable', 'boolean'],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
             'status' => ['nullable', Rule::in([
@@ -30,23 +31,19 @@ class PaymentExportController extends Controller
                 Payment::STATUS_PENDING,
                 Payment::STATUS_VOIDED,
             ])],
+            'method' => ['nullable', 'string', 'max:40'],
         ]);
 
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $todayLocal = CarbonImmutable::now($timezone)->format('Y-m-d');
-        $dateFromStr = $validated['date_from'] ?? $todayLocal;
-        $dateToStr = $validated['date_to'] ?? $todayLocal;
-
-        if ($dateFromStr > $dateToStr) {
-            [$dateFromStr, $dateToStr] = [$dateToStr, $dateFromStr];
-        }
-
-        $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFromStr, $timezone);
-        $endLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateToStr, $timezone);
-        $startUtc = $startLocal !== null ? $startLocal->startOfDay()->utc() : CarbonImmutable::now($timezone)->startOfDay()->utc();
-        $endUtc = $endLocal !== null ? $endLocal->endOfDay()->utc() : CarbonImmutable::now($timezone)->endOfDay()->utc();
+        $isAllTime = $request->boolean('all_time')
+            && ! $request->filled('date_from')
+            && ! $request->filled('date_to');
 
         $statusFilter = $validated['status'] ?? 'all';
+        $methodFilter = is_string($validated['method'] ?? null) && $validated['method'] !== ''
+            ? $validated['method']
+            : 'all';
         $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
 
         $query = Payment::query()
@@ -54,39 +51,68 @@ class PaymentExportController extends Controller
                 'client:id,display_name',
                 'serviceRecord:id,title',
                 'replacement:id,replaces_payment_id',
-            ])
-            ->where(function (Builder $q) use ($startUtc, $endUtc): void {
+            ]);
+
+        $dateFromStr = '';
+        $dateToStr = '';
+
+        if (! $isAllTime) {
+            $dateFromStr = $validated['date_from'] ?? $todayLocal;
+            $dateToStr = $validated['date_to'] ?? $todayLocal;
+
+            if ($dateFromStr > $dateToStr) {
+                [$dateFromStr, $dateToStr] = [$dateToStr, $dateFromStr];
+            }
+
+            $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFromStr, $timezone);
+            $endLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateToStr, $timezone);
+            $startUtc = $startLocal !== null ? $startLocal->startOfDay()->utc() : CarbonImmutable::now($timezone)->startOfDay()->utc();
+            $endUtc = $endLocal !== null ? $endLocal->endOfDay()->utc() : CarbonImmutable::now($timezone)->endOfDay()->utc();
+
+            $query->where(function (Builder $q) use ($startUtc, $endUtc): void {
                 $q->whereBetween('paid_at', [$startUtc, $endUtc])
                     ->orWhere(function (Builder $q2) use ($startUtc, $endUtc): void {
                         $q2->whereNull('paid_at')
                             ->whereBetween('created_at', [$startUtc, $endUtc]);
                     });
             });
+        }
 
         if ($statusFilter !== 'all') {
             $query->where('status', $statusFilter);
+        }
+
+        if ($methodFilter !== 'all') {
+            $query->where('method', $methodFilter);
         }
 
         $payments = $query
             ->orderByRaw('COALESCE(paid_at, created_at) asc')
             ->get();
 
+        $auditDescription = $isAllTime
+            ? "Exported {$payments->count()} payment rows to CSV (all time)."
+            : "Exported {$payments->count()} payment rows to CSV ({$dateFromStr} to {$dateToStr}).";
+
         AuditLog::record(
             'payments',
             'exported',
-            "Exported {$payments->count()} payment rows to CSV ({$dateFromStr} to {$dateToStr}).",
+            $auditDescription,
             $organization,
             [
-                'date_from' => $dateFromStr,
-                'date_to' => $dateToStr,
+                'date_from' => $isAllTime ? 'all_time' : $dateFromStr,
+                'date_to' => $isAllTime ? 'all_time' : $dateToStr,
                 'status' => $statusFilter,
+                'method' => $methodFilter,
                 'row_count' => $payments->count(),
             ],
         );
 
-        $filename = $dateFromStr === $dateToStr
-            ? sprintf('payments-%s.csv', $dateFromStr)
-            : sprintf('payments-%s-to-%s.csv', $dateFromStr, $dateToStr);
+        $filename = $isAllTime
+            ? 'payments-all-time.csv'
+            : ($dateFromStr === $dateToStr
+                ? sprintf('payments-%s.csv', $dateFromStr)
+                : sprintf('payments-%s-to-%s.csv', $dateFromStr, $dateToStr));
 
         return response()->streamDownload(
             function () use ($payments, $timezone, $methodLabels): void {

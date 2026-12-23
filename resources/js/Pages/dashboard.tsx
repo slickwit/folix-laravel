@@ -10,7 +10,10 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import { Badge } from '@/Components/ui/badge';
 import { Button } from '@/Components/ui/button';
 import {
@@ -246,11 +249,11 @@ export default function Dashboard({
                                 {summary.todayServiceRecordsCount}
                             </div>
                             <Link
-                                href={clientsIndex()}
+                                href={serviceRecordsIndex()}
                                 prefetch
                                 className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                             >
-                                Open {labels.clients.toLowerCase()} to log more
+                                View all {labels.serviceRecords.toLowerCase()}
                             </Link>
                         </CardContent>
                     </Card>
@@ -335,6 +338,11 @@ export default function Dashboard({
                                 </CardDescription>
                             </div>
                             <div className="flex items-center gap-2">
+                                <Button asChild variant="ghost" size="sm">
+                                    <Link href={paymentsIndex()} prefetch>
+                                        View all
+                                    </Link>
+                                </Button>
                                 <PaymentExportDialog
                                     defaultDateLocal={summary.todayDateLocal}
                                 />
@@ -370,7 +378,7 @@ export default function Dashboard({
                                 </CardDescription>
                             </div>
                             <Button asChild variant="ghost" size="sm">
-                                <Link href={clientsIndex()} prefetch>
+                                <Link href={checkInsIndex()} prefetch>
                                     View all
                                 </Link>
                             </Button>

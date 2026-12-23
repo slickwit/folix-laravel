@@ -4,10 +4,13 @@ namespace App\Support;
 
 use App\Enums\OrganizationRole;
 use App\Enums\WorkspacePermission;
+use App\Models\IntakeSubmission;
 use App\Models\Organization;
+use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
 use App\Modules\Dental\DentalPreset;
+use Carbon\CarbonImmutable;
 
 /**
  * Resolve active workspace organization details, display labels, and vertical metadata rules.
@@ -100,7 +103,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -117,6 +120,26 @@ final class WorkspaceOrganization
             ? OrganizationRole::Owner->value
             : ($isMember ? OrganizationRole::Staff->value : null);
 
+        $canManageClients = $isMember && $user->hasWorkspacePermission(WorkspacePermission::ClientsManage, $organization);
+        $canManageServiceRecords = $isMember && $user->hasWorkspacePermission(WorkspacePermission::ServiceRecordsManage, $organization);
+        $canCreatePayments = $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization);
+        $canConfirmPayments = $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $organization);
+        $canVoidPayments = $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization);
+        $canManagePayments = $canCreatePayments || $canConfirmPayments || $canVoidPayments;
+        $todayLocal = CarbonImmutable::now($organization->timezone ?: 'Asia/Manila')->format('Y-m-d');
+
+        $unlinkedCheckIns = $canManageClients
+            ? IntakeSubmission::query()->whereNull('client_id')->count()
+            : 0;
+
+        $dueFollowUps = $canManageServiceRecords
+            ? ServiceRecord::query()
+                ->whereNull('follow_up_completed_at')
+                ->whereNotNull('next_follow_up_at')
+                ->whereDate('next_follow_up_at', '<=', $todayLocal)
+                ->count()
+            : 0;
+
         return [
             'id' => $organization->id,
             'name' => $organization->name,
@@ -126,12 +149,21 @@ final class WorkspaceOrganization
             'presetKey' => $presetKey,
             'currentRole' => $currentRole,
             'permissions' => [
+                'manageClients' => $canManageClients,
+                'manageServiceRecords' => $canManageServiceRecords,
+                'managePayments' => $canManagePayments,
+                'createPayments' => $canCreatePayments,
+                'confirmPayments' => $canConfirmPayments,
                 'manageOrganization' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
                 'manageTeam' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::TeamManage, $organization),
                 'manageIntakeForms' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::IntakeFormsManage, $organization),
-                'voidOrReplacePayments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization),
+                'voidOrReplacePayments' => $canVoidPayments,
                 'deleteAttachments' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::AttachmentsDelete, $organization),
                 'viewActivityLog' => $isMember && $user->hasWorkspacePermission(WorkspacePermission::ActivityLogView, $organization),
+            ],
+            'sidebarCounts' => [
+                'unlinkedCheckIns' => $unlinkedCheckIns,
+                'dueFollowUps' => $dueFollowUps,
             ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),

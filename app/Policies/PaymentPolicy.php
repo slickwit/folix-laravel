@@ -9,6 +9,13 @@ use App\Models\User;
 
 class PaymentPolicy
 {
+    public function viewAny(User $user, Organization $organization): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization)
+            || $user->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $organization)
+            || $user->hasWorkspacePermission(WorkspacePermission::PaymentsVoid, $organization);
+    }
+
     public function create(User $user, Organization $organization): bool
     {
         return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization);

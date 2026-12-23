@@ -3,11 +3,13 @@
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\Workspace\ActivityLogController;
+use App\Http\Controllers\Workspace\CheckInController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientAttachmentController;
 use App\Http\Controllers\Workspace\ClientController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
+use App\Http\Controllers\Workspace\FollowUpController;
 use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +46,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->name('workspace.')
         ->scopeBindings()
         ->group(function () {
+            Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
+            Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
+
             Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
             Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
             Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
@@ -55,6 +61,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.store');
             Route::patch('clients/{client}/service-records/{serviceRecord}', [ClientServiceRecordController::class, 'update'])
                 ->name('clients.service-records.update');
+            Route::get('service-records', [ServiceRecordController::class, 'index'])
+                ->name('service-records.index');
             Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
                 ->name('service-records.print');
             Route::post('service-records/{serviceRecord}/follow-up/complete', [ServiceRecordFollowUpController::class, 'complete'])
@@ -71,6 +79,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::delete('clients/{client}/attachments/{media}', [ClientAttachmentController::class, 'destroy'])
                 ->name('clients.attachments.destroy');
 
+            Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
             Route::get('payments/export', [PaymentExportController::class, 'export'])->name('payments.export');
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');

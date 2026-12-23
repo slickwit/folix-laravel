@@ -1,14 +1,22 @@
 import { Link } from '@inertiajs/react';
 import {
+    CalendarClock,
+    ClipboardCheck,
     ClipboardList,
+    FileText,
     History,
     LayoutGrid,
     Settings,
     Users,
+    Wallet,
 } from 'lucide-react';
 import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
+import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
+import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import AppLogo from '@/Components/app-logo';
 import { NavMain } from '@/Components/nav-main';
 import { NavUser } from '@/Components/nav-user';
@@ -24,48 +32,113 @@ import {
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { dashboard } from '@/routes';
 import { edit as editProfile } from '@/routes/profile';
-import type { NavItem } from '@/types';
+import type { NavGroup } from '@/types';
 
 export function AppSidebar() {
-    const { organization, labels, permissions } = useWorkspaceOrganization();
+    const { organization, labels, permissions, sidebarCounts } =
+        useWorkspaceOrganization();
 
-    const mainNavItems: NavItem[] = [
+    const navGroups: NavGroup[] = [
         {
-            title: 'Dashboard',
-            href: dashboard(),
-            icon: LayoutGrid,
+            label: 'Overview',
+            items: [
+                {
+                    title: 'Dashboard',
+                    href: dashboard(),
+                    icon: LayoutGrid,
+                },
+            ],
         },
         ...(organization
             ? [
                   {
-                      title: labels.clients,
-                      href: clientsIndex(),
-                      icon: Users,
+                      label: 'Operations',
+                      items: [
+                          ...(permissions.manageClients
+                              ? [
+                                    {
+                                        title: 'Check-Ins',
+                                        href: checkInsIndex(),
+                                        icon: ClipboardCheck,
+                                        badge: sidebarCounts.unlinkedCheckIns,
+                                        badgeVariant: 'warning' as const,
+                                    },
+                                ]
+                              : []),
+                          ...(permissions.manageServiceRecords
+                              ? [
+                                    {
+                                        title: 'Follow-Ups',
+                                        href: followUpsIndex(),
+                                        icon: CalendarClock,
+                                        badge: sidebarCounts.dueFollowUps,
+                                        badgeVariant: 'danger' as const,
+                                    },
+                                ]
+                              : []),
+                          ...(permissions.manageClients
+                              ? [
+                                    {
+                                        title: labels.clients,
+                                        href: clientsIndex(),
+                                        icon: Users,
+                                    },
+                                ]
+                              : []),
+                          ...(permissions.manageServiceRecords
+                              ? [
+                                    {
+                                        title: labels.serviceRecords,
+                                        href: serviceRecordsIndex(),
+                                        icon: FileText,
+                                    },
+                                ]
+                              : []),
+                      ],
                   },
               ]
             : []),
-        ...(organization && permissions.manageIntakeForms
+        ...(organization && permissions.managePayments
             ? [
                   {
-                      title: 'Intake Forms',
-                      href: intakeFormsIndex(),
-                      icon: ClipboardList,
-                  },
-              ]
-            : []),
-        ...(organization && permissions.viewActivityLog
-            ? [
-                  {
-                      title: 'Activity Log',
-                      href: activityLogIndex(),
-                      icon: History,
+                      label: 'Finance',
+                      items: [
+                          {
+                              title: 'Payment Ledger',
+                              href: paymentsIndex(),
+                              icon: Wallet,
+                          },
+                      ],
                   },
               ]
             : []),
         {
-            title: 'Settings',
-            href: editProfile(),
-            icon: Settings,
+            label: 'Administration',
+            items: [
+                ...(organization && permissions.manageIntakeForms
+                    ? [
+                          {
+                              title: 'Intake Forms',
+                              href: intakeFormsIndex(),
+                              icon: ClipboardList,
+                          },
+                      ]
+                    : []),
+                ...(organization && permissions.viewActivityLog
+                    ? [
+                          {
+                              title: 'Activity Log',
+                              href: activityLogIndex(),
+                              icon: History,
+                          },
+                      ]
+                    : []),
+                {
+                    title: 'Settings',
+                    href: editProfile(),
+                    icon: Settings,
+                },
+            ],
         },
     ];
 
@@ -88,7 +161,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent className="px-3">
-                <NavMain items={mainNavItems} />
+                <NavMain groups={navGroups} />
             </SidebarContent>
 
             <SidebarFooter className="px-3 py-4">
