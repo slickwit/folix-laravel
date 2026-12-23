@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Workspace;
 
+use App\Enums\WorkspacePermission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\BatchConfirmReceivablesRequest;
 use App\Models\Payment;
@@ -12,8 +13,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -289,10 +292,13 @@ class ReceivablesController extends Controller
                 ->get();
 
             $confirmedIds = [];
+            $previousReferences = [];
             $totalMinor = 0;
             $payers = [];
 
             foreach ($payments as $payment) {
+                $previousReferences[$payment->id] = $payment->provider_reference;
+
                 if ($payoutRef !== null) {
                     $existing = trim((string) $payment->provider_reference);
                     $combined = $existing !== '' ? mb_substr("{$existing} · {$payoutRef}", 0, 255) : $payoutRef;
@@ -310,11 +316,22 @@ class ReceivablesController extends Controller
 
             return [
                 'ids' => $confirmedIds,
+                'previous_references' => $previousReferences,
                 'count' => count($confirmedIds),
                 'total_minor' => $totalMinor,
                 'payers' => array_values(array_unique($payers)),
             ];
         });
+
+        $undoToken = (string) Str::ulid();
+        Cache::put(
+            "receivables_batch_undo:{$organization->id}:{$undoToken}",
+            [
+                'payment_ids' => $confirmedSummary['ids'],
+                'previous_references' => $confirmedSummary['previous_references'],
+            ],
+            now()->addMinutes(15),
+        );
 
         AuditLog::record(
             'payments',
@@ -334,6 +351,84 @@ class ReceivablesController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "{$confirmedSummary['count']} receivable(s) confirmed.",
+            'action' => [
+                'label' => 'Undo',
+                'url' => route('workspace.receivables.batch-undo', ['token' => $undoToken]),
+                'method' => 'post',
+            ],
+        ]);
+
+        return back();
+    }
+
+    public function batchUndo(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        string $token,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+
+        if (! $actor instanceof User) {
+            abort(401);
+        }
+
+        if (! $actor->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $organization)) {
+            abort(403);
+        }
+
+        $payload = Cache::pull("receivables_batch_undo:{$organization->id}:{$token}");
+
+        if (! is_array($payload)) {
+            Inertia::flash('toast', [
+                'type' => 'info',
+                'message' => 'Undo window expired or already applied.',
+            ]);
+
+            return back();
+        }
+
+        /** @var list<string> $paymentIds */
+        $paymentIds = is_array($payload['payment_ids'] ?? null) ? $payload['payment_ids'] : [];
+        /** @var array<string, ?string> $previousReferences */
+        $previousReferences = is_array($payload['previous_references'] ?? null) ? $payload['previous_references'] : [];
+
+        $revertedIds = DB::transaction(function () use ($paymentIds, $previousReferences): array {
+            $payments = Payment::query()
+                ->whereIn('id', $paymentIds)
+                ->where('status', Payment::STATUS_CONFIRMED)
+                ->lockForUpdate()
+                ->get();
+
+            $ids = [];
+
+            foreach ($payments as $payment) {
+                $hadPrevious = array_key_exists($payment->id, $previousReferences);
+                $payment->revertToPending(
+                    $hadPrevious ? $previousReferences[$payment->id] : null,
+                    $hadPrevious,
+                );
+                $ids[] = $payment->id;
+            }
+
+            return $ids;
+        });
+
+        AuditLog::record(
+            'payments',
+            'receivables_batch_undone',
+            'Reverted '.count($revertedIds).' confirmed receivable(s) back to pending.',
+            null,
+            [
+                'payment_ids' => $revertedIds,
+                'count' => count($revertedIds),
+            ],
+            causer: $actor,
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'info',
+            'message' => count($revertedIds).' receivable(s) reverted to pending.',
         ]);
 
         return back();

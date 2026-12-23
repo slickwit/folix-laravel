@@ -38,6 +38,8 @@ class Payment extends Model
 
     protected bool $transitioning = false;
 
+    protected bool $revertingToPending = false;
+
     protected $fillable = [
         'client_id',
         'service_record_id',
@@ -88,9 +90,11 @@ class Payment extends Model
             }
 
             if ($payment->getRawOriginal('status') !== self::STATUS_PENDING) {
-                $allowed = $payment->transitioning
-                    ? ['status', 'voided_at', 'voided_by', 'voided_by_name', 'void_reason', 'updated_at']
-                    : ['updated_at'];
+                $allowed = match (true) {
+                    $payment->revertingToPending => ['status', 'paid_at', 'provider_reference', 'updated_at'],
+                    $payment->transitioning => ['status', 'voided_at', 'voided_by', 'voided_by_name', 'void_reason', 'updated_at'],
+                    default => ['updated_at'],
+                };
 
                 if (array_diff(array_keys($payment->getDirty()), $allowed) !== []) {
                     throw new LogicException('Use correct() to replace a confirmed payment.');
@@ -180,6 +184,38 @@ class Payment extends Model
     public function confirm(DateTimeInterface $receivedAt): void
     {
         $this->transitionTo(self::STATUS_CONFIRMED, ['paid_at' => $receivedAt]);
+    }
+
+    public function revertToPending(?string $providerReference = null, bool $restoreReference = false): void
+    {
+        DB::transaction(function () use ($providerReference, $restoreReference): void {
+            $payment = static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($payment->status !== self::STATUS_CONFIRMED) {
+                throw new LogicException('Only confirmed payments can be reverted to pending.');
+            }
+
+            $attributes = [
+                'status' => self::STATUS_PENDING,
+                'paid_at' => null,
+            ];
+
+            if ($restoreReference) {
+                $attributes['provider_reference'] = $providerReference;
+            }
+
+            $payment->transitioning = true;
+            $payment->revertingToPending = true;
+
+            try {
+                $payment->forceFill($attributes)->save();
+            } finally {
+                $payment->transitioning = false;
+                $payment->revertingToPending = false;
+            }
+        });
+
+        $this->refresh();
     }
 
     public function markFailed(): void

@@ -205,7 +205,42 @@ class ReceivablesTest extends TestCase
 
         $this->assertSame('LOA-99182', $paymentOne->fresh()->provider_reference);
 
-        // 2. Batch confirm both pending payments -> client & service record balance drops to 0
+        // 2. Batch confirm both pending payments -> flashes Undo toast action
+        $confirmResponse = $this->actingAs($staff)
+            ->post(route('workspace.receivables.batch-confirm'), [
+                'payment_ids' => [$paymentOne->id, $paymentTwo->id],
+                'payout_reference' => 'REMIT-2026-12',
+                'paid_at' => '2026-12-24T11:00',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.action.label', 'Undo');
+
+        $undoUrl = session('inertia.flash_data.toast.action.url');
+        $this->assertIsString($undoUrl);
+
+        $paymentOne->refresh();
+        $paymentTwo->refresh();
+        $this->assertSame(Payment::STATUS_CONFIRMED, $paymentOne->status);
+        $this->assertSame(Payment::STATUS_CONFIRMED, $paymentTwo->status);
+        $this->assertSame('LOA-99182 · REMIT-2026-12', $paymentOne->provider_reference);
+        $this->assertSame('REMIT-2026-12', $paymentTwo->provider_reference);
+
+        // 2b. Undo batch confirm -> reverts status to pending, clears paid_at, and restores original references
+        $this->actingAs($staff)
+            ->post($undoUrl)
+            ->assertRedirect();
+
+        $paymentOne->refresh();
+        $paymentTwo->refresh();
+        $this->assertSame(Payment::STATUS_PENDING, $paymentOne->status);
+        $this->assertSame(Payment::STATUS_PENDING, $paymentTwo->status);
+        $this->assertNull($paymentOne->paid_at);
+        $this->assertNull($paymentTwo->paid_at);
+        $this->assertSame('LOA-99182', $paymentOne->provider_reference);
+        $this->assertNull($paymentTwo->provider_reference);
+
+        // 2c. Re-confirm both pending payments -> client & service record balance drops to 0
         $this->actingAs($staff)
             ->post(route('workspace.receivables.batch-confirm'), [
                 'payment_ids' => [$paymentOne->id, $paymentTwo->id],

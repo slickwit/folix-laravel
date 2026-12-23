@@ -96,6 +96,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('receivables', [ReceivablesController::class, 'index'])->name('receivables.index');
             Route::patch('receivables/{payment}/reference', [ReceivablesController::class, 'updateReference'])->name('receivables.update-reference');
             Route::post('receivables/batch-confirm', [ReceivablesController::class, 'batchConfirm'])->name('receivables.batch-confirm');
+            Route::post('receivables/batch-undo/{token}', [ReceivablesController::class, 'batchUndo'])->name('receivables.batch-undo');
 
             Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
             Route::get('reports/print', [ReportController::class, 'print'])->name('reports.print');
