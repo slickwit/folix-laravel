@@ -92,7 +92,7 @@ class CheckInsAndFollowUpsPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/CheckIns/Index')
+                    ->component('workspace/check-ins/index')
                     ->where('counts.all', 2)
                     ->where('counts.unlinked', 1)
                     ->where('counts.linked', 1)
@@ -236,7 +236,7 @@ class CheckInsAndFollowUpsPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/FollowUps/Index')
+                    ->component('workspace/follow-ups/index')
                     ->where('todayDateLocal', '2026-12-21')
                     ->where('counts.overdue', 1)
                     ->where('counts.due_today', 1)

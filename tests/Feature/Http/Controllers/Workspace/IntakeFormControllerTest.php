@@ -40,7 +40,7 @@ class IntakeFormControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/IntakeForms/Index')
+                    ->component('workspace/intake-forms/index')
                     ->where('forms', [])
                     ->where('activeForm', null),
             );
@@ -95,7 +95,7 @@ class IntakeFormControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/IntakeForms/Index')
+                    ->component('workspace/intake-forms/index')
                     ->where('activeForm.id', $form->id)
                     ->where('activeForm.status', IntakeForm::STATUS_PUBLISHED)
                     ->where('activeForm.publicToken', $form->public_token)
@@ -206,7 +206,7 @@ class IntakeFormControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Intake/Show')
+                    ->component('intake/show')
                     ->where('version.id', $v2Id)
                     ->where('version.versionNumber', 2)
                     ->where('version.consent.title', 'Updated RA 10173 Notice')
@@ -312,7 +312,7 @@ class IntakeFormControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/IntakeForms/Index')
+                    ->component('workspace/intake-forms/index')
                     ->where('forms', [])
                     ->where('activeForm', null),
             );

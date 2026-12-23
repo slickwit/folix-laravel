@@ -87,7 +87,7 @@ class PrintSummaryControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Print/IntakeSubmission')
+                    ->component('workspace/print/intake-submission')
                     ->where('organization.name', 'Ngiti Dental Clinic')
                     ->where('organization.labels.client', 'Patient')
                     ->where('client.id', $client->id)
@@ -156,7 +156,7 @@ class PrintSummaryControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Print/VisitSummary')
+                    ->component('workspace/print/visit-summary')
                     ->where('organization.name', 'Ngiti Dental Clinic')
                     ->where('organization.presetKey', 'dental')
                     ->where('client.displayName', 'Marco Reyes')
@@ -175,7 +175,7 @@ class PrintSummaryControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Print/VisitSummary')
+                    ->component('workspace/print/visit-summary')
                     ->where('serviceRecord.id', $serviceRecord->id)
                     ->has('payments', 1)
                     ->where('payments.0.id', $voidedPayment->id)

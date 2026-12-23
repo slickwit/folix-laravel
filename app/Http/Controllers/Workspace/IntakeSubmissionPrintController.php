@@ -40,7 +40,7 @@ class IntakeSubmissionPrintController extends Controller
         $metadata = is_array($organization->metadata) ? $organization->metadata : [];
         $client = $intakeSubmission->client;
 
-        return Inertia::render('Workspace/Print/IntakeSubmission', [
+        return Inertia::render('workspace/print/intake-submission', [
             'organization' => [
                 'name' => $organization->name,
                 'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,

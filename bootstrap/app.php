@@ -74,7 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response;
             }
 
-            return Inertia::render('Error', ['status' => $status])
+            return Inertia::render('error', ['status' => $status])
                 ->toResponse($request)
                 ->setStatusCode($status);
         });

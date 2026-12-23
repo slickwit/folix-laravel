@@ -23,7 +23,7 @@ class ReportController extends Controller
         $validated = $this->validateParams($request);
         $report = FinancialReportBuilder::build($organization, $validated);
 
-        return Inertia::render('Workspace/Reports/Index', [
+        return Inertia::render('workspace/reports/index', [
             'report' => $report,
         ]);
     }
@@ -53,7 +53,7 @@ class ReportController extends Controller
 
         $user = $request->user();
 
-        return Inertia::render('Workspace/Print/FinancialReport', [
+        return Inertia::render('workspace/print/financial-report', [
             'organization' => [
                 'name' => $organization->name,
                 'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,

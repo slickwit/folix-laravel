@@ -263,7 +263,7 @@ class ClientBalanceTest extends TestCase
             ->get(route('workspace.service-records.print', $recordA))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Workspace/Print/VisitSummary')
+                ->component('workspace/print/visit-summary')
                 ->where('serviceRecord.billedAmountMinor', 300000)
                 ->where('serviceRecord.confirmedPaidMinor', 120000)
                 ->where('serviceRecord.balanceDueMinor', 180000),

@@ -31,7 +31,7 @@ class PublicIntakeController extends Controller
 
         $checkedIn = $request->session()->get(self::CHECKED_IN_FLASH_KEY);
 
-        return Inertia::render('Intake/Show', [
+        return Inertia::render('intake/show', [
             'organization' => $this->serializeOrganization($organization),
             'form' => [
                 'name' => $intakeForm->name,

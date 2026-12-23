@@ -41,7 +41,7 @@ class IntakeFormController extends Controller
             ? $forms->firstWhere('id', $requestedFormId) ?? $forms->first()
             : $forms->first();
 
-        return Inertia::render('Workspace/IntakeForms/Index', [
+        return Inertia::render('workspace/intake-forms/index', [
             'forms' => $forms->map(fn (IntakeForm $form): array => $this->serializeFormListItem($form))->values()->all(),
             'activeForm' => $activeForm instanceof IntakeForm ? $this->serializeFormDetail($activeForm) : null,
         ]);

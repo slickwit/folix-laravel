@@ -98,7 +98,7 @@ class ServiceRecordController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return Inertia::render('Workspace/ServiceRecords/Index', [
+        return Inertia::render('workspace/service-records/index', [
             'filters' => [
                 'search' => $search,
                 'date_from' => $dateFrom,

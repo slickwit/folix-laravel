@@ -94,7 +94,7 @@ class ServiceCatalogController extends Controller
             ->values()
             ->all();
 
-        return Inertia::render('Workspace/ServiceCatalog/Index', [
+        return Inertia::render('workspace/service-catalog/index', [
             'filters' => [
                 'status' => $status,
                 'category' => $category,

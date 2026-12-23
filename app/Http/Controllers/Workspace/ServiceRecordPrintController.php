@@ -58,7 +58,7 @@ class ServiceRecordPrintController extends Controller
             ->values()
             ->all();
 
-        return Inertia::render('Workspace/Print/VisitSummary', [
+        return Inertia::render('workspace/print/visit-summary', [
             'documentTitle' => $serviceRecord->title,
             'organization' => [
                 'name' => $organization->name,

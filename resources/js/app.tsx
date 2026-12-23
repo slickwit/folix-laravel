@@ -1,10 +1,10 @@
 import { createInertiaApp } from '@inertiajs/react';
-import { Toaster } from '@/Components/ui/sonner';
-import { TooltipProvider } from '@/Components/ui/tooltip';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import AppLayout from '@/Layouts/app-layout';
-import AuthLayout from '@/Layouts/auth-layout';
-import SettingsLayout from '@/Layouts/settings/layout';
+import AppLayout from '@/layouts/app-layout';
+import AuthLayout from '@/layouts/auth-layout';
+import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Folix';
 
@@ -12,13 +12,13 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case name === 'Error':
+            case name === 'error':
             case name === 'welcome':
-            case name.startsWith('Intake/'):
-            case name.startsWith('Workspace/Print/'):
+            case name.startsWith('intake/'):
+            case name.startsWith('workspace/print/'):
                 return null;
             case name.startsWith('auth/'):
-            case name.startsWith('Invites/'):
+            case name.startsWith('invites/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];

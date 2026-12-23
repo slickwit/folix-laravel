@@ -71,7 +71,7 @@ class ActivityLogController extends Controller
             ->values()
             ->all();
 
-        return Inertia::render('Workspace/ActivityLog/Index', [
+        return Inertia::render('workspace/activity-log/index', [
             'filters' => [
                 'category' => $category,
                 'actor' => $actor,

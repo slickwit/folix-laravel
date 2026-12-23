@@ -105,7 +105,7 @@ class FinancialReportsTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Reports/Index')
+                    ->component('workspace/reports/index')
                     ->where('report.filters.preset', 'today')
                     ->where('report.filters.date_from', '2026-12-21')
                     ->where('report.filters.date_to', '2026-12-21')
@@ -153,7 +153,7 @@ class FinancialReportsTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Print/FinancialReport')
+                    ->component('workspace/print/financial-report')
                     ->where('preparedByName', 'Dr. Liza')
                     ->where('report.summary.confirmedTotalMinor', 300000),
             );

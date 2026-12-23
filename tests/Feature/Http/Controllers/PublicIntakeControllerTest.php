@@ -30,7 +30,7 @@ class PublicIntakeControllerTest extends TestCase
 
         $response->assertOk()->assertInertia(
             fn (AssertableInertia $page) => $page
-                ->component('Intake/Show')
+                ->component('intake/show')
                 ->where('organization.name', 'Ngiti Dental Clinic')
                 ->where('organization.labels.client', 'Patient')
                 ->where('form.isOpen', true)
@@ -89,7 +89,7 @@ class PublicIntakeControllerTest extends TestCase
         $followUpResponse = $this->get(route('intake.show', $form));
         $followUpResponse->assertOk()->assertInertia(
             fn (AssertableInertia $page) => $page
-                ->component('Intake/Show')
+                ->component('intake/show')
                 ->where('checkedIn.respondentName', 'Elena Morales'),
         );
     }
@@ -259,7 +259,7 @@ class PublicIntakeControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Intake/Show')
+                    ->component('intake/show')
                     ->where('form.isOpen', false)
                     ->where('form.unavailableReason', 'closed')
                     ->where('version', null),
@@ -269,7 +269,7 @@ class PublicIntakeControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Intake/Show')
+                    ->component('intake/show')
                     ->where('form.isOpen', false)
                     ->where('form.unavailableReason', 'expired')
                     ->where('version', null),

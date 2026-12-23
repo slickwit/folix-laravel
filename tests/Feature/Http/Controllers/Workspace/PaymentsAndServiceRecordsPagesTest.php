@@ -95,7 +95,7 @@ class PaymentsAndServiceRecordsPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/Payments/Index')
+                    ->component('workspace/payments/index')
                     ->where('filters.preset', 'all_time')
                     ->where('summary.confirmedTotalMinor', 350000)
                     ->where('summary.confirmedCount', 2)
@@ -267,7 +267,7 @@ class PaymentsAndServiceRecordsPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/ServiceRecords/Index')
+                    ->component('workspace/service-records/index')
                     ->where('counts.all', 3)
                     ->where('counts.open', 1)
                     ->where('counts.completed', 1)

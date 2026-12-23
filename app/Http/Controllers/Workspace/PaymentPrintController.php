@@ -34,7 +34,7 @@ class PaymentPrintController extends Controller
         $serviceRecord = $payment->serviceRecord;
         $recordedBy = $serviceRecord instanceof ServiceRecord ? $serviceRecord->recordedBy : null;
 
-        return Inertia::render('Workspace/Print/VisitSummary', [
+        return Inertia::render('workspace/print/visit-summary', [
             'documentTitle' => $serviceRecord instanceof ServiceRecord ? $serviceRecord->title : 'Payment Summary',
             'organization' => [
                 'name' => $organization->name,

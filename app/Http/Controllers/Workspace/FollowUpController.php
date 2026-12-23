@@ -88,7 +88,7 @@ class FollowUpController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return Inertia::render('Workspace/FollowUps/Index', [
+        return Inertia::render('workspace/follow-ups/index', [
             'filters' => [
                 'tab' => $tab,
                 'search' => $search,

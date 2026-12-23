@@ -172,7 +172,7 @@ class ActivityLogTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/ActivityLog/Index')
+                    ->component('workspace/activity-log/index')
                     ->where('filters.category', 'clients')
                     ->where('filters.actor', (string) $staffA->id)
                     ->has('activities.data', 1)

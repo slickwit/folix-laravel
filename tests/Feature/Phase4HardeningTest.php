@@ -61,7 +61,7 @@ class Phase4HardeningTest extends TestCase
             ->get(route('workspace.reports.index'))
             ->assertForbidden()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Error')
+                ->component('error')
                 ->where('status', 403),
             );
 
@@ -70,7 +70,7 @@ class Phase4HardeningTest extends TestCase
             ->get('/workspace/this-route-does-not-exist-404')
             ->assertNotFound()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Error')
+                ->component('error')
                 ->where('status', 404),
             );
     }

@@ -149,7 +149,7 @@ class ServiceCatalogTest extends TestCase
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->component('Workspace/ServiceCatalog/Index')
+                    ->component('workspace/service-catalog/index')
                     ->where('counts.active', 1)
                     ->where('counts.archived', 1)
                     ->has('items', 1)

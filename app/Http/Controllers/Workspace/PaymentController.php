@@ -172,7 +172,7 @@ class PaymentController extends Controller
             ];
         }
 
-        return Inertia::render('Workspace/Payments/Index', [
+        return Inertia::render('workspace/payments/index', [
             'filters' => [
                 'preset' => $preset,
                 'date_from' => $dateFrom,

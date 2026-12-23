@@ -136,7 +136,7 @@ class CheckInController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
-        return Inertia::render('Workspace/CheckIns/Index', [
+        return Inertia::render('workspace/check-ins/index', [
             'filters' => [
                 'status' => $status,
                 'search' => $search,
