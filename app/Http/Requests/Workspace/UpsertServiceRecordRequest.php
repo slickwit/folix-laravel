@@ -4,6 +4,7 @@ namespace App\Http\Requests\Workspace;
 
 use App\Models\Client;
 use App\Models\Organization;
+use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,6 +46,7 @@ class UpsertServiceRecordRequest extends FormRequest
                     ? Rule::exists('service_catalog_items', 'id')->where('organization_id', $organization->id)
                     : 'prohibited',
             ],
+            'billed_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'title' => ['required', 'string', 'max:255'],
             'occurred_at' => ['required', 'date'],
             'summary' => ['nullable', 'string', 'max:4000'],
@@ -121,11 +123,12 @@ class UpsertServiceRecordRequest extends FormRequest
     }
 
     /**
-     * @return array{service_catalog_item_id: ?string, title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
+     * @return array{service_catalog_item_id: ?string, billed_amount_minor: ?int, title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
      */
     public function serviceRecordAttributes(Organization $organization): array
     {
         $catalogItemId = $this->validated('service_catalog_item_id');
+        $rawBilled = $this->validated('billed_amount');
         $summary = $this->validated('summary');
         $notes = $this->validated('notes');
         $nextFollowUpAt = $this->validated('next_follow_up_at');
@@ -133,6 +136,9 @@ class UpsertServiceRecordRequest extends FormRequest
 
         $attributes = [
             'service_catalog_item_id' => is_string($catalogItemId) && trim($catalogItemId) !== '' ? trim($catalogItemId) : null,
+            'billed_amount_minor' => ($rawBilled !== null && $rawBilled !== '')
+                ? PaymentPresenter::parseAmountMinor((string) $rawBilled)
+                : null,
             'title' => trim((string) $this->validated('title')),
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : null,
             'notes' => is_string($notes) && trim($notes) !== '' ? trim($notes) : null,

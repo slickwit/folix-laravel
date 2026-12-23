@@ -14,6 +14,7 @@ use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\BillingBalance;
 use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
@@ -37,6 +38,8 @@ class ClientController extends Controller
         $search = trim($request->string('search')->toString());
         $rawStatus = $request->string('status')->toString();
         $status = in_array($rawStatus, ['active', 'archived', 'all'], true) ? $rawStatus : 'active';
+        $rawBalance = $request->string('balance')->toString();
+        $balance = in_array($rawBalance, ['all', 'with_balance'], true) ? $rawBalance : 'all';
 
         $counts = [
             'active' => Client::query()->whereNull('archived_at')->count(),
@@ -54,6 +57,20 @@ class ClientController extends Controller
             $clientsQuery->whereNotNull('archived_at');
         }
 
+        if ($balance === 'with_balance') {
+            $clientsQuery->whereExists(function ($subQuery) use ($organization): void {
+                $subQuery->selectRaw('1')
+                    ->from('service_records')
+                    ->whereColumn('service_records.client_id', 'clients.id')
+                    ->where('service_records.organization_id', $organization->id)
+                    ->where('service_records.billed_amount_minor', '>', 0)
+                    ->whereRaw(
+                        'service_records.billed_amount_minor > coalesce((select sum(p.amount_minor) from payments p where p.organization_id = service_records.organization_id and p.service_record_id = service_records.id and p.status = ?), 0)',
+                        [Payment::STATUS_CONFIRMED],
+                    );
+            });
+        }
+
         if ($search !== '') {
             $this->applySearch($clientsQuery, $search);
         }
@@ -63,6 +80,24 @@ class ClientController extends Controller
             ->orderBy('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
+
+        $pageClientIds = $paginator->getCollection()->pluck('id')->all();
+        /** @var array<string, int> $clientBalances */
+        $clientBalances = [];
+
+        if ($pageClientIds !== []) {
+            $billedRecords = ServiceRecord::query()
+                ->whereIn('client_id', $pageClientIds)
+                ->where('billed_amount_minor', '>', 0)
+                ->withSum(['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+                ->get(['id', 'client_id', 'billed_amount_minor']);
+
+            foreach ($billedRecords as $billedRecord) {
+                $confirmedMinor = (int) ($billedRecord->getAttribute('confirmed_paid_minor') ?? 0);
+                $remainingMinor = max(0, ((int) $billedRecord->billed_amount_minor) - $confirmedMinor);
+                $clientBalances[$billedRecord->client_id] = ($clientBalances[$billedRecord->client_id] ?? 0) + $remainingMinor;
+            }
+        }
 
         $unlinkedSubmissions = IntakeSubmission::query()
             ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name,archived_at', 'media'])
@@ -99,10 +134,12 @@ class ClientController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'balance' => $balance,
             ],
             'counts' => $counts,
+            'currency' => $organization->default_currency ?? 'PHP',
             'clients' => [
-                'data' => $paginator->getCollection()->map(fn (Client $client): array => $this->serializeDirectoryClient($client))->values()->all(),
+                'data' => $paginator->getCollection()->map(fn (Client $client): array => $this->serializeDirectoryClient($client, $clientBalances[$client->id] ?? 0))->values()->all(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),
                 'perPage' => $paginator->perPage(),
@@ -147,6 +184,8 @@ class ClientController extends Controller
 
         $serviceRecords = $client->serviceRecords()
             ->with(['recordedBy:id,name', 'catalogItem:id,default_price_minor', 'revisions'])
+            ->withSum(['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+            ->withSum(['payments as pending_amount_minor' => static fn ($q) => $q->where('status', Payment::STATUS_PENDING)], 'amount_minor')
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->get()
@@ -234,6 +273,25 @@ class ClientController extends Controller
 
         $nowLocal = now($organization->timezone);
 
+        $balanceSummary = [
+            'totalBilledMinor' => array_sum(array_map(
+                static fn (array $record): int => (int) ($record['billedAmountMinor'] ?? 0),
+                $serviceRecords,
+            )),
+            'totalConfirmedPaidMinor' => array_sum(array_map(
+                static fn (array $payment): int => $payment['status'] === Payment::STATUS_CONFIRMED ? (int) $payment['amountMinor'] : 0,
+                $payments,
+            )),
+            'totalPendingMinor' => array_sum(array_map(
+                static fn (array $payment): int => $payment['status'] === Payment::STATUS_PENDING ? (int) $payment['amountMinor'] : 0,
+                $payments,
+            )),
+            'balanceDueMinor' => array_sum(array_map(
+                static fn (array $record): int => (int) ($record['balanceDueMinor'] ?? 0),
+                $serviceRecords,
+            )),
+        ];
+
         return Inertia::render('Workspace/Clients/Show', [
             'client' => [
                 'id' => $client->id,
@@ -247,6 +305,7 @@ class ClientController extends Controller
             ],
             'serviceRecords' => $serviceRecords,
             'serviceCatalogItems' => $serviceCatalogItems,
+            'balanceSummary' => $balanceSummary,
             'payments' => $payments,
             'attachments' => $attachments,
             'currency' => $organization->default_currency ?? 'PHP',
@@ -356,7 +415,7 @@ class ClientController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function serializeDirectoryClient(Client $client): array
+    private function serializeDirectoryClient(Client $client, int $balanceDueMinor = 0): array
     {
         $rawLastService = $client->getAttribute('service_records_max_occurred_at');
 
@@ -369,6 +428,7 @@ class ClientController extends Controller
             'isArchived' => $client->isArchived(),
             'archivedAt' => $client->archived_at?->toIso8601String(),
             'serviceRecordsCount' => (int) ($client->getAttribute('service_records_count') ?? 0),
+            'balanceDueMinor' => $balanceDueMinor,
             'lastServiceAt' => is_string($rawLastService) && $rawLastService !== ''
                 ? CarbonImmutable::parse($rawLastService)->toIso8601String()
                 : null,
@@ -381,13 +441,29 @@ class ClientController extends Controller
     private function serializeServiceRecord(ServiceRecord $record, string $timezone): array
     {
         $catalogItem = $record->relationLoaded('catalogItem') ? $record->catalogItem : null;
+        $defaultPriceFormatted = $catalogItem !== null
+            ? number_format($catalogItem->default_price_minor / 100, 2, '.', '')
+            : null;
+        $balance = BillingBalance::forServiceRecord(
+            $record->billed_amount_minor,
+            (int) ($record->getAttribute('confirmed_paid_minor') ?? 0),
+            (int) ($record->getAttribute('pending_amount_minor') ?? 0),
+        );
+        $suggestedPaymentFormatted = ($balance['billedAmountMinor'] !== null && $balance['billedAmountMinor'] > 0)
+            ? ($balance['balanceDueMinor'] > 0
+                ? number_format($balance['balanceDueMinor'] / 100, 2, '.', '')
+                : null)
+            : $defaultPriceFormatted;
 
         return [
             'id' => $record->id,
             'serviceCatalogItemId' => $record->service_catalog_item_id,
-            'defaultPriceFormatted' => $catalogItem !== null
-                ? number_format($catalogItem->default_price_minor / 100, 2, '.', '')
+            'defaultPriceFormatted' => $defaultPriceFormatted,
+            'billedAmountFormatted' => $record->billed_amount_minor !== null
+                ? number_format($record->billed_amount_minor / 100, 2, '.', '')
                 : null,
+            'suggestedPaymentFormatted' => $suggestedPaymentFormatted,
+            ...$balance,
             'title' => $record->title,
             'summary' => $record->summary,
             'notes' => $record->notes,

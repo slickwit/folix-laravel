@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
 use App\Modules\Dental\DentalPreset;
+use App\Support\BillingBalance;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Gate;
@@ -34,6 +36,18 @@ class ServiceRecordPrintController extends Controller
         $presetKey = WorkspaceOrganization::presetKeyFor($organization);
         $client = $serviceRecord->client;
         $recordedBy = $serviceRecord->recordedBy;
+
+        $confirmedPaidMinor = (int) $serviceRecord->payments
+            ->where('status', Payment::STATUS_CONFIRMED)
+            ->sum('amount_minor');
+        $pendingAmountMinor = (int) $serviceRecord->payments
+            ->where('status', Payment::STATUS_PENDING)
+            ->sum('amount_minor');
+        $balance = BillingBalance::forServiceRecord(
+            $serviceRecord->billed_amount_minor,
+            $confirmedPaidMinor,
+            $pendingAmountMinor,
+        );
 
         $payments = $serviceRecord->payments
             ->map(static fn ($payment): array => [
@@ -71,6 +85,7 @@ class ServiceRecordPrintController extends Controller
                 'occurredAtFormatted' => $serviceRecord->occurred_at->setTimezone($timezone)->format('M j, Y, g:i A'),
                 'recordedByName' => $recordedBy instanceof User ? $recordedBy->name : null,
                 'metadata' => $serviceRecord->metadata,
+                ...$balance,
             ],
             'payments' => $payments,
             'timezone' => $timezone,

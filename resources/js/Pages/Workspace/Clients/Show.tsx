@@ -82,6 +82,12 @@ type ClientShowProps = {
     client: ClientDetail;
     serviceRecords: ServiceRecordItem[];
     serviceCatalogItems: ServiceCatalogItem[];
+    balanceSummary?: {
+        totalBilledMinor: number;
+        totalConfirmedPaidMinor: number;
+        totalPendingMinor: number;
+        balanceDueMinor: number;
+    };
     payments: PaymentItem[];
     attachments: ClientAttachmentItem[];
     currency: string;
@@ -102,6 +108,7 @@ type PrefillAppointment = {
 type ServiceRecordFormValues = {
     appointment_id: string;
     service_catalog_item_id: string;
+    billed_amount: string;
     title: string;
     occurred_at: string;
     summary: string;
@@ -146,6 +153,11 @@ function ServiceRecordComposer({
     const [titleCustomized, setTitleCustomized] = useState(
         Boolean(existingRecord || prefillAppointment),
     );
+    const prefillCatalogItem = prefillAppointment?.serviceCatalogItemId
+        ? serviceCatalogItems.find(
+              (item) => item.id === prefillAppointment.serviceCatalogItemId,
+          )
+        : undefined;
 
     const { data, setData, post, patch, processing, errors } =
         useForm<ServiceRecordFormValues>({
@@ -154,6 +166,11 @@ function ServiceRecordComposer({
                 existingRecord?.serviceCatalogItemId ??
                 prefillAppointment?.serviceCatalogItemId ??
                 '',
+            billed_amount:
+                existingRecord?.billedAmountFormatted ??
+                (prefillCatalogItem
+                    ? (prefillCatalogItem.defaultPriceMinor / 100).toFixed(2)
+                    : ''),
             title:
                 existingRecord?.title ??
                 prefillAppointment?.title ??
@@ -257,6 +274,11 @@ function ServiceRecordComposer({
                                         title: chosen
                                             ? chosen.name
                                             : previous.title,
+                                        billed_amount: chosen
+                                            ? (
+                                                  chosen.defaultPriceMinor / 100
+                                              ).toFixed(2)
+                                            : previous.billed_amount,
                                     }));
                                 }}
                                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
@@ -366,6 +388,33 @@ function ServiceRecordComposer({
                                 </p>
                             )}
                         </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 sm:max-w-xs">
+                        <Label
+                            htmlFor={`sr-billed-${existingRecord?.id ?? 'new'}`}
+                        >
+                            Billed Amount ({currency}) (optional)
+                        </Label>
+                        <Input
+                            id={`sr-billed-${existingRecord?.id ?? 'new'}`}
+                            name="billed_amount"
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            placeholder="0.00 (unbilled / free)"
+                            value={data.billed_amount}
+                            onChange={(event) =>
+                                setData('billed_amount', event.target.value)
+                            }
+                            className="h-10 tabular-nums"
+                        />
+                        {errors.billed_amount && (
+                            <p className="text-xs text-destructive">
+                                {errors.billed_amount}
+                            </p>
+                        )}
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -514,6 +563,8 @@ function ServiceRecordCard({
     verticalConfig,
     serviceRecordLabel,
     defaultOccurredAtLocal,
+    canCreatePayments,
+    onRecordPayment,
 }: {
     clientId: string;
     record: ServiceRecordItem;
@@ -524,6 +575,8 @@ function ServiceRecordCard({
     verticalConfig: Record<string, unknown> | null;
     serviceRecordLabel: string;
     defaultOccurredAtLocal: string;
+    canCreatePayments: boolean;
+    onRecordPayment: (serviceRecordId: string) => void;
 }) {
     const [editing, setEditing] = useState(false);
     const [showRevisions, setShowRevisions] = useState(false);
@@ -551,9 +604,30 @@ function ServiceRecordCard({
             <CardContent className="flex flex-col gap-3 px-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-semibold text-foreground">
-                            {record.title}
-                        </h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base font-semibold text-foreground">
+                                {record.title}
+                            </h3>
+                            {record.billingStatus &&
+                                record.billingStatus !== 'no_charge' && (
+                                    <Badge
+                                        variant={
+                                            record.billingStatus === 'paid'
+                                                ? 'success'
+                                                : record.billingStatus ===
+                                                    'partial'
+                                                  ? 'warning'
+                                                  : 'danger'
+                                        }
+                                    >
+                                        {record.billingStatus === 'paid'
+                                            ? 'Paid'
+                                            : record.billingStatus === 'partial'
+                                              ? 'Partial'
+                                              : 'Unpaid'}
+                                    </Badge>
+                                )}
+                        </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
                             <FormattedTimestamp
                                 iso={record.occurredAt}
@@ -565,7 +639,19 @@ function ServiceRecordCard({
                         </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        {!isClientArchived && canCreatePayments && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onRecordPayment(record.id)}
+                            >
+                                <Plus aria-hidden="true" />
+                                <span>Record Payment</span>
+                            </Button>
+                        )}
+
                         <Button asChild variant="outline" size="sm">
                             <Link href={printServiceRecord.url(record.id)}>
                                 <Printer aria-hidden="true" />
@@ -586,6 +672,53 @@ function ServiceRecordCard({
                         )}
                     </div>
                 </div>
+
+                {((record.billedAmountMinor ?? 0) > 0 ||
+                    (record.confirmedPaidMinor ?? 0) > 0 ||
+                    (record.pendingAmountMinor ?? 0) > 0) && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-dashed bg-muted/30 px-3 py-1.5 text-xs tabular-nums">
+                        {(record.billedAmountMinor ?? 0) > 0 && (
+                            <span>
+                                Billed:{' '}
+                                <strong className="font-semibold text-foreground">
+                                    {formatMinorAmount(
+                                        record.billedAmountMinor ?? 0,
+                                        currency,
+                                    )}
+                                </strong>
+                            </span>
+                        )}
+                        <span>
+                            Paid:{' '}
+                            <strong className="font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatMinorAmount(
+                                    record.confirmedPaidMinor ?? 0,
+                                    currency,
+                                )}
+                            </strong>
+                        </span>
+                        {(record.pendingAmountMinor ?? 0) > 0 && (
+                            <span className="text-amber-700 dark:text-amber-400">
+                                Pending:{' '}
+                                {formatMinorAmount(
+                                    record.pendingAmountMinor ?? 0,
+                                    currency,
+                                )}
+                            </span>
+                        )}
+                        {(record.billedAmountMinor ?? 0) > 0 && (
+                            <span>
+                                Balance Due:{' '}
+                                <strong className="font-semibold text-foreground">
+                                    {formatMinorAmount(
+                                        record.balanceDueMinor ?? 0,
+                                        currency,
+                                    )}
+                                </strong>
+                            </span>
+                        )}
+                    </div>
+                )}
 
                 {isDental && (
                     <DentalServiceRecordBadge
@@ -828,6 +961,7 @@ export default function ClientShow({
     client,
     serviceRecords,
     serviceCatalogItems,
+    balanceSummary,
     payments,
     attachments,
     currency,
@@ -838,7 +972,7 @@ export default function ClientShow({
     defaultPaidAtLocal,
     prefillAppointment = null,
 }: ClientShowProps) {
-    const { organization, labels } = useWorkspaceOrganization();
+    const { organization, permissions, labels } = useWorkspaceOrganization();
     const isDental = organization?.presetKey === 'dental';
     const verticalConfig = organization?.verticalConfig ?? null;
 
@@ -857,6 +991,10 @@ export default function ClientShow({
     >({});
 
     const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
+    const [
+        initialPaymentServiceRecordId,
+        setInitialPaymentServiceRecordId,
+    ] = useState('');
     const [confirmingPayment, setConfirmingPayment] =
         useState<PaymentItem | null>(null);
     const [replacingPayment, setReplacingPayment] =
@@ -887,6 +1025,8 @@ export default function ClientShow({
                 title: record.title,
                 occurredAt: record.occurredAt,
                 defaultPriceFormatted: record.defaultPriceFormatted ?? null,
+                suggestedAmountFormatted:
+                    record.suggestedPaymentFormatted ?? null,
             })),
         [serviceRecords],
     );
@@ -1065,6 +1205,63 @@ export default function ClientShow({
                     </CardContent>
                 </Card>
 
+                {balanceSummary && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <Card className="py-3.5">
+                            <CardContent className="px-4">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                    Total Billed
+                                </p>
+                                <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                                    {formatMinorAmount(
+                                        balanceSummary.totalBilledMinor,
+                                        currency,
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+                        <Card className="py-3.5">
+                            <CardContent className="px-4">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                    Confirmed Paid
+                                </p>
+                                <p className="mt-1 text-lg font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                                    {formatMinorAmount(
+                                        balanceSummary.totalConfirmedPaidMinor,
+                                        currency,
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+                        <Card className="py-3.5">
+                            <CardContent className="px-4">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                    Pending
+                                </p>
+                                <p className="mt-1 text-lg font-semibold text-amber-700 tabular-nums dark:text-amber-400">
+                                    {formatMinorAmount(
+                                        balanceSummary.totalPendingMinor,
+                                        currency,
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+                        <Card className="py-3.5">
+                            <CardContent className="px-4">
+                                <p className="text-xs font-medium text-muted-foreground">
+                                    Remaining Balance
+                                </p>
+                                <p className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                                    {formatMinorAmount(
+                                        balanceSummary.balanceDueMinor,
+                                        currency,
+                                    )}
+                                </p>
+                            </CardContent>
+                        </Card>
+                    </div>
+                )}
+
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
                     <div className="flex flex-col gap-6">
                         <section
@@ -1145,6 +1342,17 @@ export default function ClientShow({
                                             defaultOccurredAtLocal={
                                                 defaultOccurredAtLocal
                                             }
+                                            canCreatePayments={
+                                                permissions.createPayments
+                                            }
+                                            onRecordPayment={(
+                                                serviceRecordId,
+                                            ) => {
+                                                setInitialPaymentServiceRecordId(
+                                                    serviceRecordId,
+                                                );
+                                                setRecordPaymentOpen(true);
+                                            }}
                                         />
                                     ))}
                                 </div>
@@ -1433,9 +1641,15 @@ export default function ClientShow({
 
             <PaymentFormDialog
                 open={recordPaymentOpen}
-                onOpenChange={setRecordPaymentOpen}
+                onOpenChange={(nextOpen) => {
+                    setRecordPaymentOpen(nextOpen);
+                    if (!nextOpen) {
+                        setInitialPaymentServiceRecordId('');
+                    }
+                }}
                 currency={currency}
                 defaultPaidAtLocal={defaultPaidAtLocal}
+                initialServiceRecordId={initialPaymentServiceRecordId}
                 fixedClient={{
                     id: client.id,
                     displayName: client.displayName,

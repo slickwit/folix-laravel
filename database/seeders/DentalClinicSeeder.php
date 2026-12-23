@@ -145,7 +145,7 @@ class DentalClinicSeeder extends Seeder
      */
     private function seedPatient(int $index, array $patient): void
     {
-        /** @var list<array{0: int, 1: string, 2: list<int>, 3: list<string>, 4: ?string, 5: int, 6: string, 7: string}> $visits */
+        /** @var list<array{0: int, 1: string, 2: list<int>, 3: list<string>, 4: ?string, 5: int, 6: string, 7: string, 8?: int}> $visits */
         $visits = $patient['visits'];
         $moments = $this->visitMoments($visits, $index);
         $firstVisitAt = $moments[0];
@@ -174,12 +174,15 @@ class DentalClinicSeeder extends Seeder
 
         $records = [];
 
-        foreach ($visits as $visitIndex => [, $procedure, $teeth, $surfaces, $findings, $amountPesos, $method, $status]) {
+        foreach ($visits as $visitIndex => $visit) {
+            [, $procedure, $teeth, $surfaces, $findings, $amountPesos, $method, $status] = $visit;
+            $billedPesos = array_key_exists(8, $visit) ? (int) $visit[8] : $amountPesos;
             $moment = $moments[$visitIndex];
 
-            $records[] = $this->at($moment, function () use ($client, $patient, $procedure, $teeth, $surfaces, $findings, $amountPesos, $method, $status, $moment): ServiceRecord {
+            $records[] = $this->at($moment, function () use ($client, $patient, $procedure, $teeth, $surfaces, $findings, $amountPesos, $billedPesos, $method, $status, $moment): ServiceRecord {
                 $record = ServiceRecord::query()->create([
                     'client_id' => $client->id,
+                    'billed_amount_minor' => $billedPesos * 100,
                     'recorded_by' => $this->dentist->id,
                     'title' => DentalMetadata::PROCEDURES[$procedure],
                     'summary' => $findings,
@@ -391,7 +394,7 @@ class DentalClinicSeeder extends Seeder
                 'reason' => 'Toothache',
                 'follow_up' => [1, -2, 'Follow-up BP check & suture site review'],
                 'visits' => [
-                    [45, 'extraction', [48], [], 'Partially erupted 48 with pericoronitis; BP 135/88 before procedure.', 2500, 'cash', $confirmed],
+                    [45, 'extraction', [48], [], 'Partially erupted 48 with pericoronitis; BP 135/88 before procedure.', 2500, 'cash', $confirmed, 3500],
                     [38, 'consultation', [], [], 'Post-extraction check; healing well.', 300, 'cash', $confirmed],
                 ],
             ],
@@ -412,7 +415,7 @@ class DentalClinicSeeder extends Seeder
                 'emergency' => ['name' => 'Merly Cabahug', 'phone' => '+63 995 331 2098', 'relationship' => 'Spouse'],
                 'reason' => 'Toothache',
                 'visits' => [
-                    [21, 'root_canal', [46], [], 'Irreversible pulpitis on 46; access and cleaning, session 1.', 4000, 'gcash', $confirmed],
+                    [21, 'root_canal', [46], [], 'Irreversible pulpitis on 46; access and cleaning, session 1.', 4000, 'gcash', $confirmed, 6500],
                     [7, 'root_canal', [46], [], 'Obturation, session 2.', 4000, 'gcash', $confirmed],
                 ],
                 'correct_record' => [1, ['summary' => 'Obturation of 46, session 2. Crown recommended.']],
@@ -425,7 +428,7 @@ class DentalClinicSeeder extends Seeder
                 'emergency' => ['name' => 'Rogelio Santos', 'phone' => '+63 966 742 0186', 'relationship' => 'Father'],
                 'reason' => 'Braces consultation',
                 'visits' => [
-                    [14, 'orthodontic_adjustment', [], [], 'Monthly adjustment; upper archwire changed.', 1500, 'gcash', $confirmed],
+                    [14, 'orthodontic_adjustment', [], [], 'Monthly adjustment; upper archwire changed.', 1500, 'gcash', $confirmed, 3000],
                     [0, 'orthodontic_adjustment', [], [], 'Monthly adjustment.', 1500, 'cash', $confirmed],
                 ],
             ],

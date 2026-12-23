@@ -29,6 +29,9 @@ type PrintVisitSummaryProps = {
         occurredAtFormatted: string;
         recordedByName: string | null;
         metadata: MetadataMap | null;
+        billedAmountMinor?: number | null;
+        confirmedPaidMinor?: number;
+        balanceDueMinor?: number;
     } | null;
     payments: Array<
         PaymentItem & {
@@ -234,6 +237,48 @@ export default function PrintVisitSummary({
                         <h2 className="mb-3 text-xs font-semibold tracking-wider text-slate-700 uppercase">
                             Payment Breakdown
                         </h2>
+
+                        {serviceRecord?.billedAmountMinor !== null &&
+                            serviceRecord?.billedAmountMinor !== undefined &&
+                            serviceRecord.billedAmountMinor > 0 && (
+                                <div className="mb-4 grid grid-cols-3 gap-3 rounded-md border border-slate-200 bg-slate-50/70 p-3 text-xs">
+                                    <div>
+                                        <p className="text-slate-500">
+                                            Billed Amount
+                                        </p>
+                                        <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                                            {formatMinorAmount(
+                                                serviceRecord.billedAmountMinor,
+                                                displayCurrency,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-slate-500">
+                                            Total Confirmed Paid
+                                        </p>
+                                        <p className="mt-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
+                                            {formatMinorAmount(
+                                                serviceRecord.confirmedPaidMinor ??
+                                                    confirmedTotalMinor,
+                                                displayCurrency,
+                                            )}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        <p className="text-slate-500">
+                                            Remaining Balance
+                                        </p>
+                                        <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
+                                            {formatMinorAmount(
+                                                serviceRecord.balanceDueMinor ??
+                                                    0,
+                                                displayCurrency,
+                                            )}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
                         {payments.length === 0 ? (
                             <p className="py-3 text-sm text-slate-500">

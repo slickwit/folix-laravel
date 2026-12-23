@@ -17,7 +17,7 @@ class ServiceRecord extends Model
     /** @use HasFactory<ServiceRecordFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
-    private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
+    private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'billed_amount_minor', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
 
     protected bool $correcting = false;
 
@@ -26,6 +26,7 @@ class ServiceRecord extends Model
     protected $fillable = [
         'client_id',
         'service_catalog_item_id',
+        'billed_amount_minor',
         'recorded_by',
         'title',
         'summary',
@@ -37,11 +38,12 @@ class ServiceRecord extends Model
     ];
 
     /**
-     * @return array{occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', metadata: 'array'}
+     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', metadata: 'array'}
      */
     protected function casts(): array
     {
         return [
+            'billed_amount_minor' => 'integer',
             'occurred_at' => 'datetime',
             'next_follow_up_at' => 'date',
             'follow_up_completed_at' => 'datetime',

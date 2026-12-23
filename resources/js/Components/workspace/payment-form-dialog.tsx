@@ -21,6 +21,7 @@ type PaymentFormDialogProps = {
     onOpenChange: (open: boolean) => void;
     currency: string;
     defaultPaidAtLocal: string;
+    initialServiceRecordId?: string;
     fixedClient?: {
         id: string;
         displayName: string;
@@ -49,6 +50,7 @@ export function PaymentFormDialog({
     onOpenChange,
     currency,
     defaultPaidAtLocal,
+    initialServiceRecordId = '',
     fixedClient,
     clients = [],
 }: PaymentFormDialogProps) {
@@ -74,11 +76,21 @@ export function PaymentFormDialog({
             return;
         }
 
+        const initialRecord =
+            initialServiceRecordId !== ''
+                ? fixedClient?.serviceRecords.find(
+                      (record) => record.id === initialServiceRecordId,
+                  )
+                : undefined;
+
         clearErrors();
         setData({
             client_id: fixedClient?.id ?? '',
-            service_record_id: '',
-            amount: '',
+            service_record_id: initialServiceRecordId,
+            amount:
+                initialRecord?.suggestedAmountFormatted ??
+                initialRecord?.defaultPriceFormatted ??
+                '',
             method: defaultMethod,
             status: 'confirmed',
             payer_type: 'client',
@@ -86,7 +98,16 @@ export function PaymentFormDialog({
             provider_reference: '',
             paid_at: defaultPaidAtLocal,
         });
-    }, [open, fixedClient?.id, defaultMethod, defaultPaidAtLocal, clearErrors, setData]);
+    }, [
+        open,
+        fixedClient?.id,
+        fixedClient?.serviceRecords,
+        initialServiceRecordId,
+        defaultMethod,
+        defaultPaidAtLocal,
+        clearErrors,
+        setData,
+    ]);
 
     const availableServiceRecords = useMemo<PaymentServiceRecordOption[]>(() => {
         if (fixedClient) {
@@ -186,13 +207,17 @@ export function PaymentFormDialog({
                                     (record) => record.id === nextId,
                                 );
 
+                                const suggested =
+                                    selected?.suggestedAmountFormatted ??
+                                    selected?.defaultPriceFormatted;
+
                                 setData((previous) => ({
                                     ...previous,
                                     service_record_id: nextId,
                                     amount:
                                         previous.amount.trim() === '' &&
-                                        selected?.defaultPriceFormatted
-                                            ? selected.defaultPriceFormatted
+                                        suggested
+                                            ? suggested
                                             : previous.amount,
                                 }));
                             }}

@@ -38,6 +38,7 @@ import {
 import { Input } from '@/Components/ui/input';
 import { ClientFormDialog } from '@/Components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/Components/workspace/format-date';
+import { formatMinorAmount } from '@/Components/workspace/format-money';
 import { IntakeQrDialog } from '@/Components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/Components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -52,12 +53,14 @@ type ClientsIndexProps = {
     filters: {
         search: string;
         status: 'active' | 'archived' | 'all';
+        balance: 'all' | 'with_balance';
     };
     counts: {
         active: number;
         archived: number;
         all: number;
     };
+    currency: string;
     clients: PaginatedClients;
     unlinkedCount: number;
     unlinkedSubmissions: IntakeSubmissionItem[];
@@ -71,6 +74,7 @@ type ClientsIndexProps = {
 export default function ClientsIndex({
     filters,
     counts,
+    currency,
     clients,
     unlinkedCount,
     unlinkedSubmissions,
@@ -158,6 +162,31 @@ export default function ClientsIndex({
             {
                 ...(trimmed !== '' ? { search: trimmed } : {}),
                 ...(nextStatus !== 'active' ? { status: nextStatus } : {}),
+                ...(filters.balance === 'with_balance'
+                    ? { balance: 'with_balance' }
+                    : {}),
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    };
+
+    const applyBalanceFilter = (nextBalance: 'all' | 'with_balance') => {
+        const trimmed = searchText.trim();
+
+        router.get(
+            clientsIndex.url(),
+            {
+                ...(trimmed !== '' ? { search: trimmed } : {}),
+                ...(filters.status !== 'active'
+                    ? { status: filters.status }
+                    : {}),
+                ...(nextBalance === 'with_balance'
+                    ? { balance: 'with_balance' }
+                    : {}),
             },
             {
                 preserveState: true,
@@ -478,41 +507,77 @@ export default function ClientsIndex({
                             )}
                         </div>
 
-                        <div
-                            role="group"
-                            aria-label={`Filter ${labels.clients.toLowerCase()} by archive status`}
-                            className="inline-flex self-start rounded-md border bg-muted p-0.5 sm:self-auto"
-                        >
-                            {(
-                                [
-                                    ['active', `Active (${counts.active})`],
+                        <div className="flex flex-wrap items-center gap-2">
+                            <div
+                                role="group"
+                                aria-label={`Filter ${labels.clients.toLowerCase()} by balance`}
+                                className="inline-flex self-start rounded-md border bg-muted p-0.5 sm:self-auto"
+                            >
+                                {(
                                     [
-                                        'archived',
-                                        `Archived (${counts.archived})`,
-                                    ],
-                                    ['all', `All (${counts.all})`],
-                                ] as const
-                            ).map(([statusKey, label]) => {
-                                const active = filters.status === statusKey;
+                                        ['all', 'All Balances'],
+                                        ['with_balance', 'With Balance'],
+                                    ] as const
+                                ).map(([balanceKey, label]) => {
+                                    const active =
+                                        filters.balance === balanceKey;
 
-                                return (
-                                    <button
-                                        key={statusKey}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() =>
-                                            applyStatusFilter(statusKey)
-                                        }
-                                        className={`min-h-8 touch-manipulation rounded-sm px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-                                            active
-                                                ? 'bg-background text-foreground shadow-xs'
-                                                : 'text-muted-foreground hover:text-foreground'
-                                        }`}
-                                    >
-                                        {label}
-                                    </button>
-                                );
-                            })}
+                                    return (
+                                        <button
+                                            key={balanceKey}
+                                            type="button"
+                                            aria-pressed={active}
+                                            onClick={() =>
+                                                applyBalanceFilter(balanceKey)
+                                            }
+                                            className={`min-h-8 touch-manipulation rounded-sm px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                                                active
+                                                    ? 'bg-background text-foreground shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <div
+                                role="group"
+                                aria-label={`Filter ${labels.clients.toLowerCase()} by archive status`}
+                                className="inline-flex self-start rounded-md border bg-muted p-0.5 sm:self-auto"
+                            >
+                                {(
+                                    [
+                                        ['active', `Active (${counts.active})`],
+                                        [
+                                            'archived',
+                                            `Archived (${counts.archived})`,
+                                        ],
+                                        ['all', `All (${counts.all})`],
+                                    ] as const
+                                ).map(([statusKey, label]) => {
+                                    const active = filters.status === statusKey;
+
+                                    return (
+                                        <button
+                                            key={statusKey}
+                                            type="button"
+                                            aria-pressed={active}
+                                            onClick={() =>
+                                                applyStatusFilter(statusKey)
+                                            }
+                                            className={`min-h-8 touch-manipulation rounded-sm px-3 py-1 text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                                                active
+                                                    ? 'bg-background text-foreground shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
 
@@ -551,6 +616,21 @@ export default function ClientsIndex({
                                             {client.isArchived && (
                                                 <Badge variant="warning">
                                                     Archived
+                                                </Badge>
+                                            )}
+
+                                            {(client.balanceDueMinor ?? 0) >
+                                                0 && (
+                                                <Badge
+                                                    variant="warning"
+                                                    className="tabular-nums"
+                                                >
+                                                    Balance:{' '}
+                                                    {formatMinorAmount(
+                                                        client.balanceDueMinor ??
+                                                            0,
+                                                        currency,
+                                                    )}
                                                 </Badge>
                                             )}
                                         </div>

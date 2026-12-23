@@ -77,6 +77,7 @@ export type DirectoryClient = {
     isArchived: boolean;
     archivedAt: string | null;
     serviceRecordsCount: number;
+    balanceDueMinor?: number;
     lastServiceAt: string | null;
 };
 
@@ -126,6 +127,7 @@ export type ServiceRecordRevisionItem = {
         occurred_at?: string;
         next_follow_up_at?: string | null;
         follow_up_note?: string | null;
+        billed_amount_minor?: number | null;
         metadata?: Record<string, unknown> | null;
     };
     changedByName: string;
@@ -136,6 +138,13 @@ export type ServiceRecordItem = {
     id: string;
     serviceCatalogItemId: string | null;
     defaultPriceFormatted: string | null;
+    billedAmountMinor?: number | null;
+    billedAmountFormatted?: string | null;
+    confirmedPaidMinor?: number;
+    pendingAmountMinor?: number;
+    balanceDueMinor?: number;
+    billingStatus?: 'no_charge' | 'paid' | 'partial' | 'unpaid';
+    suggestedPaymentFormatted?: string | null;
     title: string;
     summary: string | null;
     notes: string | null;
@@ -213,6 +222,7 @@ export type PaymentServiceRecordOption = {
     title: string;
     occurredAt: string;
     defaultPriceFormatted?: string | null;
+    suggestedAmountFormatted?: string | null;
 };
 
 export type PaymentClientOption = {
