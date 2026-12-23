@@ -4,6 +4,10 @@ import {
     ArrowDown,
     ArrowUp,
     Check,
+    ChevronDown,
+    ChevronRight,
+    ChevronsDownUp,
+    ChevronsUpDown,
     Copy,
     Eye,
     FilePlus2,
@@ -18,7 +22,7 @@ import {
     ShieldCheck,
     Trash2,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     close as closeIntakeForm,
     index as intakeFormsIndex,
@@ -358,6 +362,26 @@ export default function IntakeFormsIndex({
                 preserveScroll: true,
                 onError: (errors) => {
                     setServerErrors(errors);
+
+                    const erroredKeys = new Set<string>();
+                    for (const errorKey of Object.keys(errors)) {
+                        const match = /^sections\.(\d+)(?:\.|$)/.exec(errorKey);
+                        if (match) {
+                            const sectionIdx = Number.parseInt(match[1], 10);
+                            const targetSection = sections[sectionIdx];
+                            if (targetSection) {
+                                erroredKeys.add(targetSection.key);
+                            }
+                        }
+                    }
+
+                    if (erroredKeys.size > 0) {
+                        setExpandedSections((current) => {
+                            const next = new Set(current);
+                            erroredKeys.forEach((key) => next.add(key));
+                            return next;
+                        });
+                    }
                 },
                 onFinish: () => {
                     setIsSaving(false);
@@ -446,6 +470,36 @@ export default function IntakeFormsIndex({
         );
     };
 
+    const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+    const [expandedSections, setExpandedSections] = useState<Set<string>>(
+        () => new Set(),
+    );
+
+    const toggleSection = (sectionKey: string) => {
+        setExpandedSections((current) => {
+            const next = new Set(current);
+            if (next.has(sectionKey)) {
+                next.delete(sectionKey);
+            } else {
+                next.add(sectionKey);
+            }
+
+            return next;
+        });
+    };
+
+    const allSectionsExpanded =
+        sections.length > 0 &&
+        sections.every((section) => expandedSections.has(section.key));
+
+    const toggleExpandAll = () => {
+        if (allSectionsExpanded) {
+            setExpandedSections(new Set());
+        } else {
+            setExpandedSections(new Set(sections.map((section) => section.key)));
+        }
+    };
+
     const addSection = () => {
         const existingSectionKeys = new Set(sections.map((s) => s.key));
         const sectionKey = makeUniqueKey(
@@ -475,7 +529,21 @@ export default function IntakeFormsIndex({
                 ],
             },
         ]);
+        setExpandedSections((current) => {
+            const next = new Set(current);
+            next.add(sectionKey);
+
+            return next;
+        });
         setEditingFieldKey(fieldKey);
+
+        window.setTimeout(() => {
+            sectionRefs.current[sectionKey]?.scrollIntoView({
+                behavior: 'smooth',
+                block: 'nearest',
+            });
+            document.getElementById(`section-title-${sectionKey}`)?.focus();
+        }, 60);
     };
 
     const removeSection = (sectionIndex: number) => {
@@ -1008,140 +1076,227 @@ export default function IntakeFormsIndex({
                             </CardContent>
                         </Card>
 
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-medium text-muted-foreground">
+                                Form Sections ({sections.length})
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={toggleExpandAll}
+                            >
+                                {allSectionsExpanded ? (
+                                    <>
+                                        <ChevronsDownUp aria-hidden="true" />
+                                        <span>Collapse All</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <ChevronsUpDown aria-hidden="true" />
+                                        <span>Expand All</span>
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+
                         {sections.map((section, sectionIndex) => {
                             const cannotDeleteSection =
                                 sections.length <= 1 ||
                                 sectionHasProtectedField(section);
+                            const isExpanded = expandedSections.has(
+                                section.key,
+                            );
 
                             return (
-                                <Card key={section.key}>
-                                    <CardHeader className="gap-3 border-b border-dashed pb-4">
-                                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                                            <div className="grid flex-1 gap-2 sm:grid-cols-2">
-                                                <div className="flex flex-col gap-1">
-                                                    <Label
-                                                        htmlFor={`section-title-${section.key}`}
-                                                        className="text-xs text-muted-foreground"
-                                                    >
-                                                        Section title
-                                                    </Label>
-                                                    <Input
-                                                        id={`section-title-${section.key}`}
-                                                        value={section.title}
-                                                        onChange={(event) =>
-                                                            updateSection(
-                                                                sectionIndex,
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    title: event
-                                                                        .target
-                                                                        .value,
-                                                                }),
-                                                            )
-                                                        }
-                                                    />
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <Label
-                                                        htmlFor={`section-desc-${section.key}`}
-                                                        className="text-xs text-muted-foreground"
-                                                    >
-                                                        Section description
-                                                        (optional)
-                                                    </Label>
-                                                    <Input
-                                                        id={`section-desc-${section.key}`}
-                                                        value={
-                                                            section.description ??
-                                                            ''
-                                                        }
-                                                        onChange={(event) =>
-                                                            updateSection(
-                                                                sectionIndex,
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    description:
-                                                                        event
+                                <Card
+                                    key={section.key}
+                                    ref={(el) => {
+                                        sectionRefs.current[section.key] = el;
+                                    }}
+                                    className="py-0"
+                                >
+                                    <div
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-expanded={isExpanded}
+                                        onClick={() =>
+                                            toggleSection(section.key)
+                                        }
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.key === 'Enter' ||
+                                                event.key === ' '
+                                            ) {
+                                                event.preventDefault();
+                                                toggleSection(section.key);
+                                            }
+                                        }}
+                                        className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:px-5"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-2.5">
+                                            {isExpanded ? (
+                                                <ChevronDown
+                                                    aria-hidden="true"
+                                                    className="size-4 shrink-0 text-muted-foreground"
+                                                />
+                                            ) : (
+                                                <ChevronRight
+                                                    aria-hidden="true"
+                                                    className="size-4 shrink-0 text-muted-foreground"
+                                                />
+                                            )}
+                                            <span className="truncate text-sm font-semibold text-foreground">
+                                                {section.title ||
+                                                    'Untitled section'}
+                                            </span>
+                                            <Badge
+                                                variant="outline"
+                                                className="shrink-0 tabular-nums"
+                                            >
+                                                {section.fields.length}{' '}
+                                                {section.fields.length === 1
+                                                    ? 'field'
+                                                    : 'fields'}
+                                            </Badge>
+                                        </div>
+
+                                        <div
+                                            className="flex shrink-0 items-center gap-1"
+                                            onClick={(event) =>
+                                                event.stopPropagation()
+                                            }
+                                        >
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label="Move section up"
+                                                disabled={sectionIndex === 0}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setSections((current) =>
+                                                        moveItem(
+                                                            current,
+                                                            sectionIndex,
+                                                            -1,
+                                                        ),
+                                                    );
+                                                }}
+                                            >
+                                                <ArrowUp aria-hidden="true" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label="Move section down"
+                                                disabled={
+                                                    sectionIndex ===
+                                                    sections.length - 1
+                                                }
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    setSections((current) =>
+                                                        moveItem(
+                                                            current,
+                                                            sectionIndex,
+                                                            1,
+                                                        ),
+                                                    );
+                                                }}
+                                            >
+                                                <ArrowDown aria-hidden="true" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                aria-label="Remove section"
+                                                disabled={cannotDeleteSection}
+                                                title={
+                                                    sectionHasProtectedField(
+                                                        section,
+                                                    )
+                                                        ? 'Contains a core linking field'
+                                                        : undefined
+                                                }
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    removeSection(sectionIndex);
+                                                }}
+                                            >
+                                                <Trash2 aria-hidden="true" />
+                                            </Button>
+                                        </div>
+                                    </div>
+
+                                    {isExpanded && (
+                                        <>
+                                            <CardHeader className="gap-3 border-t border-b border-dashed py-4">
+                                                <div className="grid flex-1 gap-2 sm:grid-cols-2">
+                                                    <div className="flex flex-col gap-1">
+                                                        <Label
+                                                            htmlFor={`section-title-${section.key}`}
+                                                            className="text-xs text-muted-foreground"
+                                                        >
+                                                            Section title
+                                                        </Label>
+                                                        <Input
+                                                            id={`section-title-${section.key}`}
+                                                            value={
+                                                                section.title
+                                                            }
+                                                            onChange={(event) =>
+                                                                updateSection(
+                                                                    sectionIndex,
+                                                                    (
+                                                                        current,
+                                                                    ) => ({
+                                                                        ...current,
+                                                                        title: event
                                                                             .target
                                                                             .value,
-                                                                }),
-                                                            )
-                                                        }
-                                                        placeholder="Short helper note…"
-                                                    />
+                                                                    }),
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <Label
+                                                            htmlFor={`section-desc-${section.key}`}
+                                                            className="text-xs text-muted-foreground"
+                                                        >
+                                                            Section description
+                                                            (optional)
+                                                        </Label>
+                                                        <Input
+                                                            id={`section-desc-${section.key}`}
+                                                            value={
+                                                                section.description ??
+                                                                ''
+                                                            }
+                                                            onChange={(event) =>
+                                                                updateSection(
+                                                                    sectionIndex,
+                                                                    (
+                                                                        current,
+                                                                    ) => ({
+                                                                        ...current,
+                                                                        description:
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                    }),
+                                                                )
+                                                            }
+                                                            placeholder="Short helper note…"
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            </CardHeader>
 
-                                            <div className="flex shrink-0 items-center gap-1">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label="Move section up"
-                                                    disabled={
-                                                        sectionIndex === 0
-                                                    }
-                                                    onClick={() =>
-                                                        setSections((current) =>
-                                                            moveItem(
-                                                                current,
-                                                                sectionIndex,
-                                                                -1,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    <ArrowUp aria-hidden="true" />
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label="Move section down"
-                                                    disabled={
-                                                        sectionIndex ===
-                                                        sections.length - 1
-                                                    }
-                                                    onClick={() =>
-                                                        setSections((current) =>
-                                                            moveItem(
-                                                                current,
-                                                                sectionIndex,
-                                                                1,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    <ArrowDown aria-hidden="true" />
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label="Remove section"
-                                                    disabled={
-                                                        cannotDeleteSection
-                                                    }
-                                                    title={
-                                                        sectionHasProtectedField(
-                                                            section,
-                                                        )
-                                                            ? 'Contains a core linking field'
-                                                            : undefined
-                                                    }
-                                                    onClick={() =>
-                                                        removeSection(
-                                                            sectionIndex,
-                                                        )
-                                                    }
-                                                >
-                                                    <Trash2 aria-hidden="true" />
-                                                </Button>
-                                            </div>
-                                        </div>
-                                    </CardHeader>
-
-                                    <CardContent className="flex flex-col gap-3 pt-4">
+                                            <CardContent className="flex flex-col gap-3 py-4">
                                         {section.fields.map(
                                             (field, fieldIndex) => {
                                                 const isEditing =
@@ -1606,6 +1761,8 @@ export default function IntakeFormsIndex({
                                             </Button>
                                         </div>
                                     </CardContent>
+                                    </>
+                                    )}
                                 </Card>
                             );
                         })}

@@ -1,3 +1,4 @@
+import { GlobalCommandPalette } from '@/components/global-command-palette';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import type { BreadcrumbItem } from '@/types';
@@ -14,6 +15,7 @@ export default function AppLayout({
     return (
         <AppLayoutTemplate breadcrumbs={breadcrumbs}>
             {children}
+            <GlobalCommandPalette />
         </AppLayoutTemplate>
     );
 }
