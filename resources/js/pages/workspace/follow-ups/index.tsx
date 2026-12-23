@@ -5,10 +5,23 @@ import {
     index as clientsIndex,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
-import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import {
+    index as followUpsIndex,
+    print as printFollowUps,
+} from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -21,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import {
     complete as completeFollowUp,
@@ -53,6 +67,7 @@ type FollowUpsIndexProps = {
     filters: {
         tab: FollowUpTab;
         search: string;
+        perPage?: number;
     };
     counts: {
         overdue: number;
@@ -133,31 +148,76 @@ export default function FollowUpsIndex({
         if (nextSearch.trim() !== '') {
             merged.search = nextSearch.trim();
         }
+        const nextPerPage = filters.perPage ?? 10;
+        if (nextPerPage !== 10) {
+            merged.per_page = nextPerPage;
+        }
 
         return merged;
     };
 
-    const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        router.get(followUpsIndex.url({ query: buildQuery() }), {}, {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const followUpIds = followUps.data.map((f) => f.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(followUpIds);
+
+    const visitWithFilters = (
+        overrides?: Partial<{
+            tab: FollowUpTab;
+            search: string;
+            per_page: number;
+        }>,
+    ) => {
+        const query = buildQuery({
+            tab: overrides?.tab,
+            search: overrides?.search,
+        });
+        if (overrides?.per_page !== undefined) {
+            if (overrides.per_page !== 10) {
+                query.per_page = overrides.per_page;
+            } else {
+                delete query.per_page;
+            }
+        }
+
+        router.get(followUpsIndex.url({ query }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
     const clearSearch = () => {
         setSearchInput('');
-        router.get(
-            followUpsIndex.url({ query: buildQuery({ search: '' }) }),
-            {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
+        visitWithFilters({ search: '' });
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: clearSearch,
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printFollowUps.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({ tab: filters.tab, search: filters.search }),
+        });
 
     const openReschedule = (item: FollowUpPageItem) => {
         clearErrors();
@@ -262,43 +322,36 @@ export default function FollowUpsIndex({
                     })}
                 </div>
 
-                <Card className="py-4">
-                    <CardContent className="px-4 sm:px-5">
-                        <form
-                            onSubmit={handleSearch}
-                            className="flex flex-col gap-3 sm:flex-row sm:items-center"
-                        >
-                            <div className="relative flex-1 sm:max-w-md">
-                                <Search
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchInput}
+                            onSearchChange={setSearchInput}
+                            onDebouncedSearch={(value) =>
+                                visitWithFilters({ search: value })
+                            }
+                            searchPlaceholder={`Search by ${labels.client.toLowerCase()} name, phone, or note…`}
+                            searchAriaLabel="Search follow-ups"
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={followUpIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
                                 />
-                                <Input
-                                    type="search"
-                                    placeholder={`Search by ${labels.client.toLowerCase()} name, phone, or note…`}
-                                    value={searchInput}
-                                    onChange={(event) =>
-                                        setSearchInput(event.target.value)
-                                    }
-                                    className="pl-9"
-                                />
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Search</Button>
-                                {filters.search !== '' && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearSearch}
-                                        title="Clear search"
-                                        aria-label="Clear search"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                            }
+                        />
+
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={followUps.total}
+                            onClearAll={clearSearch}
+                        />
                     </CardContent>
                 </Card>
 
@@ -324,17 +377,40 @@ export default function FollowUpsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all follow-ups on page"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 {labels.client}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.serviceRecord}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Follow-Up Date
                                             </th>
-                                            <th className="px-4 py-3">Note</th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th className={headPaddingClass}>
+                                                Note
+                                            </th>
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 {isCompletedTab
                                                     ? 'Completed'
                                                     : 'Actions'}
@@ -351,44 +427,71 @@ export default function FollowUpsIndex({
                                                     key={item.id}
                                                     className="align-top"
                                                 >
-                                                    <td className="px-4 py-3">
-                                                        <Link
-                                                            href={showClient.url(
-                                                                item.clientId,
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                item.id,
                                                             )}
-                                                            prefetch
-                                                            className="font-medium text-foreground underline-offset-4 hover:underline"
-                                                        >
-                                                            {item.clientName}
-                                                        </Link>
-                                                        {item.clientPhone && (
-                                                            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                                                                <Phone
-                                                                    aria-hidden="true"
-                                                                    className="size-3"
-                                                                />
-                                                                {
-                                                                    item.clientPhone
-                                                                }
-                                                            </p>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <p className="font-medium text-foreground">
-                                                            {item.title}
-                                                        </p>
-                                                        <p className="text-xs text-muted-foreground tabular-nums">
-                                                            {
-                                                                item.occurredAtLocal
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    item.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
                                                             }
-                                                        </p>
-                                                        {item.summary && (
-                                                            <p className="mt-0.5 line-clamp-1 max-w-xs text-xs text-muted-foreground">
-                                                                {item.summary}
-                                                            </p>
-                                                        )}
+                                                            aria-label={`Select ${item.clientName}`}
+                                                        />
                                                     </td>
-                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <Link
+                                                                href={showClient.url(
+                                                                    item.clientId,
+                                                                )}
+                                                                prefetch
+                                                                className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                            >
+                                                                {
+                                                                    item.clientName
+                                                                }
+                                                            </Link>
+                                                            {item.clientPhone && (
+                                                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                                                                    <Phone
+                                                                        aria-hidden="true"
+                                                                        className="size-3 shrink-0"
+                                                                    />
+                                                                    {formatPhPhoneDisplay(
+                                                                        item.clientPhone,
+                                                                    )}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {item.title}
+                                                            </span>
+                                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                                {
+                                                                    item.occurredAtLocal
+                                                                }
+                                                            </span>
+                                                            {item.summary && (
+                                                                <span className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
+                                                                    {
+                                                                        item.summary
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
                                                         <div className="flex flex-col items-start gap-1">
                                                             <span className="text-xs font-medium text-foreground tabular-nums">
                                                                 {
@@ -456,59 +559,27 @@ export default function FollowUpsIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                            currentPage={followUps.currentPage}
+                            lastPage={followUps.lastPage}
+                            total={followUps.total}
+                            from={followUps.from}
+                            to={followUps.to}
+                            perPage={filters.perPage ?? followUps.perPage ?? 10}
+                            onPerPageChange={(perPage) =>
+                                visitWithFilters({ per_page: perPage })
+                            }
+                            onPageChange={(url) => {
+                                if (url) {
+                                    router.visit(url, { preserveScroll: true });
+                                }
+                            }}
+                            prevPageUrl={followUps.prevPageUrl}
+                            nextPageUrl={followUps.nextPageUrl}
+                            itemLabel="follow-ups"
+                        />
                     </CardContent>
                 </Card>
-
-                {followUps.total > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                            Showing {followUps.from ?? 0}–{followUps.to ?? 0} of{' '}
-                            {followUps.total} follow-ups
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                            {followUps.prevPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={followUps.prevPageUrl}
-                                        preserveScroll
-                                    >
-                                        Previous
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Previous
-                                </Button>
-                            )}
-
-                            {followUps.nextPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={followUps.nextPageUrl}
-                                        preserveScroll
-                                    >
-                                        Next
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Next
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
             </div>
 
             <Dialog

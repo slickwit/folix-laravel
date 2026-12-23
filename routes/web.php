@@ -51,6 +51,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->scopeBindings()
         ->group(function () {
             Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+            Route::get('appointments/print', [AppointmentController::class, 'print'])->name('appointments.print');
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
             Route::patch('appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
             Route::post('appointments/{appointment}/transition', [AppointmentController::class, 'transition'])->name('appointments.transition');
@@ -58,9 +59,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('appointments/{appointment}/link-client', [AppointmentController::class, 'linkClient'])->name('appointments.link-client');
 
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
+            Route::get('check-ins/print', [CheckInController::class, 'print'])->name('check-ins.print');
             Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
+            Route::get('follow-ups/print', [FollowUpController::class, 'print'])->name('follow-ups.print');
 
             Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+            Route::get('clients/print', [ClientController::class, 'print'])->name('clients.print');
             Route::get('clients/search', [ClientController::class, 'search'])->name('clients.search');
             Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
             Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
@@ -75,6 +79,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.service-records.update');
             Route::get('service-records', [ServiceRecordController::class, 'index'])
                 ->name('service-records.index');
+            Route::get('service-records/print', [ServiceRecordController::class, 'print'])
+                ->name('service-records.table-print');
             Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
                 ->name('service-records.print');
             Route::post('service-records/{serviceRecord}/follow-up/complete', [ServiceRecordFollowUpController::class, 'complete'])
@@ -92,9 +98,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('clients.attachments.destroy');
 
             Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+            Route::get('payments/print', [PaymentController::class, 'print'])->name('payments.table-print');
             Route::get('payments/export', [PaymentExportController::class, 'export'])->name('payments.export');
 
             Route::get('receivables', [ReceivablesController::class, 'index'])->name('receivables.index');
+            Route::get('receivables/print', [ReceivablesController::class, 'print'])->name('receivables.print');
             Route::patch('receivables/{payment}/reference', [ReceivablesController::class, 'updateReference'])->name('receivables.update-reference');
             Route::post('receivables/batch-confirm', [ReceivablesController::class, 'batchConfirm'])->name('receivables.batch-confirm');
             Route::post('receivables/batch-undo/{token}', [ReceivablesController::class, 'batchUndo'])->name('receivables.batch-undo');
@@ -104,6 +112,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
 
             Route::get('service-catalog', [ServiceCatalogController::class, 'index'])->name('service-catalog.index');
+            Route::get('service-catalog/print', [ServiceCatalogController::class, 'print'])->name('service-catalog.print');
             Route::post('service-catalog', [ServiceCatalogController::class, 'store'])->name('service-catalog.store');
             Route::patch('service-catalog/{serviceCatalogItem}', [ServiceCatalogController::class, 'update'])->name('service-catalog.update');
             Route::post('service-catalog/{serviceCatalogItem}/toggle', [ServiceCatalogController::class, 'toggle'])->name('service-catalog.toggle');
@@ -128,6 +137,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('intake-submissions.print');
 
             Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
+            Route::get('activity-log/print', [ActivityLogController::class, 'print'])->name('activity-log.print');
         });
 });
 

@@ -170,11 +170,11 @@ class PaymentsAndServiceRecordsPagesTest extends TestCase
         });
 
         $this->actingAs($owner)
-            ->get(route('workspace.payments.index', ['page' => 2]))
+            ->get(route('workspace.payments.index', ['page' => 3]))
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->where('payments.currentPage', 2)
+                    ->where('payments.currentPage', 3)
                     ->where('payments.total', 24)
                     ->has('payments.data', 4),
             );
@@ -321,11 +321,11 @@ class PaymentsAndServiceRecordsPagesTest extends TestCase
         });
 
         $this->actingAs($staff)
-            ->get(route('workspace.service-records.index', ['page' => 2]))
+            ->get(route('workspace.service-records.index', ['page' => 3]))
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->where('records.currentPage', 2)
+                    ->where('records.currentPage', 3)
                     ->where('records.total', 23)
                     ->has('records.data', 3),
             );

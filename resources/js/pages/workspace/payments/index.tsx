@@ -15,11 +15,24 @@ import {
     search as searchClients,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
-import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import {
+    index as paymentsIndex,
+    print as printPayments,
+} from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -58,6 +71,7 @@ type PaymentsIndexProps = {
         status: string;
         method: string;
         search: string;
+        perPage?: number;
     };
     summary: {
         confirmedTotalMinor: number;
@@ -284,11 +298,84 @@ export default function PaymentsIndex({
         if (searchInput.trim() !== '') {
             query.search = searchInput.trim();
         }
+        const nextPerPage = filters.perPage ?? 10;
+        if (nextPerPage !== 10) {
+            query.per_page = nextPerPage;
+        }
 
         router.get(paymentsIndex.url({ query }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
+        });
+    };
+
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const paymentIds = payments.data.map((p) => p.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(paymentIds);
+
+    const visitWithFilters = (
+        overrides?: Partial<{
+            preset: PaymentPreset;
+            date_from: string;
+            date_to: string;
+            status: string;
+            method: string;
+            search: string;
+            per_page: number;
+        }>,
+    ) => {
+        const nextDateFrom = overrides?.date_from ?? dateFromInput;
+        const nextDateTo = overrides?.date_to ?? dateToInput;
+        const nextStatus = overrides?.status ?? statusInput;
+        const nextMethod = overrides?.method ?? methodInput;
+        const nextSearch = (overrides?.search ?? searchInput).trim();
+        const nextPerPage = overrides?.per_page ?? filters.perPage ?? 10;
+
+        const query: Record<string, string | number> = {};
+        if (overrides?.preset) {
+            query.preset = overrides.preset;
+        } else if (nextDateFrom !== '' || nextDateTo !== '') {
+            query.preset = 'custom';
+            if (nextDateFrom !== '') {
+                query.date_from = nextDateFrom;
+            }
+            if (nextDateTo !== '') {
+                query.date_to = nextDateTo;
+            }
+        } else {
+            query.preset = 'all_time';
+        }
+        if (nextStatus !== 'all') {
+            query.status = nextStatus;
+        }
+        if (nextMethod !== 'all') {
+            query.method = nextMethod;
+        }
+        if (nextSearch !== '') {
+            query.search = nextSearch;
+        }
+        if (nextPerPage !== 10) {
+            query.per_page = nextPerPage;
+        }
+
+        router.get(paymentsIndex.url({ query }), {}, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
@@ -303,8 +390,93 @@ export default function PaymentsIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.preset !== 'all_time') {
+        activeFilterChips.push({
+            key: 'dates',
+            label: 'Dates',
+            value:
+                filters.preset === 'custom'
+                    ? `${filters.date_from || '…'} to ${filters.date_to || '…'}`
+                    : DATE_PRESETS.find((p) => p.key === filters.preset)
+                          ?.label ?? filters.preset,
+            onRemove: () => {
+                setDateFromInput('');
+                setDateToInput('');
+                visitWithFilters({
+                    preset: 'all_time',
+                    date_from: '',
+                    date_to: '',
+                });
+            },
+        });
+    }
+    if (filters.status !== 'all') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: filters.status,
+            onRemove: () => {
+                setStatusInput('all');
+                visitWithFilters({ status: 'all' });
+            },
+        });
+    }
+    if (filters.method !== 'all') {
+        activeFilterChips.push({
+            key: 'method',
+            label: 'Method',
+            value:
+                methodOptions.find((m) => m.value === filters.method)?.label ??
+                filters.method,
+            onRemove: () => {
+                setMethodInput('all');
+                visitWithFilters({ method: 'all' });
+            },
+        });
+    }
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printPayments.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : {
+                      ...(filters.preset !== 'all_time'
+                          ? { preset: filters.preset }
+                          : {}),
+                      ...(filters.date_from !== ''
+                          ? { date_from: filters.date_from }
+                          : {}),
+                      ...(filters.date_to !== ''
+                          ? { date_to: filters.date_to }
+                          : {}),
+                      ...(filters.status !== 'all'
+                          ? { status: filters.status }
+                          : {}),
+                      ...(filters.method !== 'all'
+                          ? { method: filters.method }
+                          : {}),
+                      ...(filters.search !== ''
+                          ? { search: filters.search }
+                          : {}),
+                  },
+        });
 
     const hasActiveFilters =
         filters.preset !== 'all_time' ||
@@ -442,61 +614,72 @@ export default function PaymentsIndex({
 
                 <Card className="py-4">
                     <CardContent className="px-4 sm:px-5">
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_150px_150px_150px_150px_auto] lg:items-end"
-                        >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payments-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        <div className="relative space-y-3">
+                            <TableFilterBar
+                                searchValue={searchInput}
+                                onSearchChange={setSearchInput}
+                                onDebouncedSearch={(value) =>
+                                    visitWithFilters({ search: value })
+                                }
+                                searchPlaceholder={`${labels.client}, payer, or reference…`}
+                                searchAriaLabel="Search payments"
+                                isLoading={isFetching}
+                                selectedCount={selectedIds.length}
+                                onClearSelection={clearSelection}
+                                onPrintSelected={() =>
+                                    router.visit(buildPrintUrl(selectedIds))
+                                }
+                                printMenu={
+                                    <TablePrintMenu
+                                        currentViewIds={paymentIds}
+                                        selectedIds={selectedIds}
+                                        buildPrintUrl={buildPrintUrl}
                                     />
-                                    <Input
-                                        id="payments-search"
-                                        type="search"
-                                        placeholder={`${labels.client}, payer, or reference…`}
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payments-date-from">From</Label>
+                                }
+                            >
                                 <Input
                                     id="payments-date-from"
                                     type="date"
+                                    aria-label="From date"
                                     value={dateFromInput}
-                                    onChange={(event) =>
-                                        setDateFromInput(event.target.value)
-                                    }
+                                    onChange={(event) => {
+                                        const next = event.target.value;
+                                        setDateFromInput(next);
+                                        visitWithFilters({
+                                            preset: 'custom',
+                                            date_from: next,
+                                        });
+                                    }}
+                                    className="h-9 w-[145px]"
                                 />
-                            </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payments-date-to">To</Label>
                                 <Input
                                     id="payments-date-to"
                                     type="date"
+                                    aria-label="To date"
                                     value={dateToInput}
-                                    onChange={(event) =>
-                                        setDateToInput(event.target.value)
-                                    }
+                                    onChange={(event) => {
+                                        const next = event.target.value;
+                                        setDateToInput(next);
+                                        visitWithFilters({
+                                            preset: 'custom',
+                                            date_to: next,
+                                        });
+                                    }}
+                                    className="h-9 w-[145px]"
                                 />
-                            </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payments-status">Status</Label>
                                 <Select
                                     value={statusInput}
-                                    onValueChange={setStatusInput}
+                                    onValueChange={(value) => {
+                                        setStatusInput(value);
+                                        visitWithFilters({ status: value });
+                                    }}
                                 >
-                                    <SelectTrigger id="payments-status">
+                                    <SelectTrigger
+                                        id="payments-status"
+                                        className="h-9 w-[140px]"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -514,15 +697,18 @@ export default function PaymentsIndex({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                            </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payments-method">Method</Label>
                                 <Select
                                     value={methodInput}
-                                    onValueChange={setMethodInput}
+                                    onValueChange={(value) => {
+                                        setMethodInput(value);
+                                        visitWithFilters({ method: value });
+                                    }}
                                 >
-                                    <SelectTrigger id="payments-method">
+                                    <SelectTrigger
+                                        id="payments-method"
+                                        className="h-9 w-[145px]"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -539,24 +725,14 @@ export default function PaymentsIndex({
                                         ))}
                                     </SelectContent>
                                 </Select>
-                            </div>
+                            </TableFilterBar>
 
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveFilters && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                            <TableActiveFilters
+                                filters={activeFilterChips}
+                                totalResults={payments.total}
+                                onClearAll={clearFilters}
+                            />
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -587,22 +763,45 @@ export default function PaymentsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all payments on page"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Date / Time
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.client}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Method &amp; Details
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Status
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Amount
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Actions
                                             </th>
                                         </tr>
@@ -617,39 +816,62 @@ export default function PaymentsIndex({
                                                     key={payment.id}
                                                     className="align-top"
                                                 >
-                                                    <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                                        <FormattedTimestamp
-                                                            iso={
-                                                                payment.paidAt ??
-                                                                payment.createdAt
-                                                            }
-                                                        />
-                                                        <p className="mt-0.5 text-[11px]">
-                                                            {payment.paidAt
-                                                                ? 'Paid'
-                                                                : 'Created'}
-                                                        </p>
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <Link
-                                                            href={showClient.url(
-                                                                payment.clientId,
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                payment.id,
                                                             )}
-                                                            prefetch
-                                                            className="font-medium text-foreground underline-offset-4 hover:underline"
-                                                        >
-                                                            {payment.clientName ??
-                                                                '—'}
-                                                        </Link>
-                                                        {payment.serviceRecordTitle && (
-                                                            <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                {
-                                                                    payment.serviceRecordTitle
-                                                                }
-                                                            </p>
-                                                        )}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    payment.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
+                                                            }
+                                                            aria-label={`Select payment ${payment.id}`}
+                                                        />
                                                     </td>
-                                                    <td className="px-4 py-3">
+                                                    <td
+                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <FormattedTimestamp
+                                                                iso={
+                                                                    payment.paidAt ??
+                                                                    payment.createdAt
+                                                                }
+                                                            />
+                                                            <span className="text-[11px]">
+                                                                {payment.paidAt
+                                                                    ? 'Paid'
+                                                                    : 'Created'}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <Link
+                                                                href={showClient.url(
+                                                                    payment.clientId,
+                                                                )}
+                                                                prefetch
+                                                                className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                            >
+                                                                {payment.clientName ??
+                                                                    '—'}
+                                                            </Link>
+                                                            {payment.serviceRecordTitle && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        payment.serviceRecordTitle
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className={cellPaddingClass}>
                                                         <div className="flex flex-wrap items-center gap-1.5">
                                                             <Badge variant="outline">
                                                                 {
@@ -809,59 +1031,27 @@ export default function PaymentsIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                            currentPage={payments.currentPage}
+                            lastPage={payments.lastPage}
+                            total={payments.total}
+                            from={payments.from}
+                            to={payments.to}
+                            perPage={filters.perPage ?? payments.perPage ?? 10}
+                            onPerPageChange={(perPage) =>
+                                visitWithFilters({ per_page: perPage })
+                            }
+                            onPageChange={(url) => {
+                                if (url) {
+                                    router.visit(url, { preserveScroll: true });
+                                }
+                            }}
+                            prevPageUrl={payments.prevPageUrl}
+                            nextPageUrl={payments.nextPageUrl}
+                            itemLabel="payments"
+                        />
                     </CardContent>
                 </Card>
-
-                {payments.total > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                            Showing {payments.from ?? 0}–{payments.to ?? 0} of{' '}
-                            {payments.total} payments
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                            {payments.prevPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={payments.prevPageUrl}
-                                        preserveScroll
-                                    >
-                                        Previous
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Previous
-                                </Button>
-                            )}
-
-                            {payments.nextPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={payments.nextPageUrl}
-                                        preserveScroll
-                                    >
-                                        Next
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Next
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
             </div>
 
             <PaymentFormDialog

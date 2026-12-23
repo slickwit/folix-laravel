@@ -11,6 +11,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Support\AuditLog;
 use App\Support\PaymentPresenter;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,6 +78,7 @@ class PaymentController extends Controller
         $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
         $method = is_string($validated['method'] ?? null) ? $validated['method'] : 'all';
         $search = trim((string) ($validated['search'] ?? ''));
+        $perPage = TablePagination::resolvePerPage($request, 10);
 
         $filteredQuery = Payment::query();
 
@@ -125,7 +127,7 @@ class PaymentController extends Controller
             ->with(['client:id,display_name', 'serviceRecord:id,title'])
             ->orderByRaw('COALESCE(paid_at, created_at) desc')
             ->orderByDesc('id')
-            ->paginate(20)
+            ->paginate($perPage)
             ->withQueryString();
 
         $methodOptions = [];
@@ -144,6 +146,7 @@ class PaymentController extends Controller
                 'status' => $status,
                 'method' => $method,
                 'search' => $search,
+                'perPage' => $perPage,
             ],
             'summary' => [
                 'confirmedTotalMinor' => (int) ($confirmedSummary?->getAttribute('total_minor') ?? 0),
@@ -320,5 +323,141 @@ class PaymentController extends Controller
                         ->orWhere('phone', 'ilike', $like);
                 });
         });
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Payment::class, $organization]);
+
+        $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
+        $allowedMethods = ['all', ...array_keys($methodLabels)];
+
+        $validated = $request->validate([
+            'preset' => ['nullable', Rule::in(self::PRESETS)],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', Rule::in(self::STATUSES)],
+            'method' => ['nullable', Rule::in($allowedMethods)],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $currency = $organization->default_currency ?? 'PHP';
+        $nowLocal = CarbonImmutable::now($timezone);
+        $todayLocal = $nowLocal->format('Y-m-d');
+        $rawDateFrom = is_string($validated['date_from'] ?? null) ? $validated['date_from'] : '';
+        $rawDateTo = is_string($validated['date_to'] ?? null) ? $validated['date_to'] : '';
+        $preset = is_string($validated['preset'] ?? null)
+            ? $validated['preset']
+            : (($rawDateFrom !== '' || $rawDateTo !== '') ? 'custom' : 'all_time');
+
+        [$dateFrom, $dateTo] = match ($preset) {
+            'today' => [$todayLocal, $todayLocal],
+            'last_7_days' => [$nowLocal->subDays(6)->format('Y-m-d'), $todayLocal],
+            'this_month' => [$nowLocal->startOfMonth()->format('Y-m-d'), $todayLocal],
+            'all_time' => ['', ''],
+            default => [$rawDateFrom, $rawDateTo],
+        };
+
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
+        $method = is_string($validated['method'] ?? null) ? $validated['method'] : 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $ids = TablePagination::parseSelectedIds($request);
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        $query = Payment::query()->with(['client:id,display_name', 'serviceRecord:id,title']);
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($dateFrom !== '') {
+                $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFrom, $timezone);
+                if ($startLocal !== null) {
+                    $query->whereRaw('COALESCE(paid_at, created_at) >= ?', [$startLocal->startOfDay()->utc()]);
+                }
+            }
+
+            if ($dateTo !== '') {
+                $endLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateTo, $timezone);
+                if ($endLocal !== null) {
+                    $query->whereRaw('COALESCE(paid_at, created_at) <= ?', [$endLocal->endOfDay()->utc()]);
+                }
+            }
+
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+
+            if ($method !== 'all') {
+                $query->where('method', $method);
+            }
+
+            if ($search !== '') {
+                $this->applySearch($query, $search);
+            }
+        }
+
+        $items = $query
+            ->orderByRaw('COALESCE(paid_at, created_at) desc')
+            ->orderByDesc('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static function (Payment $payment) use ($timezone, $currency, $methodLabels): array {
+            $timestamp = ($payment->paid_at ?? $payment->created_at)?->setTimezone($timezone)->format('M j, Y g:i A') ?? '';
+            $payerRef = trim(collect([$payment->payer_name, $payment->provider_reference])->filter()->implode(' · '));
+
+            return [
+                'date' => $timestamp,
+                'client' => $payment->relationLoaded('client') ? $payment->client->display_name : '—',
+                'service' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
+                'method' => $methodLabels[$payment->method] ?? ucfirst(str_replace('_', ' ', $payment->method)),
+                'payerRef' => $payerRef !== '' ? $payerRef : null,
+                'status' => ucfirst($payment->status),
+                'amount' => $currency.' '.number_format($payment->amount_minor / 100, 2),
+            ];
+        })->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($dateFrom !== '' || $dateTo !== '') {
+                $activeFilters[] = ['label' => 'Dates', 'value' => ($dateFrom ?: '…').' to '.($dateTo ?: '…')];
+            }
+            if ($status !== 'all') {
+                $activeFilters[] = ['label' => 'Status', 'value' => ucfirst($status)];
+            }
+            if ($method !== 'all') {
+                $activeFilters[] = ['label' => 'Method', 'value' => $methodLabels[$method] ?? $method];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: 'Payment Ledger',
+            columns: [
+                ['key' => 'date', 'label' => 'Date'],
+                ['key' => 'client', 'label' => $labels['client']],
+                ['key' => 'service', 'label' => $labels['serviceRecord']],
+                ['key' => 'method', 'label' => 'Method'],
+                ['key' => 'payerRef', 'label' => 'Payer / Ref'],
+                ['key' => 'status', 'label' => 'Status'],
+                ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.payments.index'),
+            truncated: $truncated,
+        ));
     }
 }

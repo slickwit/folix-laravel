@@ -14,8 +14,17 @@ import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/Cli
 import {
     batchConfirm,
     index as receivablesIndex,
+    print as printReceivables,
     updateReference,
 } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -75,6 +84,7 @@ type ReceivablesIndexProps = {
         payer: string;
         aging: string;
         search: string;
+        perPage?: number;
     };
     currency: string;
     timezone: string;
@@ -196,27 +206,43 @@ export default function ReceivablesIndex({
         if (nextSearch.trim() !== '') {
             query.search = nextSearch.trim();
         }
+        const nextPerPage = filters.perPage ?? 10;
+        if (nextPerPage !== 10) {
+            query.per_page = nextPerPage;
+        }
 
         return query;
     };
 
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const receivableIds = receivables.data.map((r) => r.id);
+
     const navigateFilters = (
-        overrides: Record<string, string | undefined> = {},
+        overrides: Record<string, string | number | undefined> = {},
     ) => {
+        const nextQuery = buildQuery(
+            overrides as Record<string, string | undefined>,
+        );
+        if (overrides.per_page !== undefined) {
+            if (overrides.per_page !== 10) {
+                nextQuery.per_page = String(overrides.per_page);
+            } else {
+                delete nextQuery.per_page;
+            }
+        }
+
         router.get(
-            receivablesIndex.url({ query: buildQuery(overrides) }),
+            receivablesIndex.url({ query: nextQuery }),
             {},
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
-    };
-
-    const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        navigateFilters();
     };
 
     const clearFilters = () => {
@@ -231,9 +257,69 @@ export default function ReceivablesIndex({
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.status !== 'pending') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: filters.status === 'all' ? 'All' : filters.status,
+            onRemove: () => {
+                setStatusInput('pending');
+                navigateFilters({ status: 'pending' });
+            },
+        });
+    }
+    if (filters.payer !== 'all') {
+        activeFilterChips.push({
+            key: 'payer',
+            label: 'Payer',
+            value: filters.payer,
+            onRemove: () => {
+                setPayerInput('all');
+                navigateFilters({ payer: 'all' });
+            },
+        });
+    }
+    if (filters.aging !== 'all') {
+        activeFilterChips.push({
+            key: 'aging',
+            label: 'Aging',
+            value: filters.aging === 'over_7' ? 'Over 7 Days' : 'Over 30 Days',
+            onRemove: () => {
+                setAgingInput('all');
+                navigateFilters({ aging: 'all' });
+            },
+        });
+    }
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                navigateFilters({ search: '' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printReceivables.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({
+                      status: filters.status,
+                      payer: filters.payer,
+                      aging: filters.aging,
+                      search: filters.search,
+                  }),
+        });
 
     const hasActiveFilters =
         filters.status !== 'pending' ||
@@ -397,160 +483,41 @@ export default function ReceivablesIndex({
                 )}
 
                 {/* Filters */}
-                <Card>
-                    <CardContent>
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_150px_170px_160px_auto] sm:items-end"
-                        >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="rec-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                    />
-                                    <Input
-                                        id="rec-search"
-                                        type="search"
-                                        placeholder={`Search ${labels.client.toLowerCase()}, payer, or reference / LOA…`}
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="rec-status">Status</Label>
-                                <Select
-                                    value={statusInput}
-                                    onValueChange={setStatusInput}
-                                >
-                                    <SelectTrigger id="rec-status">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="pending">
-                                            Pending
-                                        </SelectItem>
-                                        <SelectItem value="confirmed">
-                                            Confirmed
-                                        </SelectItem>
-                                        <SelectItem value="all">
-                                            All statuses
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="rec-payer">Payer</Label>
-                                <Select
-                                    value={payerInput}
-                                    onValueChange={setPayerInput}
-                                >
-                                    <SelectTrigger id="rec-payer">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            All payers
-                                        </SelectItem>
-                                        {availablePayers.map((payerName) => (
-                                            <SelectItem
-                                                key={payerName}
-                                                value={payerName}
-                                            >
-                                                {payerName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="rec-aging">Aging</Label>
-                                <Select
-                                    value={agingInput}
-                                    onValueChange={setAgingInput}
-                                >
-                                    <SelectTrigger id="rec-aging">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            All ages
-                                        </SelectItem>
-                                        <SelectItem value="over_7">
-                                            Over 7 Days
-                                        </SelectItem>
-                                        <SelectItem value="over_30">
-                                            Over 30 Days
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveFilters && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchInput}
+                            onSearchChange={setSearchInput}
+                            onDebouncedSearch={(value) =>
+                                navigateFilters({ search: value })
+                            }
+                            searchPlaceholder={`Search ${labels.client.toLowerCase()}, payer, or reference / LOA…`}
+                            searchAriaLabel="Search receivables"
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={() => setSelectedIds([])}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            selectionActions={
+                                permissions.confirmPayments ? (
+                                    <form
+                                        onSubmit={handleBatchConfirm}
+                                        className="flex items-center gap-2"
                                     >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
-                    </CardContent>
-                </Card>
-
-                {/* Batch Confirm Bar */}
-                {permissions.confirmPayments && selectedIds.length > 0 && (
-                    <Card className="border-primary/40 bg-primary/5 py-3">
-                        <CardContent className="px-4">
-                            <form
-                                onSubmit={handleBatchConfirm}
-                                className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"
-                            >
-                                <div className="flex flex-wrap items-center gap-2 text-sm">
-                                    <CheckCheck
-                                        aria-hidden="true"
-                                        className="size-4 text-primary"
-                                    />
-                                    <span className="font-semibold text-foreground tabular-nums">
-                                        {selectedIds.length} selected
-                                    </span>
-                                    <span className="text-muted-foreground tabular-nums">
-                                        · Total:{' '}
-                                        <strong className="text-foreground">
-                                            {formatMinorAmount(
-                                                selectedTotalMinor,
-                                                currency,
-                                            )}
-                                        </strong>
-                                    </span>
-                                </div>
-
-                                <div className="flex flex-wrap items-end gap-2">
-                                    <div className="flex flex-col gap-1">
-                                        <Label
-                                            htmlFor="batch-payout-ref"
-                                            className="text-xs"
-                                        >
-                                            Payout / Remittance Ref (optional)
-                                        </Label>
+                                        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                                            Total:{' '}
+                                            <strong className="text-foreground">
+                                                {formatMinorAmount(
+                                                    selectedTotalMinor,
+                                                    currency,
+                                                )}
+                                            </strong>
+                                        </span>
                                         <Input
                                             id="batch-payout-ref"
-                                            placeholder="e.g. BATCH-DEC-2026"
+                                            aria-label="Payout or remittance reference"
+                                            placeholder="Payout Ref (optional)"
                                             value={
                                                 batchForm.data.payout_reference
                                             }
@@ -560,20 +527,12 @@ export default function ReceivablesIndex({
                                                     event.target.value,
                                                 )
                                             }
-                                            className="h-9 w-52 bg-background"
+                                            className="h-8 w-36 bg-background text-xs"
                                         />
-                                    </div>
-
-                                    <div className="flex flex-col gap-1">
-                                        <Label
-                                            htmlFor="batch-paid-at"
-                                            className="text-xs"
-                                        >
-                                            Received Date
-                                        </Label>
                                         <Input
                                             id="batch-paid-at"
                                             type="datetime-local"
+                                            aria-label="Received date"
                                             value={batchForm.data.paid_at}
                                             onChange={(event) =>
                                                 batchForm.setData(
@@ -581,37 +540,121 @@ export default function ReceivablesIndex({
                                                     event.target.value,
                                                 )
                                             }
-                                            className="h-9 bg-background"
+                                            className="h-8 w-40 bg-background text-xs"
                                         />
-                                    </div>
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={batchForm.processing}
+                                            className="h-8"
+                                        >
+                                            {batchForm.processing && (
+                                                <Loader2
+                                                    aria-hidden="true"
+                                                    className="animate-spin"
+                                                />
+                                            )}
+                                            <span>Batch Confirm</span>
+                                        </Button>
+                                    </form>
+                                ) : undefined
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={receivableIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
+                        >
+                            <Select
+                                value={statusInput}
+                                onValueChange={(value) => {
+                                    setStatusInput(value);
+                                    navigateFilters({ status: value });
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="rec-status"
+                                    className="h-9 w-[140px]"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="pending">
+                                        Pending
+                                    </SelectItem>
+                                    <SelectItem value="confirmed">
+                                        Confirmed
+                                    </SelectItem>
+                                    <SelectItem value="all">
+                                        All statuses
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
 
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => setSelectedIds([])}
-                                        disabled={batchForm.processing}
-                                    >
-                                        Clear
-                                    </Button>
-                                    <Button
-                                        type="submit"
-                                        size="sm"
-                                        disabled={batchForm.processing}
-                                    >
-                                        {batchForm.processing && (
-                                            <Loader2
-                                                aria-hidden="true"
-                                                className="animate-spin"
-                                            />
-                                        )}
-                                        <span>Batch Confirm Payout</span>
-                                    </Button>
-                                </div>
-                            </form>
-                        </CardContent>
-                    </Card>
-                )}
+                            <Select
+                                value={payerInput}
+                                onValueChange={(value) => {
+                                    setPayerInput(value);
+                                    navigateFilters({ payer: value });
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="rec-payer"
+                                    className="h-9 w-[155px]"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All payers
+                                    </SelectItem>
+                                    {availablePayers.map((payerName) => (
+                                        <SelectItem
+                                            key={payerName}
+                                            value={payerName}
+                                        >
+                                            {payerName}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            <Select
+                                value={agingInput}
+                                onValueChange={(value) => {
+                                    setAgingInput(value);
+                                    navigateFilters({ aging: value });
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="rec-aging"
+                                    className="h-9 w-[145px]"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All ages
+                                    </SelectItem>
+                                    <SelectItem value="over_7">
+                                        Over 7 Days
+                                    </SelectItem>
+                                    <SelectItem value="over_30">
+                                        Over 30 Days
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </TableFilterBar>
+
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={receivables.total}
+                            onClearAll={clearFilters}
+                        />
+                    </CardContent>
+                </Card>
 
                 {/* Receivables Table */}
                 <Card className="overflow-hidden py-0">
@@ -635,7 +678,7 @@ export default function ReceivablesIndex({
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
                                             {permissions.confirmPayments && (
-                                                <th className="w-10 px-4 py-3">
+                                                <th className={`w-10 ${headPaddingClass}`}>
                                                     <Checkbox
                                                         aria-label="Select all pending receivables on page"
                                                         checked={
@@ -651,23 +694,27 @@ export default function ReceivablesIndex({
                                                     />
                                                 </th>
                                             )}
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Date &amp; Age
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.client}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.serviceRecord}
                                             </th>
-                                            <th className="px-4 py-3">Payer</th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
+                                                Payer
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Reference / LOA
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Status
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Amount
                                             </th>
                                         </tr>
@@ -679,7 +726,7 @@ export default function ReceivablesIndex({
                                                 className="align-middle"
                                             >
                                                 {permissions.confirmPayments && (
-                                                    <td className="px-4 py-3">
+                                                    <td className={cellPaddingClass}>
                                                         {item.status ===
                                                             'pending' && (
                                                             <Checkbox
@@ -696,22 +743,31 @@ export default function ReceivablesIndex({
                                                         )}
                                                     </td>
                                                 )}
-                                                <td className="px-4 py-3 text-xs whitespace-nowrap tabular-nums">
-                                                    {item.createdAt && (
-                                                        <FormattedTimestamp
-                                                            iso={item.createdAt}
-                                                            includeTime={false}
-                                                            className="font-medium text-foreground"
-                                                        />
-                                                    )}
-                                                    {item.status ===
-                                                        'pending' && (
-                                                        <p className="mt-0.5 text-muted-foreground">
-                                                            {item.ageDays === 0
-                                                                ? 'Today'
-                                                                : `${item.ageDays} days`}
-                                                        </p>
-                                                    )}
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap tabular-nums`}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        {item.createdAt && (
+                                                            <FormattedTimestamp
+                                                                iso={
+                                                                    item.createdAt
+                                                                }
+                                                                includeTime={
+                                                                    false
+                                                                }
+                                                                className="font-medium text-foreground"
+                                                            />
+                                                        )}
+                                                        {item.status ===
+                                                            'pending' && (
+                                                            <span className="text-muted-foreground">
+                                                                {item.ageDays ===
+                                                                0
+                                                                    ? 'Today'
+                                                                    : `${item.ageDays} days`}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     {item.status ===
                                                         'confirmed' &&
                                                         item.paidAtLocal && (
@@ -811,30 +867,25 @@ export default function ReceivablesIndex({
                         )}
                     </CardContent>
 
-                    {receivables.lastPage > 1 && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-xs text-muted-foreground">
-                            <span className="tabular-nums">
-                                Showing {receivables.from ?? 0}–
-                                {receivables.to ?? 0} of {receivables.total}
-                            </span>
-                            <div className="flex items-center gap-2">
-                                {receivables.prevPageUrl && (
-                                    <Button asChild size="sm" variant="outline">
-                                        <Link href={receivables.prevPageUrl}>
-                                            Previous
-                                        </Link>
-                                    </Button>
-                                )}
-                                {receivables.nextPageUrl && (
-                                    <Button asChild size="sm" variant="outline">
-                                        <Link href={receivables.nextPageUrl}>
-                                            Next
-                                        </Link>
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    <TablePaginationBar
+                        currentPage={receivables.currentPage}
+                        lastPage={receivables.lastPage}
+                        total={receivables.total}
+                        from={receivables.from}
+                        to={receivables.to}
+                        perPage={filters.perPage ?? 10}
+                        onPerPageChange={(perPage) =>
+                            navigateFilters({ per_page: perPage })
+                        }
+                        onPageChange={(url) => {
+                            if (url) {
+                                router.visit(url, { preserveScroll: true });
+                            }
+                        }}
+                        prevPageUrl={receivables.prevPageUrl}
+                        nextPageUrl={receivables.nextPageUrl}
+                        itemLabel="receivables"
+                    />
                 </Card>
             </div>
 

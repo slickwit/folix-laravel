@@ -1,11 +1,23 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { History } from 'lucide-react';
-import { useEffect } from 'react';
-import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
+import { useEffect, useState } from 'react';
+import {
+    index as activityLogIndex,
+    print as printActivityLog,
+} from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { dashboard } from '@/routes';
 import {
@@ -31,6 +43,7 @@ type ActivityLogProps = {
     filters: {
         category: string;
         actor: string;
+        perPage?: number;
     };
     actors: Array<{ id: string; name: string }>;
     timezone: string;
@@ -73,12 +86,34 @@ export default function ActivityLogIndex({
         });
     }, []);
 
-    const applyFilter = (next: Partial<ActivityLogProps['filters']>) => {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const activityIds = activities.data.map((a) => a.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(activityIds);
+
+    const applyFilter = (
+        next: Partial<ActivityLogProps['filters']> & { per_page?: number },
+    ) => {
+        const nextCategory = next.category ?? filters.category;
+        const nextActor = next.actor ?? filters.actor;
+        const nextPerPage = next.per_page ?? filters.perPage ?? 10;
+
         router.get(
             activityLogIndex.url({
                 query: {
-                    category: next.category ?? filters.category,
-                    actor: next.actor ?? filters.actor,
+                    ...(nextCategory !== 'all'
+                        ? { category: nextCategory }
+                        : {}),
+                    ...(nextActor !== 'all' ? { actor: nextActor } : {}),
+                    ...(nextPerPage !== 10 ? { per_page: nextPerPage } : {}),
                 },
             }),
             {},
@@ -86,37 +121,93 @@ export default function ActivityLogIndex({
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.category !== 'all') {
+        activeFilterChips.push({
+            key: 'category',
+            label: 'Category',
+            value:
+                CATEGORY_OPTIONS.find((c) => c.value === filters.category)
+                    ?.label ?? filters.category,
+            onRemove: () => applyFilter({ category: 'all' }),
+        });
+    }
+    if (filters.actor !== 'all') {
+        activeFilterChips.push({
+            key: 'actor',
+            label: 'Actor',
+            value:
+                filters.actor === 'anonymous'
+                    ? 'Public Intake'
+                    : (actors.find((a) => a.id === filters.actor)?.name ??
+                      filters.actor),
+            onRemove: () => applyFilter({ actor: 'all' }),
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printActivityLog.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : {
+                      ...(filters.category !== 'all'
+                          ? { category: filters.category }
+                          : {}),
+                      ...(filters.actor !== 'all'
+                          ? { actor: filters.actor }
+                          : {}),
+                  },
+        });
 
     return (
         <>
             <Head title="Activity Log" />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                    <div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                            Activity Log
-                        </h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">
-                            Org-scoped audit trail in {timezone}. Sensitive
-                            intake answers, raw signatures, and invite tokens
-                            are never logged.
-                        </p>
-                    </div>
+                <div>
+                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                        Activity Log
+                    </h1>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                        Org-scoped audit trail in {timezone}. Sensitive intake
+                        answers, raw signatures, and invite tokens are never
+                        logged.
+                    </p>
+                </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:w-auto sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5 sm:min-w-44">
-                            <Label htmlFor="activity-category">Category</Label>
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={activityIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
+                        >
                             <Select
                                 value={filters.category}
                                 onValueChange={(value) =>
                                     applyFilter({ category: value })
                                 }
                             >
-                                <SelectTrigger id="activity-category">
+                                <SelectTrigger
+                                    id="activity-category"
+                                    className="h-9 w-[170px]"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -130,17 +221,17 @@ export default function ActivityLogIndex({
                                     ))}
                                 </SelectContent>
                             </Select>
-                        </div>
 
-                        <div className="flex flex-col gap-1.5 sm:min-w-44">
-                            <Label htmlFor="activity-actor">Actor</Label>
                             <Select
                                 value={filters.actor}
                                 onValueChange={(value) =>
                                     applyFilter({ actor: value })
                                 }
                             >
-                                <SelectTrigger id="activity-actor">
+                                <SelectTrigger
+                                    id="activity-actor"
+                                    className="h-9 w-[180px]"
+                                >
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -160,9 +251,17 @@ export default function ActivityLogIndex({
                                     ))}
                                 </SelectContent>
                             </Select>
-                        </div>
-                    </div>
-                </div>
+                        </TableFilterBar>
+
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={activities.total}
+                            onClearAll={() =>
+                                applyFilter({ category: 'all', actor: 'all' })
+                            }
+                        />
+                    </CardContent>
+                </Card>
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
@@ -184,15 +283,38 @@ export default function ActivityLogIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all activity entries on page"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Timestamp
                                             </th>
-                                            <th className="px-4 py-3">Actor</th>
-                                            <th className="px-4 py-3">Event</th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
+                                                Actor
+                                            </th>
+                                            <th className={headPaddingClass}>
+                                                Event
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Subject
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Details
                                             </th>
                                         </tr>
@@ -203,13 +325,34 @@ export default function ActivityLogIndex({
                                                 key={entry.id}
                                                 className="align-top"
                                             >
-                                                <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                                <td className={cellPaddingClass}>
+                                                    <Checkbox
+                                                        checked={isSelected(
+                                                            entry.id,
+                                                        )}
+                                                        onCheckedChange={(
+                                                            checked,
+                                                        ) =>
+                                                            toggleRow(
+                                                                entry.id,
+                                                                checked ===
+                                                                    true,
+                                                            )
+                                                        }
+                                                        aria-label={`Select activity ${entry.id}`}
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                >
                                                     {entry.timestampLocal}
                                                 </td>
-                                                <td className="px-4 py-3 font-medium whitespace-nowrap text-foreground">
+                                                <td
+                                                    className={`${cellPaddingClass} font-medium whitespace-nowrap text-foreground`}
+                                                >
                                                     {entry.actorName}
                                                 </td>
-                                                <td className="px-4 py-3">
+                                                <td className={cellPaddingClass}>
                                                     <div className="flex flex-wrap items-center gap-1.5">
                                                         <Badge variant="outline">
                                                             {entry.category}
@@ -219,10 +362,14 @@ export default function ActivityLogIndex({
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                >
                                                     {entry.subjectLabel}
                                                 </td>
-                                                <td className="max-w-sm px-4 py-3 text-xs break-words text-muted-foreground">
+                                                <td
+                                                    className={`max-w-sm ${cellPaddingClass} text-xs break-words text-muted-foreground`}
+                                                >
                                                     {entry.details ?? '—'}
                                                 </td>
                                             </tr>
@@ -231,59 +378,27 @@ export default function ActivityLogIndex({
                                 </table>
                             </div>
                         )}
+                    <TablePaginationBar
+                        currentPage={activities.currentPage}
+                        lastPage={activities.lastPage}
+                        total={activities.total}
+                        from={activities.from}
+                        to={activities.to}
+                        perPage={filters.perPage ?? 10}
+                        onPerPageChange={(perPage) =>
+                            applyFilter({ per_page: perPage })
+                        }
+                        onPageChange={(url) => {
+                            if (url) {
+                                router.visit(url, { preserveScroll: true });
+                            }
+                        }}
+                        prevPageUrl={activities.prevPageUrl}
+                        nextPageUrl={activities.nextPageUrl}
+                        itemLabel="entries"
+                    />
                     </CardContent>
                 </Card>
-
-                {activities.total > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                            Showing {activities.from ?? 0}–{activities.to ?? 0}{' '}
-                            of {activities.total} entries
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                            {activities.prevPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={activities.prevPageUrl}
-                                        preserveScroll
-                                    >
-                                        Previous
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Previous
-                                </Button>
-                            )}
-
-                            {activities.nextPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={activities.nextPageUrl}
-                                        preserveScroll
-                                    >
-                                        Next
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Next
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
             </div>
         </>
     );

@@ -10,6 +10,7 @@ use App\Models\Client;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -392,5 +393,120 @@ class AppointmentController extends Controller
         ]);
 
         return back();
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Appointment::class, $organization]);
+
+        $validated = $request->validate([
+            'view' => ['nullable', Rule::in(self::VIEWS)],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
+            'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $nowLocal = CarbonImmutable::now($timezone);
+        $todayDateLocal = $nowLocal->format('Y-m-d');
+        $view = is_string($validated['view'] ?? null) ? $validated['view'] : 'day';
+        $anchorDateStr = is_string($validated['date'] ?? null) ? $validated['date'] : $todayDateLocal;
+        $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
+            ?? $nowLocal->startOfDay();
+        $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
+        $bookingType = is_string($validated['booking_type'] ?? null) ? $validated['booking_type'] : 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $ids = TablePagination::parseSelectedIds($request);
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        $query = Appointment::query();
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($view === 'week') {
+                $periodStartLocal = $anchorLocal->startOfWeek();
+                $periodEndLocal = $anchorLocal->endOfWeek();
+            } else {
+                $periodStartLocal = $anchorLocal->startOfDay();
+                $periodEndLocal = $anchorLocal->endOfDay();
+            }
+
+            $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+
+            if ($bookingType !== 'all') {
+                $query->where('booking_type', $bookingType);
+            }
+
+            if ($search !== '') {
+                $escaped = addcslashes($search, '%_\\');
+                $like = '%'.$escaped.'%';
+                $query->where(function (Builder $subQuery) use ($like): void {
+                    $subQuery->where('client_name', 'ilike', $like)
+                        ->orWhere('client_phone', 'ilike', $like)
+                        ->orWhere('title', 'ilike', $like);
+                });
+            }
+        }
+
+        $items = $query
+            ->orderBy('scheduled_start_at')
+            ->orderBy('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static function (Appointment $appointment) use ($timezone): array {
+            $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
+            $endLocal = $appointment->scheduled_end_at->setTimezone($timezone);
+
+            return [
+                'when' => $startLocal->format('M j, Y g:i A').' – '.$endLocal->format('g:i A'),
+                'client' => $appointment->client_name,
+                'phone' => $appointment->client_phone,
+                'title' => $appointment->title,
+                'type' => $appointment->booking_type === Appointment::BOOKING_WALK_IN ? 'Walk-In' : 'Scheduled',
+                'status' => ucfirst(str_replace('_', ' ', $appointment->status)),
+            ];
+        })->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            $activeFilters[] = ['label' => 'View', 'value' => ucfirst($view).' ('.$anchorLocal->format('M j, Y').')'];
+            if ($status !== 'all') {
+                $activeFilters[] = ['label' => 'Status', 'value' => ucfirst(str_replace('_', ' ', $status))];
+            }
+            if ($bookingType !== 'all') {
+                $activeFilters[] = ['label' => 'Type', 'value' => $bookingType === Appointment::BOOKING_WALK_IN ? 'Walk-In' : 'Scheduled'];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: 'Appointments',
+            columns: [
+                ['key' => 'when', 'label' => 'Date & Time'],
+                ['key' => 'client', 'label' => $labels['client']],
+                ['key' => 'phone', 'label' => 'Phone'],
+                ['key' => 'title', 'label' => 'Service / Title'],
+                ['key' => 'type', 'label' => 'Type'],
+                ['key' => 'status', 'label' => 'Status'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.appointments.index'),
+            truncated: $truncated,
+        ));
     }
 }

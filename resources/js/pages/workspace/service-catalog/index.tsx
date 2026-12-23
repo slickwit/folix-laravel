@@ -12,13 +12,24 @@ import {
 import { useEffect, useState } from 'react';
 import {
     index as serviceCatalogIndex,
+    print as printServiceCatalog,
     store as storeCatalogItem,
     toggle as toggleCatalogItem,
     update as updateCatalogItem,
 } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -174,12 +185,32 @@ export default function ServiceCatalogIndex({
         return query;
     };
 
-    const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        router.get(serviceCatalogIndex.url({ query: buildQuery() }), {}, {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const itemIds = items.map((item) => item.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(itemIds);
+
+    const visitWithFilters = (
+        overrides?: Partial<{
+            status: CatalogStatus;
+            category: string;
+            search: string;
+        }>,
+    ) => {
+        router.get(serviceCatalogIndex.url({ query: buildQuery(overrides) }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
@@ -187,20 +218,60 @@ export default function ServiceCatalogIndex({
         setSearchInput('');
         setCategoryInput('all');
         router.get(
-            serviceCatalogIndex.url({
-                query:
-                    filters.status !== 'active'
-                        ? { status: filters.status }
-                        : {},
-            }),
+            serviceCatalogIndex.url(),
             {},
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.status !== 'active') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: filters.status,
+            onRemove: () => visitWithFilters({ status: 'active' }),
+        });
+    }
+    if (filters.category !== 'all') {
+        activeFilterChips.push({
+            key: 'category',
+            label: 'Category',
+            value: filters.category,
+            onRemove: () => {
+                setCategoryInput('all');
+                visitWithFilters({ category: 'all' });
+            },
+        });
+    }
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printServiceCatalog.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({
+                      status: filters.status,
+                      category: filters.category,
+                      search: filters.search,
+                  }),
+        });
 
     const statusTabs: Array<{
         key: CatalogStatus;
@@ -274,72 +345,61 @@ export default function ServiceCatalogIndex({
                     })}
                 </div>
 
-                <Card className="py-4">
-                    <CardContent className="px-4 sm:px-5">
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px_auto] sm:items-end"
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchInput}
+                            onSearchChange={setSearchInput}
+                            onDebouncedSearch={(value) =>
+                                visitWithFilters({ search: value })
+                            }
+                            searchPlaceholder="Search by service name or category…"
+                            searchAriaLabel="Search service catalog"
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={itemIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
                         >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                    />
-                                    <Input
-                                        id="catalog-search"
-                                        type="search"
-                                        placeholder="Search by service name or category…"
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-category">
-                                    Category
-                                </Label>
-                                <Select
-                                    value={categoryInput}
-                                    onValueChange={setCategoryInput}
+                            <Select
+                                value={categoryInput}
+                                onValueChange={(value) => {
+                                    setCategoryInput(value);
+                                    visitWithFilters({ category: value });
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="catalog-category"
+                                    className="h-9 w-[180px]"
                                 >
-                                    <SelectTrigger id="catalog-category">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            All categories
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All categories
+                                    </SelectItem>
+                                    {categories.map((cat) => (
+                                        <SelectItem key={cat} value={cat}>
+                                            {cat}
                                         </SelectItem>
-                                        {categories.map((cat) => (
-                                            <SelectItem key={cat} value={cat}>
-                                                {cat}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </TableFilterBar>
 
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveSearchOrCategory && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={items.length}
+                            onClearAll={clearFilters}
+                        />
                     </CardContent>
                 </Card>
 
@@ -368,23 +428,46 @@ export default function ServiceCatalogIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all catalog items"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Service Name
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Category
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Duration
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Default Price
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Status
                                             </th>
                                             {canManage && (
-                                                <th className="px-4 py-3 text-right">
+                                                <th
+                                                    className={`${headPaddingClass} text-right`}
+                                                >
                                                     Actions
                                                 </th>
                                             )}
@@ -400,19 +483,40 @@ export default function ServiceCatalogIndex({
                                                     key={item.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className="px-4 py-3">
-                                                        <p className="font-medium text-foreground">
-                                                            {item.name}
-                                                        </p>
-                                                        {item.description && (
-                                                            <p className="mt-0.5 line-clamp-1 max-w-md text-xs text-muted-foreground">
-                                                                {
-                                                                    item.description
-                                                                }
-                                                            </p>
-                                                        )}
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                item.id,
+                                                            )}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    item.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
+                                                            }
+                                                            aria-label={`Select ${item.name}`}
+                                                        />
                                                     </td>
-                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {item.name}
+                                                            </span>
+                                                            {item.description && (
+                                                                <span className="line-clamp-1 max-w-md text-xs text-muted-foreground">
+                                                                    {
+                                                                        item.description
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
                                                         {item.category ? (
                                                             <Badge variant="outline">
                                                                 {item.category}
@@ -505,6 +609,11 @@ export default function ServiceCatalogIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                            total={items.length}
+                            showPagination={false}
+                            itemLabel="services"
+                        />
                     </CardContent>
                 </Card>
             </div>

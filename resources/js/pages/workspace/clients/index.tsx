@@ -21,13 +21,24 @@ import {
 } from '@/actions/App/Http/Controllers/Workspace/ClientArchiveController';
 import {
     index as clientsIndex,
+    print as printClients,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -54,6 +65,7 @@ type ClientsIndexProps = {
         search: string;
         status: 'active' | 'archived' | 'all';
         balance: 'all' | 'with_balance';
+        perPage?: number;
     };
     counts: {
         active: number;
@@ -103,7 +115,19 @@ export default function ClientsIndex({
     const [isArchiving, setIsArchiving] = useState(false);
     const [copiedLink, setCopiedLink] = useState(false);
     const [qrOpen, setQrOpen] = useState(false);
-    const isFirstRender = useRef(true);
+    const [isFetching, setIsFetching] = useState(false);
+
+    const { isDense } = useTableDensity();
+    const clientIds = clients.data.map((c) => c.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(clientIds);
 
     useEffect(() => {
         setLayoutProps({
@@ -120,79 +144,90 @@ export default function ClientsIndex({
         setSearchText(filters.search);
     }, [filters.search]);
 
-    useEffect(() => {
-        if (isFirstRender.current) {
-            isFirstRender.current = false;
-            return;
-        }
-
-        const trimmed = searchText.trim();
-
-        if (trimmed === filters.search) {
-            return;
-        }
-
-        const timer = window.setTimeout(() => {
-            router.get(
-                clientsIndex.url(),
-                {
-                    ...(trimmed !== '' ? { search: trimmed } : {}),
-                    ...(filters.status !== 'active'
-                        ? { status: filters.status }
-                        : {}),
-                },
-                {
-                    preserveState: true,
-                    preserveScroll: true,
-                    replace: true,
-                },
-            );
-        }, 280);
-
-        return () => window.clearTimeout(timer);
-    }, [searchText, filters.search, filters.status]);
-
-    const applyStatusFilter = (nextStatus: 'active' | 'archived' | 'all') => {
-        const trimmed = searchText.trim();
+    const visitClients = (overrides: {
+        search?: string;
+        status?: 'active' | 'archived' | 'all';
+        balance?: 'all' | 'with_balance';
+        perPage?: number;
+    }) => {
+        const nextSearch = (overrides.search ?? searchText).trim();
+        const nextStatus = overrides.status ?? filters.status;
+        const nextBalance = overrides.balance ?? filters.balance;
+        const nextPerPage = overrides.perPage ?? filters.perPage ?? 10;
 
         router.get(
             clientsIndex.url(),
             {
-                ...(trimmed !== '' ? { search: trimmed } : {}),
+                ...(nextSearch !== '' ? { search: nextSearch } : {}),
                 ...(nextStatus !== 'active' ? { status: nextStatus } : {}),
-                ...(filters.balance === 'with_balance'
-                    ? { balance: 'with_balance' }
-                    : {}),
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
-    };
-
-    const applyBalanceFilter = (nextBalance: 'all' | 'with_balance') => {
-        const trimmed = searchText.trim();
-
-        router.get(
-            clientsIndex.url(),
-            {
-                ...(trimmed !== '' ? { search: trimmed } : {}),
-                ...(filters.status !== 'active'
-                    ? { status: filters.status }
-                    : {}),
                 ...(nextBalance === 'with_balance'
                     ? { balance: 'with_balance' }
                     : {}),
+                ...(nextPerPage !== 10 ? { per_page: nextPerPage } : {}),
             },
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const applyStatusFilter = (nextStatus: 'active' | 'archived' | 'all') => {
+        visitClients({ status: nextStatus });
+    };
+
+    const applyBalanceFilter = (nextBalance: 'all' | 'with_balance') => {
+        visitClients({ balance: nextBalance });
+    };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchText('');
+                visitClients({ search: '' });
+            },
+        });
+    }
+    if (filters.status !== 'active') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: filters.status === 'archived' ? 'Archived' : 'All',
+            onRemove: () => visitClients({ status: 'active' }),
+        });
+    }
+    if (filters.balance === 'with_balance') {
+        activeFilterChips.push({
+            key: 'balance',
+            label: 'Balance',
+            value: 'With Balance',
+            onRemove: () => visitClients({ balance: 'all' }),
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printClients.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : {
+                      ...(filters.search !== ''
+                          ? { search: filters.search }
+                          : {}),
+                      ...(filters.status !== 'active'
+                          ? { status: filters.status }
+                          : {}),
+                      ...(filters.balance === 'with_balance'
+                          ? { balance: 'with_balance' }
+                          : {}),
+                  },
+        });
 
     const handleCopyIntakeLink = async () => {
         if (!publicIntakeUrl || !navigator.clipboard) {
@@ -468,44 +503,29 @@ export default function ClientsIndex({
                     )}
 
                 <Card className="gap-0 py-0">
-                    <div className="flex flex-col justify-between gap-3 border-b p-4 sm:flex-row sm:items-center sm:px-5">
-                        <div className="relative flex-1 sm:max-w-md">
-                            <label
-                                htmlFor="directory-search"
-                                className="sr-only"
-                            >
-                                Search {labels.clients.toLowerCase()} by name or
-                                phone
-                            </label>
-                            <Search
-                                aria-hidden="true"
-                                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            />
-                            <Input
-                                id="directory-search"
-                                name="search"
-                                type="search"
-                                autoComplete="off"
-                                placeholder="Search by name or phone number…"
-                                value={searchText}
-                                onChange={(event) =>
-                                    setSearchText(event.target.value)
-                                }
-                                className="h-10 pr-9 pl-9"
-                            />
-                            {searchText !== '' && (
-                                <button
-                                    type="button"
-                                    aria-label="Clear search"
-                                    onClick={() => setSearchText('')}
-                                    className="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                >
-                                    <X aria-hidden="true" className="size-4" />
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative flex flex-col gap-3 border-b p-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchText}
+                            onSearchChange={setSearchText}
+                            onDebouncedSearch={(value) =>
+                                visitClients({ search: value })
+                            }
+                            searchPlaceholder="Search by name or phone number…"
+                            searchAriaLabel={`Search ${labels.clients.toLowerCase()} by name or phone`}
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={clientIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
+                        >
                             <div
                                 role="group"
                                 aria-label={`Filter ${labels.clients.toLowerCase()} by balance`}
@@ -576,7 +596,45 @@ export default function ClientsIndex({
                                     );
                                 })}
                             </div>
-                        </div>
+                        </TableFilterBar>
+
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={clients.total}
+                            onClearAll={() => {
+                                setSearchText('');
+                                visitClients({
+                                    search: '',
+                                    status: 'active',
+                                    balance: 'all',
+                                });
+                            }}
+                        />
+
+                        {clients.data.length > 0 && (
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                <Checkbox
+                                    id="clients-select-all"
+                                    checked={
+                                        allSelected
+                                            ? true
+                                            : someSelected
+                                              ? 'indeterminate'
+                                              : false
+                                    }
+                                    onCheckedChange={(checked) =>
+                                        toggleAll(checked === true)
+                                    }
+                                    aria-label="Select all on page"
+                                />
+                                <label htmlFor="clients-select-all">
+                                    Select all on page
+                                    {selectedIds.length > 0
+                                        ? ` (${selectedIds.length} selected)`
+                                        : ''}
+                                </label>
+                            </div>
+                        )}
                     </div>
 
                     {clients.data.length === 0 ? (
@@ -599,13 +657,29 @@ export default function ClientsIndex({
                             {clients.data.map((client) => (
                                 <li
                                     key={client.id}
-                                    className="flex flex-col justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:px-5"
+                                    className={`flex flex-col justify-between gap-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center ${
+                                        isDense
+                                            ? 'px-3 py-2 sm:px-4'
+                                            : 'px-4 py-3.5 sm:px-5'
+                                    }`}
                                 >
-                                    <Link
-                                        href={showClient.url(client.id)}
-                                        prefetch
-                                        className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    >
+                                    <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                                        <Checkbox
+                                            checked={isSelected(client.id)}
+                                            onCheckedChange={(checked) =>
+                                                toggleRow(
+                                                    client.id,
+                                                    checked === true,
+                                                )
+                                            }
+                                            aria-label={`Select ${client.displayName}`}
+                                            className="mt-1 sm:mt-0"
+                                        />
+                                        <Link
+                                            href={showClient.url(client.id)}
+                                            prefetch
+                                            className="flex min-w-0 flex-1 flex-col gap-1 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="truncate text-sm font-semibold text-foreground sm:text-base">
                                                 {client.displayName}
@@ -676,7 +750,8 @@ export default function ClientsIndex({
                                                 variant="compact"
                                             />
                                         )}
-                                    </Link>
+                                        </Link>
+                                    </div>
 
                                     <div className="flex shrink-0 items-center justify-end gap-2">
                                         {client.isArchived ? (
@@ -725,56 +800,25 @@ export default function ClientsIndex({
                         </ul>
                     )}
 
-                    {clients.lastPage > 1 && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3.5 sm:px-5">
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                                Showing {clients.from ?? 0}–{clients.to ?? 0} of{' '}
-                                {clients.total}
-                            </p>
-
-                            <div className="flex items-center gap-2">
-                                {clients.prevPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={clients.prevPageUrl}
-                                            preserveScroll
-                                        >
-                                            Previous
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled
-                                    >
-                                        Previous
-                                    </Button>
-                                )}
-
-                                {clients.nextPageUrl ? (
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={clients.nextPageUrl}
-                                            preserveScroll
-                                        >
-                                            Next
-                                        </Link>
-                                    </Button>
-                                ) : (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        disabled
-                                    >
-                                        Next
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    <TablePaginationBar
+                        currentPage={clients.currentPage}
+                        lastPage={clients.lastPage}
+                        total={clients.total}
+                        from={clients.from}
+                        to={clients.to}
+                        perPage={filters.perPage ?? 10}
+                        onPerPageChange={(perPage) =>
+                            visitClients({ perPage })
+                        }
+                        onPageChange={(url) => {
+                            if (url) {
+                                router.visit(url, { preserveScroll: true });
+                            }
+                        }}
+                        prevPageUrl={clients.prevPageUrl}
+                        nextPageUrl={clients.nextPageUrl}
+                        itemLabel={labels.clients.toLowerCase()}
+                    />
                 </Card>
             </div>
 

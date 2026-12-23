@@ -19,6 +19,7 @@ use App\Support\BillingBalance;
 use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\PaymentPresenter;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,7 +33,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ClientController extends Controller
 {
-    private const PER_PAGE = 12;
+    private const PER_PAGE = 10;
 
     public function index(Request $request, WorkspaceOrganization $workspace): Response
     {
@@ -42,6 +43,7 @@ class ClientController extends Controller
         $status = in_array($rawStatus, ['active', 'archived', 'all'], true) ? $rawStatus : 'active';
         $rawBalance = $request->string('balance')->toString();
         $balance = in_array($rawBalance, ['all', 'with_balance'], true) ? $rawBalance : 'all';
+        $perPage = TablePagination::resolvePerPage($request, self::PER_PAGE);
 
         $counts = [
             'active' => Client::query()->whereNull('archived_at')->count(),
@@ -80,7 +82,7 @@ class ClientController extends Controller
         $paginator = $clientsQuery
             ->orderBy('display_name')
             ->orderBy('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate($perPage)
             ->withQueryString();
 
         $pageClientIds = $paginator->getCollection()->pluck('id')->all();
@@ -137,6 +139,7 @@ class ClientController extends Controller
                 'search' => $search,
                 'status' => $status,
                 'balance' => $balance,
+                'perPage' => $perPage,
             ],
             'counts' => $counts,
             'currency' => $organization->default_currency ?? 'PHP',
@@ -628,5 +631,121 @@ class ClientController extends Controller
                 ])->values()->all()
                 : [],
         ];
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        abort_unless($request->user()?->can(WorkspacePermission::ClientsManage->value), 403);
+
+        $search = trim($request->string('search')->toString());
+        $rawStatus = $request->string('status')->toString();
+        $status = in_array($rawStatus, ['active', 'archived', 'all'], true) ? $rawStatus : 'active';
+        $rawBalance = $request->string('balance')->toString();
+        $balance = in_array($rawBalance, ['all', 'with_balance'], true) ? $rawBalance : 'all';
+        $ids = TablePagination::parseSelectedIds($request);
+        $currency = $organization->default_currency ?? 'PHP';
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        $query = Client::query()->withCount('serviceRecords');
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($status === 'active') {
+                $query->whereNull('archived_at');
+            } elseif ($status === 'archived') {
+                $query->whereNotNull('archived_at');
+            }
+
+            if ($balance === 'with_balance') {
+                $query->whereExists(function ($subQuery) use ($organization): void {
+                    $subQuery->selectRaw('1')
+                        ->from('service_records')
+                        ->whereColumn('service_records.client_id', 'clients.id')
+                        ->where('service_records.organization_id', $organization->id)
+                        ->where('service_records.billed_amount_minor', '>', 0)
+                        ->whereRaw(
+                            'service_records.billed_amount_minor > coalesce((select sum(p.amount_minor) from payments p where p.organization_id = service_records.organization_id and p.service_record_id = service_records.id and p.status = ?), 0)',
+                            [Payment::STATUS_CONFIRMED],
+                        );
+                });
+            }
+
+            if ($search !== '') {
+                $this->applySearch($query, $search);
+            }
+        }
+
+        $items = $query
+            ->orderBy('display_name')
+            ->orderBy('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $items = $items->take(TablePagination::PRINT_CAP);
+        $clientIds = $items->pluck('id')->all();
+        /** @var array<string, int> $clientBalances */
+        $clientBalances = [];
+
+        if ($clientIds !== []) {
+            $billedRecords = ServiceRecord::query()
+                ->whereIn('client_id', $clientIds)
+                ->where('billed_amount_minor', '>', 0)
+                ->withSum(['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+                ->get(['id', 'client_id', 'billed_amount_minor']);
+
+            foreach ($billedRecords as $billedRecord) {
+                $confirmedMinor = (int) ($billedRecord->getAttribute('confirmed_paid_minor') ?? 0);
+                $remainingMinor = max(0, ((int) $billedRecord->billed_amount_minor) - $confirmedMinor);
+                $clientBalances[$billedRecord->client_id] = ($clientBalances[$billedRecord->client_id] ?? 0) + $remainingMinor;
+            }
+        }
+
+        $rows = $items->map(static function (Client $client) use ($clientBalances, $currency): array {
+            $balanceMinor = $clientBalances[$client->id] ?? 0;
+
+            return [
+                'name' => $client->display_name,
+                'phone' => $client->phone,
+                'email' => $client->email,
+                'visits' => (string) $client->getAttribute('service_records_count'),
+                'balance' => $balanceMinor > 0 ? $currency.' '.number_format($balanceMinor / 100, 2) : '—',
+                'status' => $client->archived_at !== null ? 'Archived' : 'Active',
+            ];
+        })->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($status !== 'active') {
+                $activeFilters[] = ['label' => 'Status', 'value' => ucfirst($status)];
+            }
+            if ($balance !== 'all') {
+                $activeFilters[] = ['label' => 'Balance', 'value' => 'With Balance'];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: $labels['clients'],
+            columns: [
+                ['key' => 'name', 'label' => $labels['client']],
+                ['key' => 'phone', 'label' => 'Phone'],
+                ['key' => 'email', 'label' => 'Email'],
+                ['key' => 'visits', 'label' => 'Visits', 'align' => 'right'],
+                ['key' => 'balance', 'label' => 'Balance Due', 'align' => 'right'],
+                ['key' => 'status', 'label' => 'Status'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.clients.index'),
+            truncated: $truncated,
+        ));
     }
 }

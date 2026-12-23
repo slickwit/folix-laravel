@@ -13,7 +13,7 @@ export default function AppSidebarLayout({
             <AppSidebar />
             <AppContent variant="sidebar" className="min-w-0 overflow-x-clip">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
-                <div className="folix-content-width flex flex-1 flex-col">
+                <div className="folix-content-width flex flex-1 flex-col pb-16 sm:pb-20">
                     {children}
                 </div>
             </AppContent>

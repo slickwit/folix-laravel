@@ -162,11 +162,11 @@ class CheckInsAndFollowUpsPagesTest extends TestCase
         });
 
         $this->actingAs($owner)
-            ->get(route('workspace.check-ins.index', ['page' => 2]))
+            ->get(route('workspace.check-ins.index', ['page' => 3]))
             ->assertOk()
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
-                    ->where('submissions.currentPage', 2)
+                    ->where('submissions.currentPage', 3)
                     ->where('submissions.total', 23)
                     ->has('submissions.data', 3),
             );

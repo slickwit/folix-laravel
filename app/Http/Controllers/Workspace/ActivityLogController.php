@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\User;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +42,7 @@ class ActivityLogController extends Controller
         $actor = $validated['actor'] ?? 'all';
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $defaultCurrency = $organization->default_currency ?? 'PHP';
+        $perPage = TablePagination::resolvePerPage($request, 10);
 
         $query = Activity::query()->with('causer');
 
@@ -58,7 +60,7 @@ class ActivityLogController extends Controller
         $paginator = $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(25)
+            ->paginate($perPage)
             ->withQueryString();
 
         $actors = $organization->users()
@@ -75,6 +77,7 @@ class ActivityLogController extends Controller
             'filters' => [
                 'category' => $category,
                 'actor' => $actor,
+                'perPage' => $perPage,
             ],
             'actors' => $actors,
             'timezone' => $timezone,
@@ -181,5 +184,84 @@ class ActivityLogController extends Controller
         $prefix = $currency === 'PHP' ? '₱' : $currency.' ';
 
         return $prefix.number_format($amountMinor / 100, 2, '.', ',');
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewActivityLog', $organization);
+
+        $validated = $request->validate([
+            'category' => ['nullable', Rule::in(self::CATEGORIES)],
+            'actor' => ['nullable', 'string', 'max:36'],
+        ]);
+
+        $category = $validated['category'] ?? 'all';
+        $actor = $validated['actor'] ?? 'all';
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $defaultCurrency = $organization->default_currency ?? 'PHP';
+        $ids = TablePagination::parseSelectedIds($request);
+
+        $query = Activity::query()->with('causer');
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($category !== 'all') {
+                $query->where('log_name', $category);
+            }
+
+            if ($actor === 'anonymous') {
+                $query->whereNull('causer_id');
+            } elseif ($actor !== 'all' && $actor !== '') {
+                $query->where('causer_type', (new User)->getMorphClass())
+                    ->where('causer_id', $actor);
+            }
+        }
+
+        $items = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static fn (Activity $activity): array => [
+            'timestamp' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
+            'actor' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
+            'category' => $activity->log_name ?? 'default',
+            'description' => $activity->description,
+            'subject' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
+            'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
+        ])->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($category !== 'all') {
+                $activeFilters[] = ['label' => 'Category', 'value' => ucfirst($category)];
+            }
+            if ($actor !== 'all') {
+                $activeFilters[] = ['label' => 'Actor', 'value' => $actor === 'anonymous' ? 'Public Intake' : $actor];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: 'Activity Log',
+            columns: [
+                ['key' => 'timestamp', 'label' => 'Timestamp'],
+                ['key' => 'actor', 'label' => 'Actor'],
+                ['key' => 'category', 'label' => 'Category'],
+                ['key' => 'description', 'label' => 'Event'],
+                ['key' => 'subject', 'label' => 'Subject'],
+                ['key' => 'details', 'label' => 'Details'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.activity-log.index'),
+            truncated: $truncated,
+        ));
     }
 }

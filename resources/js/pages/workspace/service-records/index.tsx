@@ -5,18 +5,32 @@ import {
     index as clientsIndex,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
-import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import {
+    index as serviceRecordsIndex,
+    print as printServiceRecords,
+} from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import { show as printServiceRecord } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordPrintController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { DentalServiceRecordBadge } from '@/components/modules/dental/dental-service-record-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import type { MetadataMap } from '@/types';
 
@@ -51,6 +65,7 @@ type ServiceRecordsIndexProps = {
         date_from: string;
         date_to: string;
         follow_up: FollowUpFilter;
+        perPage?: number;
     };
     counts: {
         all: number;
@@ -130,16 +145,56 @@ export default function ServiceRecordsIndex({
         if (nextDateTo !== '') {
             query.date_to = nextDateTo;
         }
+        const nextPerPage = filters.perPage ?? 10;
+        if (nextPerPage !== 10) {
+            query.per_page = nextPerPage;
+        }
 
         return query;
     };
 
-    const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        router.get(serviceRecordsIndex.url({ query: buildQuery() }), {}, {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const recordIds = records.data.map((r) => r.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(recordIds);
+
+    const visitWithFilters = (
+        overrides?: Partial<{
+            follow_up: FollowUpFilter;
+            search: string;
+            date_from: string;
+            date_to: string;
+            per_page: number;
+        }>,
+    ) => {
+        const query = buildQuery({
+            follow_up: overrides?.follow_up,
+            search: overrides?.search,
+            date_from: overrides?.date_from,
+            date_to: overrides?.date_to,
+        });
+        if (overrides?.per_page !== undefined) {
+            if (overrides.per_page !== 10) {
+                query.per_page = overrides.per_page;
+            } else {
+                delete query.per_page;
+            }
+        }
+
+        router.get(serviceRecordsIndex.url({ query }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
@@ -148,20 +203,67 @@ export default function ServiceRecordsIndex({
         setDateFromInput('');
         setDateToInput('');
         router.get(
-            serviceRecordsIndex.url({
-                query:
-                    filters.follow_up !== 'all'
-                        ? { follow_up: filters.follow_up }
-                        : {},
-            }),
+            serviceRecordsIndex.url(),
             {},
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.follow_up !== 'all') {
+        activeFilterChips.push({
+            key: 'follow_up',
+            label: 'Follow-Up',
+            value:
+                filters.follow_up === 'open'
+                    ? 'Has Open Follow-Up'
+                    : filters.follow_up === 'completed'
+                      ? 'Completed'
+                      : 'No Follow-Up',
+            onRemove: () => visitWithFilters({ follow_up: 'all' }),
+        });
+    }
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+    if (filters.date_from !== '' || filters.date_to !== '') {
+        activeFilterChips.push({
+            key: 'dates',
+            label: 'Dates',
+            value: `${filters.date_from || '…'} to ${filters.date_to || '…'}`,
+            onRemove: () => {
+                setDateFromInput('');
+                setDateToInput('');
+                visitWithFilters({ date_from: '', date_to: '' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printServiceRecords.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({
+                      follow_up: filters.follow_up,
+                      search: filters.search,
+                      date_from: filters.date_from,
+                      date_to: filters.date_to,
+                  }),
+        });
 
     const tabs: Array<{ key: FollowUpFilter; label: string; count: number }> = [
         { key: 'all', label: 'All', count: counts.all },
@@ -229,72 +331,62 @@ export default function ServiceRecordsIndex({
                     })}
                 </div>
 
-                <Card className="py-4">
-                    <CardContent className="px-4 sm:px-5">
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_160px_auto] sm:items-end"
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchInput}
+                            onSearchChange={setSearchInput}
+                            onDebouncedSearch={(value) =>
+                                visitWithFilters({ search: value })
+                            }
+                            searchPlaceholder={`Search by ${labels.client.toLowerCase()} name, phone, or notes…`}
+                            searchAriaLabel={`Search ${labels.serviceRecords.toLowerCase()}`}
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={recordIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
                         >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="sr-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                    />
-                                    <Input
-                                        id="sr-search"
-                                        type="search"
-                                        placeholder={`Search by ${labels.client.toLowerCase()} name, phone, or notes…`}
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
+                            <Input
+                                id="sr-date-from"
+                                type="date"
+                                aria-label="From date"
+                                value={dateFromInput}
+                                onChange={(event) => {
+                                    const next = event.target.value;
+                                    setDateFromInput(next);
+                                    visitWithFilters({ date_from: next });
+                                }}
+                                className="h-9 w-[150px]"
+                            />
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="sr-date-from">From</Label>
-                                <Input
-                                    id="sr-date-from"
-                                    type="date"
-                                    value={dateFromInput}
-                                    onChange={(event) =>
-                                        setDateFromInput(event.target.value)
-                                    }
-                                />
-                            </div>
+                            <Input
+                                id="sr-date-to"
+                                type="date"
+                                aria-label="To date"
+                                value={dateToInput}
+                                onChange={(event) => {
+                                    const next = event.target.value;
+                                    setDateToInput(next);
+                                    visitWithFilters({ date_to: next });
+                                }}
+                                className="h-9 w-[150px]"
+                            />
+                        </TableFilterBar>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="sr-date-to">To</Label>
-                                <Input
-                                    id="sr-date-to"
-                                    type="date"
-                                    value={dateToInput}
-                                    onChange={(event) =>
-                                        setDateToInput(event.target.value)
-                                    }
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveSearchOrDates && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={records.total}
+                            onClearAll={clearFilters}
+                        />
                     </CardContent>
                 </Card>
 
@@ -320,22 +412,43 @@ export default function ServiceRecordsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label={`Select all ${labels.serviceRecords.toLowerCase()} on page`}
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Date / Time
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.client}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 {labels.serviceRecord}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Follow-Up
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Payment
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Actions
                                             </th>
                                         </tr>
@@ -354,43 +467,70 @@ export default function ServiceRecordsIndex({
                                                     key={record.id}
                                                     className="align-top"
                                                 >
-                                                    <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                                        <FormattedTimestamp
-                                                            iso={
-                                                                record.occurredAt
-                                                            }
-                                                        />
-                                                        {record.recordedByName && (
-                                                            <p className="mt-0.5 text-[11px]">
-                                                                {
-                                                                    record.recordedByName
-                                                                }
-                                                            </p>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <Link
-                                                            href={showClient.url(
-                                                                record.clientId,
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                record.id,
                                                             )}
-                                                            prefetch
-                                                            className="font-medium text-foreground underline-offset-4 hover:underline"
-                                                        >
-                                                            {record.clientName}
-                                                        </Link>
-                                                        {record.clientPhone && (
-                                                            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                                                                <Phone
-                                                                    aria-hidden="true"
-                                                                    className="size-3"
-                                                                />
-                                                                {
-                                                                    record.clientPhone
-                                                                }
-                                                            </p>
-                                                        )}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    record.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
+                                                            }
+                                                            aria-label={`Select ${record.title}`}
+                                                        />
                                                     </td>
-                                                    <td className="max-w-sm px-4 py-3">
+                                                    <td
+                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <FormattedTimestamp
+                                                                iso={
+                                                                    record.occurredAt
+                                                                }
+                                                            />
+                                                            {record.recordedByName && (
+                                                                <span className="text-[11px]">
+                                                                    {
+                                                                        record.recordedByName
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <Link
+                                                                href={showClient.url(
+                                                                    record.clientId,
+                                                                )}
+                                                                prefetch
+                                                                className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                            >
+                                                                {
+                                                                    record.clientName
+                                                                }
+                                                            </Link>
+                                                            {record.clientPhone && (
+                                                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                                                                    <Phone
+                                                                        aria-hidden="true"
+                                                                        className="size-3 shrink-0"
+                                                                    />
+                                                                    {formatPhPhoneDisplay(
+                                                                        record.clientPhone,
+                                                                    )}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={`max-w-sm ${cellPaddingClass}`}
+                                                    >
                                                         <p className="font-medium text-foreground">
                                                             {record.title}
                                                         </p>
@@ -532,60 +672,27 @@ export default function ServiceRecordsIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                            currentPage={records.currentPage}
+                            lastPage={records.lastPage}
+                            total={records.total}
+                            from={records.from}
+                            to={records.to}
+                            perPage={filters.perPage ?? records.perPage ?? 10}
+                            onPerPageChange={(perPage) =>
+                                visitWithFilters({ per_page: perPage })
+                            }
+                            onPageChange={(url) => {
+                                if (url) {
+                                    router.visit(url, { preserveScroll: true });
+                                }
+                            }}
+                            prevPageUrl={records.prevPageUrl}
+                            nextPageUrl={records.nextPageUrl}
+                            itemLabel={labels.serviceRecords.toLowerCase()}
+                        />
                     </CardContent>
                 </Card>
-
-                {records.total > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                            Showing {records.from ?? 0}–{records.to ?? 0} of{' '}
-                            {records.total}{' '}
-                            {labels.serviceRecords.toLowerCase()}
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                            {records.prevPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={records.prevPageUrl}
-                                        preserveScroll
-                                    >
-                                        Previous
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Previous
-                                </Button>
-                            )}
-
-                            {records.nextPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={records.nextPageUrl}
-                                        preserveScroll
-                                    >
-                                        Next
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Next
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
             </div>
         </>
     );

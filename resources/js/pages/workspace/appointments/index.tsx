@@ -22,12 +22,23 @@ import { useEffect, useState } from 'react';
 import {
     index as appointmentsIndex,
     linkClient as linkAppointmentClient,
+    print as printAppointments,
     store as storeAppointment,
     transition as transitionAppointment,
     update as updateAppointment,
 } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { ClientCombobox } from '@/components/client-combobox';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     formatPhPhoneDisplay,
     formatPhPhoneInput,
@@ -235,12 +246,30 @@ export default function AppointmentsIndex({
         return query;
     };
 
-    const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        router.get(appointmentsIndex.url({ query: buildQuery() }), {}, {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const appointmentIds = appointments.map((a) => a.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(appointmentIds);
+
+    const visitWithFilters = (overrides?: {
+        status?: string;
+        booking_type?: string;
+        search?: string;
+    }) => {
+        router.get(appointmentsIndex.url({ query: buildQuery(overrides) }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
@@ -260,9 +289,57 @@ export default function AppointmentsIndex({
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+    if (filters.status !== 'all') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: STATUS_META[filters.status as AppointmentStatus]?.label ?? filters.status,
+            onRemove: () => {
+                setStatusInput('all');
+                visitWithFilters({ status: 'all' });
+            },
+        });
+    }
+    if (filters.booking_type !== 'all') {
+        activeFilterChips.push({
+            key: 'booking_type',
+            label: 'Type',
+            value: filters.booking_type === 'walk_in' ? 'Walk-In' : 'Scheduled',
+            onRemove: () => {
+                setBookingTypeInput('all');
+                visitWithFilters({ booking_type: 'all' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printAppointments.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({
+                      status: filters.status,
+                      booking_type: filters.booking_type,
+                      search: filters.search,
+                  }),
+        });
 
     const openCreate = () => {
         clearErrors();
@@ -506,37 +583,40 @@ export default function AppointmentsIndex({
                             </div>
                         </div>
 
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 border-t border-dashed pt-4 sm:grid-cols-[1fr_170px_170px_auto] sm:items-end"
-                        >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                        <div className="relative space-y-3 border-t border-dashed pt-4">
+                            <TableFilterBar
+                                searchValue={searchInput}
+                                onSearchChange={setSearchInput}
+                                onDebouncedSearch={(value) =>
+                                    visitWithFilters({ search: value })
+                                }
+                                searchPlaceholder={`Search by ${labels.client.toLowerCase()}, phone, or service…`}
+                                searchAriaLabel="Search appointments"
+                                isLoading={isFetching}
+                                selectedCount={selectedIds.length}
+                                onClearSelection={clearSelection}
+                                onPrintSelected={() =>
+                                    router.visit(buildPrintUrl(selectedIds))
+                                }
+                                printMenu={
+                                    <TablePrintMenu
+                                        currentViewIds={appointmentIds}
+                                        selectedIds={selectedIds}
+                                        buildPrintUrl={buildPrintUrl}
                                     />
-                                    <Input
-                                        id="appt-search"
-                                        type="search"
-                                        placeholder={`Search by ${labels.client.toLowerCase()}, phone, or service…`}
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-status">Status</Label>
+                                }
+                            >
                                 <Select
                                     value={statusInput}
-                                    onValueChange={setStatusInput}
+                                    onValueChange={(value) => {
+                                        setStatusInput(value);
+                                        visitWithFilters({ status: value });
+                                    }}
                                 >
-                                    <SelectTrigger id="appt-status">
+                                    <SelectTrigger
+                                        id="appt-status"
+                                        className="h-9 w-[150px]"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -563,15 +643,20 @@ export default function AppointmentsIndex({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                            </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-booking-type">Type</Label>
                                 <Select
                                     value={bookingTypeInput}
-                                    onValueChange={setBookingTypeInput}
+                                    onValueChange={(value) => {
+                                        setBookingTypeInput(value);
+                                        visitWithFilters({
+                                            booking_type: value,
+                                        });
+                                    }}
                                 >
-                                    <SelectTrigger id="appt-booking-type">
+                                    <SelectTrigger
+                                        id="appt-booking-type"
+                                        className="h-9 w-[140px]"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -586,24 +671,14 @@ export default function AppointmentsIndex({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
-                            </div>
+                            </TableFilterBar>
 
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveFilters && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                            <TableActiveFilters
+                                filters={activeFilterChips}
+                                totalResults={appointments.length}
+                                onClearAll={clearFilters}
+                            />
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -631,17 +706,40 @@ export default function AppointmentsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">Time</th>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all appointments on page"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
+                                                Time
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 {labels.client}
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Service
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Status
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Actions
                                             </th>
                                         </tr>
@@ -658,72 +756,103 @@ export default function AppointmentsIndex({
                                                     key={item.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className="px-4 py-3 text-xs whitespace-nowrap tabular-nums">
-                                                        {filters.view ===
-                                                            'week' && (
-                                                            <p className="font-medium text-foreground">
-                                                                {item.dayLabel}
-                                                            </p>
-                                                        )}
-                                                        <p className="text-muted-foreground">
-                                                            {
-                                                                item.startTimeLocal
-                                                            }{' '}
-                                                            –{' '}
-                                                            {item.endTimeLocal}
-                                                        </p>
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                item.id,
+                                                            )}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    item.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
+                                                            }
+                                                            aria-label={`Select ${item.clientName}`}
+                                                        />
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            {item.clientId ? (
-                                                                <Link
-                                                                    href={showClient.url(
-                                                                        item.clientId,
-                                                                    )}
-                                                                    prefetch
-                                                                    className="font-medium text-foreground underline-offset-4 hover:underline"
-                                                                >
-                                                                    {
-                                                                        item.clientName
-                                                                    }
-                                                                </Link>
-                                                            ) : (
+                                                    <td
+                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap tabular-nums`}
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            {filters.view ===
+                                                                'week' && (
                                                                 <span className="font-medium text-foreground">
                                                                     {
-                                                                        item.clientName
+                                                                        item.dayLabel
                                                                     }
                                                                 </span>
                                                             )}
-                                                            {item.bookingType ===
-                                                                'walk_in' && (
-                                                                <Badge variant="outline">
-                                                                    Walk-In
-                                                                </Badge>
+                                                            <span className="text-muted-foreground">
+                                                                {
+                                                                    item.startTimeLocal
+                                                                }{' '}
+                                                                –{' '}
+                                                                {
+                                                                    item.endTimeLocal
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                {item.clientId ? (
+                                                                    <Link
+                                                                        href={showClient.url(
+                                                                            item.clientId,
+                                                                        )}
+                                                                        prefetch
+                                                                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                                    >
+                                                                        {
+                                                                            item.clientName
+                                                                        }
+                                                                    </Link>
+                                                                ) : (
+                                                                    <span className="font-medium text-foreground">
+                                                                        {
+                                                                            item.clientName
+                                                                        }
+                                                                    </span>
+                                                                )}
+                                                                {item.bookingType ===
+                                                                    'walk_in' && (
+                                                                    <Badge variant="outline">
+                                                                        Walk-In
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            {item.clientPhone && (
+                                                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                                                                    <Phone
+                                                                        aria-hidden="true"
+                                                                        className="size-3 shrink-0"
+                                                                    />
+                                                                    {formatPhPhoneDisplay(
+                                                                        item.clientPhone,
+                                                                    )}
+                                                                </span>
                                                             )}
                                                         </div>
-                                                        {item.clientPhone && (
-                                                            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                                                                <Phone
-                                                                    aria-hidden="true"
-                                                                    className="size-3"
-                                                                />
-                                                                {formatPhPhoneDisplay(
-                                                                    item.clientPhone,
-                                                                )}
-                                                            </p>
-                                                        )}
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <p className="font-medium text-foreground">
-                                                            {item.title}
-                                                        </p>
-                                                        {item.notes && (
-                                                            <p className="mt-0.5 line-clamp-1 max-w-xs text-xs text-muted-foreground">
-                                                                {item.notes}
-                                                            </p>
-                                                        )}
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {item.title}
+                                                            </span>
+                                                            {item.notes && (
+                                                                <span className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
+                                                                    {item.notes}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
-                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
                                                         <Badge
                                                             variant={
                                                                 statusMeta.variant
@@ -924,6 +1053,11 @@ export default function AppointmentsIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                            total={appointments.length}
+                            showPagination={false}
+                            itemLabel="appointments"
+                        />
                     </CardContent>
                 </Card>
             </div>

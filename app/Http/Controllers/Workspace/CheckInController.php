@@ -7,6 +7,7 @@ use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Support\IntakeQrCode;
 use App\Support\IntakeSubmissionPresenter;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +42,7 @@ class CheckInController extends Controller
         $dateFrom = is_string($validated['date_from'] ?? null) ? $validated['date_from'] : '';
         $dateTo = is_string($validated['date_to'] ?? null) ? $validated['date_to'] : '';
         $timezone = $organization->timezone ?: 'Asia/Manila';
+        $perPage = TablePagination::resolvePerPage($request, 10);
 
         if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
@@ -89,7 +91,7 @@ class CheckInController extends Controller
         $paginator = $query
             ->orderByDesc('submitted_at')
             ->orderByDesc('id')
-            ->paginate(20)
+            ->paginate($perPage)
             ->withQueryString();
 
         $inspectedSubmission = null;
@@ -126,6 +128,7 @@ class CheckInController extends Controller
                 'search' => $search,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
+                'perPage' => $perPage,
             ],
             'counts' => $counts,
             'timezone' => $timezone,
@@ -185,5 +188,121 @@ class CheckInController extends Controller
                 );
             }
         });
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [IntakeSubmission::class, $organization]);
+
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::in(self::STATUSES)],
+            'search' => ['nullable', 'string', 'max:120'],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $status = $validated['status'] ?? 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $dateFrom = is_string($validated['date_from'] ?? null) ? $validated['date_from'] : '';
+        $dateTo = is_string($validated['date_to'] ?? null) ? $validated['date_to'] : '';
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $ids = TablePagination::parseSelectedIds($request);
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        if ($dateFrom !== '' && $dateTo !== '' && $dateFrom > $dateTo) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        $query = IntakeSubmission::query()
+            ->with(['formVersion', 'intakeForm:id,name', 'client:id,display_name']);
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($status === 'unlinked') {
+                $query->whereNull('client_id');
+            } elseif ($status === 'linked') {
+                $query->whereNotNull('client_id');
+            }
+
+            if ($search !== '') {
+                $this->applySearch($query, $search);
+            }
+
+            if ($dateFrom !== '') {
+                $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFrom, $timezone);
+                if ($startLocal !== null) {
+                    $query->where('submitted_at', '>=', $startLocal->startOfDay()->utc());
+                }
+            }
+
+            if ($dateTo !== '') {
+                $endLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateTo, $timezone);
+                if ($endLocal !== null) {
+                    $query->where('submitted_at', '<=', $endLocal->endOfDay()->utc());
+                }
+            }
+        }
+
+        $items = $query
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static function (IntakeSubmission $submission) use ($timezone): array {
+            $presented = IntakeSubmissionPresenter::toArray($submission);
+            $suggested = is_array($presented['suggestedClient'] ?? null) ? $presented['suggestedClient'] : [];
+            $suggestedName = is_string($suggested['displayName'] ?? null) ? $suggested['displayName'] : '';
+            $signerName = is_string($presented['signerName'] ?? null) ? $presented['signerName'] : '';
+            $suggestedPhone = is_string($suggested['phone'] ?? null) && $suggested['phone'] !== '' ? $suggested['phone'] : null;
+            $formName = is_string($presented['formName'] ?? null) ? $presented['formName'] : 'Intake';
+            $versionNum = is_scalar($presented['versionNumber'] ?? null) ? (string) $presented['versionNumber'] : '';
+            $clientId = $presented['clientId'] ?? null;
+            $clientName = is_string($presented['clientName'] ?? null) ? $presented['clientName'] : null;
+
+            return [
+                'submittedAt' => $submission->submitted_at->setTimezone($timezone)->format('M j, Y g:i A'),
+                'respondent' => $suggestedName !== '' ? $suggestedName : ($signerName !== '' ? $signerName : 'Unnamed'),
+                'phone' => $suggestedPhone,
+                'form' => $formName.' v'.$versionNum,
+                'status' => $clientId ? 'Linked' : 'Needs Link',
+                'linkedClient' => $clientName,
+            ];
+        })->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($status !== 'all') {
+                $activeFilters[] = ['label' => 'Status', 'value' => $status === 'unlinked' ? 'Needs Link' : 'Linked'];
+            }
+            if ($dateFrom !== '' || $dateTo !== '') {
+                $activeFilters[] = ['label' => 'Dates', 'value' => ($dateFrom ?: '…').' to '.($dateTo ?: '…')];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: 'Check-Ins',
+            columns: [
+                ['key' => 'submittedAt', 'label' => 'Submitted'],
+                ['key' => 'respondent', 'label' => 'Respondent'],
+                ['key' => 'phone', 'label' => 'Phone'],
+                ['key' => 'form', 'label' => 'Form'],
+                ['key' => 'status', 'label' => 'Status'],
+                ['key' => 'linkedClient', 'label' => $labels['client']],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.check-ins.index'),
+            truncated: $truncated,
+        ));
     }
 }

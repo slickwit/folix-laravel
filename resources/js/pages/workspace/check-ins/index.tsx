@@ -10,13 +10,26 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
+import {
+    index as checkInsIndex,
+    print as printCheckIns,
+} from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionPrintController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { TablePrintMenu } from '@/components/data-table/table-print-menu';
+import { useTableDensity } from '@/components/data-table/use-table-density';
+import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
@@ -35,6 +48,7 @@ type CheckInsIndexProps = {
         search: string;
         date_from: string;
         date_to: string;
+        perPage?: number;
     };
     counts: {
         all: number;
@@ -126,16 +140,56 @@ export default function CheckInsIndex({
         if (overrides.inspect) {
             merged.inspect = overrides.inspect;
         }
+        const nextPerPage = filters.perPage ?? 10;
+        if (nextPerPage !== 10) {
+            merged.per_page = nextPerPage;
+        }
 
         return merged;
     };
 
-    const applyFilters = (event?: React.FormEvent<HTMLFormElement>) => {
-        event?.preventDefault();
-        router.get(checkInsIndex.url({ query: buildQuery() }), {}, {
+    const [isFetching, setIsFetching] = useState(false);
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
+    const submissionIds = submissions.data.map((s) => s.id);
+    const {
+        selectedIds,
+        allSelected,
+        someSelected,
+        isSelected,
+        toggleRow,
+        toggleAll,
+        clearSelection,
+    } = useTableSelection(submissionIds);
+
+    const visitWithFilters = (
+        overrides?: Partial<{
+            status: 'all' | 'unlinked' | 'linked';
+            search: string;
+            date_from: string;
+            date_to: string;
+            per_page: number;
+        }>,
+    ) => {
+        const query = buildQuery({
+            status: overrides?.status,
+            search: overrides?.search,
+            date_from: overrides?.date_from,
+            date_to: overrides?.date_to,
+        });
+        if (overrides?.per_page !== undefined) {
+            if (overrides.per_page !== 10) {
+                query.per_page = overrides.per_page;
+            } else {
+                delete query.per_page;
+            }
+        }
+
+        router.get(checkInsIndex.url({ query }), {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => setIsFetching(true),
+            onFinish: () => setIsFetching(false),
         });
     };
 
@@ -144,17 +198,62 @@ export default function CheckInsIndex({
         setDateFromInput('');
         setDateToInput('');
         router.get(
-            checkInsIndex.url({
-                query: filters.status !== 'all' ? { status: filters.status } : {},
-            }),
+            checkInsIndex.url(),
             {},
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.status !== 'all') {
+        activeFilterChips.push({
+            key: 'status',
+            label: 'Status',
+            value: filters.status === 'unlinked' ? 'Needs Link' : 'Linked',
+            onRemove: () => visitWithFilters({ status: 'all' }),
+        });
+    }
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+    if (filters.date_from !== '' || filters.date_to !== '') {
+        activeFilterChips.push({
+            key: 'dates',
+            label: 'Dates',
+            value: `${filters.date_from || '…'} to ${filters.date_to || '…'}`,
+            onRemove: () => {
+                setDateFromInput('');
+                setDateToInput('');
+                visitWithFilters({ date_from: '', date_to: '' });
+            },
+        });
+    }
+
+    const buildPrintUrl = (ids?: (string | number)[]) =>
+        printCheckIns.url({
+            query: ids
+                ? { ids: ids.join(',') }
+                : buildQuery({
+                      status: filters.status,
+                      search: filters.search,
+                      date_from: filters.date_from,
+                      date_to: filters.date_to,
+                  }),
+        });
 
     const handleCopyIntakeLink = async () => {
         if (!publicIntakeUrl) {
@@ -269,74 +368,62 @@ export default function CheckInsIndex({
                     })}
                 </div>
 
-                <Card className="py-4">
-                    <CardContent className="px-4 sm:px-5">
-                        <form
-                            onSubmit={applyFilters}
-                            className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_160px_auto] sm:items-end"
+                <Card className="relative py-4">
+                    <CardContent className="space-y-3 px-4 sm:px-5">
+                        <TableFilterBar
+                            searchValue={searchInput}
+                            onSearchChange={setSearchInput}
+                            onDebouncedSearch={(value) =>
+                                visitWithFilters({ search: value })
+                            }
+                            searchPlaceholder={`Search by ${labels.client.toLowerCase()} name or phone…`}
+                            searchAriaLabel="Search check-ins"
+                            isLoading={isFetching}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={clearSelection}
+                            onPrintSelected={() =>
+                                router.visit(buildPrintUrl(selectedIds))
+                            }
+                            printMenu={
+                                <TablePrintMenu
+                                    currentViewIds={submissionIds}
+                                    selectedIds={selectedIds}
+                                    buildPrintUrl={buildPrintUrl}
+                                />
+                            }
                         >
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="check-ins-search">Search</Label>
-                                <div className="relative">
-                                    <Search
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                                    />
-                                    <Input
-                                        id="check-ins-search"
-                                        type="search"
-                                        placeholder={`Search by ${labels.client.toLowerCase()} name or phone…`}
-                                        value={searchInput}
-                                        onChange={(event) =>
-                                            setSearchInput(event.target.value)
-                                        }
-                                        className="pl-9"
-                                    />
-                                </div>
-                            </div>
+                            <Input
+                                id="check-ins-date-from"
+                                type="date"
+                                aria-label="From date"
+                                value={dateFromInput}
+                                onChange={(event) => {
+                                    const next = event.target.value;
+                                    setDateFromInput(next);
+                                    visitWithFilters({ date_from: next });
+                                }}
+                                className="h-9 w-[150px]"
+                            />
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="check-ins-date-from">
-                                    From
-                                </Label>
-                                <Input
-                                    id="check-ins-date-from"
-                                    type="date"
-                                    value={dateFromInput}
-                                    onChange={(event) =>
-                                        setDateFromInput(event.target.value)
-                                    }
-                                />
-                            </div>
+                            <Input
+                                id="check-ins-date-to"
+                                type="date"
+                                aria-label="To date"
+                                value={dateToInput}
+                                onChange={(event) => {
+                                    const next = event.target.value;
+                                    setDateToInput(next);
+                                    visitWithFilters({ date_to: next });
+                                }}
+                                className="h-9 w-[150px]"
+                            />
+                        </TableFilterBar>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="check-ins-date-to">To</Label>
-                                <Input
-                                    id="check-ins-date-to"
-                                    type="date"
-                                    value={dateToInput}
-                                    onChange={(event) =>
-                                        setDateToInput(event.target.value)
-                                    }
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <Button type="submit">Apply</Button>
-                                {hasActiveSearchOrDates && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        onClick={clearFilters}
-                                        title="Clear filters"
-                                        aria-label="Clear filters"
-                                    >
-                                        <X aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                        </form>
+                        <TableActiveFilters
+                            filters={activeFilterChips}
+                            totalResults={submissions.total}
+                            onClearAll={clearFilters}
+                        />
                     </CardContent>
                 </Card>
 
@@ -374,19 +461,40 @@ export default function CheckInsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className="px-4 py-3">
+                                            <th className={`w-10 ${headPaddingClass}`}>
+                                                <Checkbox
+                                                    checked={
+                                                        allSelected
+                                                            ? true
+                                                            : someSelected
+                                                              ? 'indeterminate'
+                                                              : false
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        toggleAll(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-label="Select all check-ins on page"
+                                                />
+                                            </th>
+                                            <th className={headPaddingClass}>
                                                 Submitted
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Respondent
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Form &amp; Version
                                             </th>
-                                            <th className="px-4 py-3">
+                                            <th className={headPaddingClass}>
                                                 Status
                                             </th>
-                                            <th className="px-4 py-3 text-right">
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
                                                 Actions
                                             </th>
                                         </tr>
@@ -407,26 +515,49 @@ export default function CheckInsIndex({
                                                     key={submission.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                                    <td className={cellPaddingClass}>
+                                                        <Checkbox
+                                                            checked={isSelected(
+                                                                submission.id,
+                                                            )}
+                                                            onCheckedChange={(
+                                                                checked,
+                                                            ) =>
+                                                                toggleRow(
+                                                                    submission.id,
+                                                                    checked ===
+                                                                        true,
+                                                                )
+                                                            }
+                                                            aria-label={`Select ${displayName}`}
+                                                        />
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                    >
                                                         <FormattedTimestamp
                                                             iso={
                                                                 submission.submittedAt
                                                             }
                                                         />
                                                     </td>
-                                                    <td className="px-4 py-3">
-                                                        <p className="font-medium text-foreground">
-                                                            {displayName}
-                                                        </p>
-                                                        {phone && (
-                                                            <p className="text-xs text-muted-foreground tabular-nums">
-                                                                {formatPhPhoneDisplay(
-                                                                    phone,
-                                                                )}
-                                                            </p>
-                                                        )}
+                                                    <td className={cellPaddingClass}>
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {displayName}
+                                                            </span>
+                                                            {phone && (
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    {formatPhPhoneDisplay(
+                                                                        phone,
+                                                                    )}
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                     </td>
-                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
                                                         <div className="flex items-center gap-2">
                                                             <span className="text-foreground">
                                                                 {
@@ -544,60 +675,27 @@ export default function CheckInsIndex({
                                 </table>
                             </div>
                         )}
+                        <TablePaginationBar
+                        currentPage={submissions.currentPage}
+                        lastPage={submissions.lastPage}
+                        total={submissions.total}
+                        from={submissions.from}
+                        to={submissions.to}
+                        perPage={filters.perPage ?? submissions.perPage ?? 10}
+                        onPerPageChange={(perPage) =>
+                            visitWithFilters({ per_page: perPage })
+                        }
+                        onPageChange={(url) => {
+                            if (url) {
+                                router.visit(url, { preserveScroll: true });
+                            }
+                        }}
+                        prevPageUrl={submissions.prevPageUrl}
+                        nextPageUrl={submissions.nextPageUrl}
+                        itemLabel="check-ins"
+                    />
                     </CardContent>
                 </Card>
-
-                {submissions.total > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-                        <span className="tabular-nums">
-                            Showing {submissions.from ?? 0}–
-                            {submissions.to ?? 0} of {submissions.total}{' '}
-                            check-ins
-                        </span>
-
-                        <div className="flex items-center gap-2">
-                            {submissions.prevPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={submissions.prevPageUrl}
-                                        preserveScroll
-                                    >
-                                        Previous
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Previous
-                                </Button>
-                            )}
-
-                            {submissions.nextPageUrl ? (
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={submissions.nextPageUrl}
-                                        preserveScroll
-                                    >
-                                        Next
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled
-                                >
-                                    Next
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
             </div>
 
             <IntakeSubmissionDrawer

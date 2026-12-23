@@ -8,6 +8,7 @@ use App\Http\Requests\Workspace\BatchConfirmReceivablesRequest;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,7 @@ use Inertia\Response;
 
 class ReceivablesController extends Controller
 {
-    private const PER_PAGE = 15;
+    private const PER_PAGE = 10;
 
     /**
      * @var list<string>
@@ -164,7 +165,7 @@ class ReceivablesController extends Controller
         $paginator = $query
             ->orderBy('created_at')
             ->orderBy('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate(TablePagination::resolvePerPage($request, self::PER_PAGE))
             ->withQueryString();
 
         $receivables = $paginator->getCollection()
@@ -201,6 +202,7 @@ class ReceivablesController extends Controller
                 'payer' => $payer,
                 'aging' => $aging,
                 'search' => $search,
+                'perPage' => TablePagination::resolvePerPage($request, self::PER_PAGE),
             ],
             'currency' => $currency,
             'timezone' => $timezone,
@@ -444,5 +446,124 @@ class ReceivablesController extends Controller
         }
 
         return $methodLabels[$payment->method] ?? ucfirst(str_replace('_', ' ', $payment->method));
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Payment::class, $organization]);
+
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::in(self::STATUSES)],
+            'payer' => ['nullable', 'string', 'max:120'],
+            'aging' => ['nullable', Rule::in(self::AGING)],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $status = is_string($validated['status'] ?? null) ? $validated['status'] : Payment::STATUS_PENDING;
+        $payer = is_string($validated['payer'] ?? null) && $validated['payer'] !== '' ? $validated['payer'] : 'all';
+        $aging = is_string($validated['aging'] ?? null) ? $validated['aging'] : 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $currency = $organization->default_currency ?? 'PHP';
+        $todayLocalStart = CarbonImmutable::now($timezone)->startOfDay();
+        $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
+        $ids = TablePagination::parseSelectedIds($request);
+        $labels = WorkspaceOrganization::labelsFor($organization);
+
+        $query = Payment::query()
+            ->thirdPartyReceivable()
+            ->with(['client:id,display_name', 'serviceRecord:id,title']);
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($status !== 'all') {
+                $query->where('status', $status);
+            }
+
+            if ($payer !== 'all') {
+                $query->where('payer_name', $payer);
+            }
+
+            if ($aging === 'over_7') {
+                $query->where('created_at', '<=', $todayLocalStart->subDays(7)->utc());
+            } elseif ($aging === 'over_30') {
+                $query->where('created_at', '<=', $todayLocalStart->subDays(30)->utc());
+            }
+
+            if ($search !== '') {
+                $escaped = addcslashes($search, '%_\\');
+                $like = '%'.$escaped.'%';
+                $query->where(static function (Builder $searchQuery) use ($like): void {
+                    $searchQuery->where('payer_name', 'ilike', $like)
+                        ->orWhere('provider_reference', 'ilike', $like)
+                        ->orWhereHas('client', static fn (Builder $q) => $q->where('display_name', 'ilike', $like))
+                        ->orWhereHas('serviceRecord', static fn (Builder $q) => $q->where('title', 'ilike', $like));
+                });
+            }
+        }
+
+        $items = $query
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(function (Payment $payment) use ($timezone, $todayLocalStart, $methodLabels, $currency): array {
+            $createdLocal = $payment->created_at?->setTimezone($timezone);
+            $ageDays = $createdLocal !== null
+                ? max(0, (int) $createdLocal->startOfDay()->diffInDays($todayLocalStart))
+                : 0;
+
+            return [
+                'created' => $createdLocal?->format('M j, Y') ?? '',
+                'payer' => $this->resolvePayerLabel($payment, $methodLabels),
+                'client' => $payment->relationLoaded('client') ? $payment->client->display_name : '—',
+                'service' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
+                'reference' => $payment->provider_reference,
+                'age' => $ageDays.'d',
+                'status' => ucfirst($payment->status),
+                'amount' => $currency.' '.number_format($payment->amount_minor / 100, 2),
+            ];
+        })->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($status !== 'all') {
+                $activeFilters[] = ['label' => 'Status', 'value' => ucfirst($status)];
+            }
+            if ($payer !== 'all') {
+                $activeFilters[] = ['label' => 'Payer', 'value' => $payer];
+            }
+            if ($aging !== 'all') {
+                $activeFilters[] = ['label' => 'Aging', 'value' => $aging === 'over_7' ? 'Over 7 Days' : 'Over 30 Days'];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: $labels['receivables'],
+            columns: [
+                ['key' => 'created', 'label' => 'Created'],
+                ['key' => 'payer', 'label' => 'Payer'],
+                ['key' => 'client', 'label' => $labels['client']],
+                ['key' => 'service', 'label' => $labels['serviceRecord']],
+                ['key' => 'reference', 'label' => 'Reference / LOA'],
+                ['key' => 'age', 'label' => 'Age', 'align' => 'right'],
+                ['key' => 'status', 'label' => 'Status'],
+                ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.receivables.index'),
+            truncated: $truncated,
+        ));
     }
 }

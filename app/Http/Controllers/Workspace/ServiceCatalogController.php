@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\UpsertServiceCatalogItemRequest;
 use App\Models\ServiceCatalogItem;
 use App\Support\AuditLog;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -196,5 +197,96 @@ class ServiceCatalogController extends Controller
         ]);
 
         return back();
+    }
+
+    public function print(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [ServiceCatalogItem::class, $organization]);
+
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::in(self::STATUSES)],
+            'category' => ['nullable', 'string', 'max:80'],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'active';
+        $category = is_string($validated['category'] ?? null) && $validated['category'] !== '' ? $validated['category'] : 'all';
+        $search = trim((string) ($validated['search'] ?? ''));
+        $currency = $organization->default_currency ?? 'PHP';
+        $ids = TablePagination::parseSelectedIds($request);
+
+        $query = ServiceCatalogItem::query();
+
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        } else {
+            if ($status === 'active') {
+                $query->where('is_active', true);
+            } elseif ($status === 'archived') {
+                $query->where('is_active', false);
+            }
+
+            if ($category !== 'all') {
+                $query->where('category', $category);
+            }
+
+            if ($search !== '') {
+                $escaped = addcslashes($search, '%_\\');
+                $like = '%'.$escaped.'%';
+                $query->where(function (Builder $subQuery) use ($like): void {
+                    $subQuery->where('name', 'ilike', $like)
+                        ->orWhere('category', 'ilike', $like)
+                        ->orWhere('description', 'ilike', $like);
+                });
+            }
+        }
+
+        $items = $query
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->limit(TablePagination::PRINT_CAP + 1)
+            ->get();
+
+        $truncated = $items->count() > TablePagination::PRINT_CAP;
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static fn (ServiceCatalogItem $item): array => [
+            'name' => $item->name,
+            'category' => $item->category,
+            'duration' => $item->default_duration_minutes !== null ? $item->default_duration_minutes.' min' : '—',
+            'price' => $currency.' '.number_format($item->default_price_minor / 100, 2),
+            'status' => $item->is_active ? 'Active' : 'Archived',
+        ])->values()->all();
+
+        $activeFilters = [];
+        if ($ids !== []) {
+            $activeFilters[] = ['label' => 'Selection', 'value' => count($ids).' selected'];
+        } else {
+            if ($status !== 'active') {
+                $activeFilters[] = ['label' => 'Status', 'value' => ucfirst($status)];
+            }
+            if ($category !== 'all') {
+                $activeFilters[] = ['label' => 'Category', 'value' => $category];
+            }
+            if ($search !== '') {
+                $activeFilters[] = ['label' => 'Search', 'value' => $search];
+            }
+        }
+
+        return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
+            organization: $organization,
+            title: 'Service Catalog',
+            columns: [
+                ['key' => 'name', 'label' => 'Service Name'],
+                ['key' => 'category', 'label' => 'Category'],
+                ['key' => 'duration', 'label' => 'Duration', 'align' => 'right'],
+                ['key' => 'price', 'label' => 'Default Price', 'align' => 'right'],
+                ['key' => 'status', 'label' => 'Status'],
+            ],
+            rows: $rows,
+            activeFilters: $activeFilters,
+            backUrl: route('workspace.service-catalog.index'),
+            truncated: $truncated,
+        ));
     }
 }
