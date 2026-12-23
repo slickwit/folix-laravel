@@ -203,7 +203,7 @@ export function ClientCombobox({
             </div>
 
             {open && (
-                <div className="absolute z-50 mt-1.5 w-full rounded-lg border bg-popover p-2 text-popover-foreground shadow-md">
+                <div className="mt-1.5 w-full rounded-lg border bg-card p-2 text-card-foreground shadow-sm">
                     <div className="relative mb-2">
                         <Search
                             aria-hidden="true"
