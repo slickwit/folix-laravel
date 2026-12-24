@@ -10,7 +10,6 @@ import {
     FileText,
     History,
     LayoutGrid,
-    Settings,
     Tags,
     Users,
     Wallet,
@@ -46,13 +45,15 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
-import { edit as editProfile } from '@/routes/profile';
 import type { NavGroup } from '@/types';
 
 export function AppSidebar() {
     const { auth } = usePage().props;
+    const { isCurrentOrParentUrl } = useCurrentUrl();
     const { organization, labels, permissions, sidebarCounts } =
         useWorkspaceOrganization();
 
@@ -189,34 +190,34 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        {
-            label: 'Administration',
-            items: [
-                ...(organization && permissions.manageIntakeForms
-                    ? [
-                          {
-                              title: 'Intake Forms',
-                              href: intakeFormsIndex(),
-                              icon: ClipboardList,
-                          },
-                      ]
-                    : []),
-                ...(organization && permissions.viewActivityLog
-                    ? [
-                          {
-                              title: 'Activity Log',
-                              href: activityLogIndex(),
-                              icon: History,
-                          },
-                      ]
-                    : []),
-                {
-                    title: 'Settings',
-                    href: editProfile(),
-                    icon: Settings,
-                },
-            ],
-        },
+        ...(organization &&
+        (permissions.manageIntakeForms || permissions.viewActivityLog)
+            ? [
+                  {
+                      label: 'Administration',
+                      items: [
+                          ...(permissions.manageIntakeForms
+                              ? [
+                                    {
+                                        title: 'Intake Forms',
+                                        href: intakeFormsIndex(),
+                                        icon: ClipboardList,
+                                    },
+                                ]
+                              : []),
+                          ...(permissions.viewActivityLog
+                              ? [
+                                    {
+                                        title: 'Activity Log',
+                                        href: activityLogIndex(),
+                                        icon: History,
+                                    },
+                                ]
+                              : []),
+                      ],
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -248,6 +249,11 @@ export function AppSidebar() {
                             <SidebarMenuButton
                                 asChild
                                 tooltip={{ children: 'Help & Docs' }}
+                                className={cn(
+                                    'hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent',
+                                    isCurrentOrParentUrl(helpIndex()) &&
+                                        'font-medium text-primary hover:text-primary',
+                                )}
                             >
                                 <Link href={helpIndex()} prefetch>
                                     <BookOpen aria-hidden="true" />

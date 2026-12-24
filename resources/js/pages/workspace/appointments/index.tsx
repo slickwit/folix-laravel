@@ -3,6 +3,7 @@ import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
 import { useForm as useHookForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
+    AlertTriangle,
     Ban,
     Calendar,
     Check,
@@ -44,6 +45,7 @@ import { useTableDensity } from '@/components/data-table/use-table-density';
 import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -135,7 +137,7 @@ type RecentCheckInOption = {
 
 type AppointmentsIndexProps = {
     filters: {
-        view: 'day' | 'week' | 'all';
+        view: 'day' | 'week' | 'all' | 'all_time';
         date: string;
         status: string;
         booking_type: string;
@@ -189,6 +191,46 @@ function addMinutesToLocalDatetime(
     const pad = (n: number) => String(n).padStart(2, '0');
 
     return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
+}
+
+function getOrgLocalDatetimeString(timezone: string, offsetMs = 0): string {
+    const target = new Date(Date.now() + offsetMs);
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+    }).formatToParts(target);
+
+    const get = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value ?? '00';
+    const hour = get('hour') === '24' ? '00' : get('hour');
+
+    return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
+}
+
+function isLocalDatetimeInPast(
+    localValue: string,
+    timezone: string,
+    graceMinutes = 15,
+): boolean {
+    if (!localValue || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(localValue)) {
+        return false;
+    }
+
+    try {
+        const cutoff = getOrgLocalDatetimeString(
+            timezone,
+            -graceMinutes * 60_000,
+        );
+
+        return localValue.slice(0, 16) < cutoff;
+    } catch {
+        return false;
+    }
 }
 
 export default function AppointmentsIndex({
@@ -650,6 +692,7 @@ export default function AppointmentsIndex({
                                     ['day', 'Day'],
                                     ['week', 'Week'],
                                     ['all', 'From Today'],
+                                    ['all_time', 'All Time'],
                                 ] as const
                             ).map(([viewKey, viewLabel]) => {
                                 const isActive = filters.view === viewKey;
@@ -690,87 +733,92 @@ export default function AppointmentsIndex({
                 {/* Date Navigation + Filters */}
                 <Card className="py-4">
                     <CardContent className="flex flex-col gap-4 px-4 sm:px-5">
-                        {filters.view !== 'all' && (
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex items-center gap-1.5">
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        size="icon"
-                                        title="Previous"
-                                    >
-                                        <Link
-                                            href={appointmentsIndex.url({
-                                                query: buildQuery({
-                                                    date: navigation.prevDate,
-                                                }),
-                                            })}
-                                            aria-label="Previous"
+                        {filters.view !== 'all' &&
+                            filters.view !== 'all_time' && (
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="icon"
+                                            title="Previous"
                                         >
-                                            <ChevronLeft aria-hidden="true" />
-                                        </Link>
-                                    </Button>
-
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={appointmentsIndex.url({
-                                                query: buildQuery({
-                                                    date: navigation.todayDate,
-                                                }),
-                                            })}
-                                        >
-                                            Today
-                                        </Link>
-                                    </Button>
-
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        size="icon"
-                                        title="Next"
-                                    >
-                                        <Link
-                                            href={appointmentsIndex.url({
-                                                query: buildQuery({
-                                                    date: navigation.nextDate,
-                                                }),
-                                            })}
-                                            aria-label="Next"
-                                        >
-                                            <ChevronRight aria-hidden="true" />
-                                        </Link>
-                                    </Button>
-                                </div>
-
-                                <div className="flex items-center gap-2">
-                                    <Input
-                                        type="date"
-                                        aria-label="Jump to date"
-                                        value={filters.date}
-                                        className="h-9 w-40"
-                                        onChange={(event) => {
-                                            if (!event.target.value) {
-                                                return;
-                                            }
-                                            router.get(
-                                                appointmentsIndex.url({
+                                            <Link
+                                                href={appointmentsIndex.url({
                                                     query: buildQuery({
-                                                        date: event.target
-                                                            .value,
+                                                        date: navigation.prevDate,
                                                     }),
-                                                }),
-                                                {},
-                                                {
-                                                    preserveState: true,
-                                                    preserveScroll: true,
-                                                    replace: true,
-                                                },
-                                            );
-                                        }}
-                                    />
+                                                })}
+                                                aria-label="Previous"
+                                            >
+                                                <ChevronLeft aria-hidden="true" />
+                                            </Link>
+                                        </Button>
+
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <Link
+                                                href={appointmentsIndex.url({
+                                                    query: buildQuery({
+                                                        date: navigation.todayDate,
+                                                    }),
+                                                })}
+                                            >
+                                                Today
+                                            </Link>
+                                        </Button>
+
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="icon"
+                                            title="Next"
+                                        >
+                                            <Link
+                                                href={appointmentsIndex.url({
+                                                    query: buildQuery({
+                                                        date: navigation.nextDate,
+                                                    }),
+                                                })}
+                                                aria-label="Next"
+                                            >
+                                                <ChevronRight aria-hidden="true" />
+                                            </Link>
+                                        </Button>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            type="date"
+                                            aria-label="Jump to date"
+                                            value={filters.date}
+                                            className="h-9 w-40"
+                                            onChange={(event) => {
+                                                if (!event.target.value) {
+                                                    return;
+                                                }
+                                                router.get(
+                                                    appointmentsIndex.url({
+                                                        query: buildQuery({
+                                                            date: event.target
+                                                                .value,
+                                                        }),
+                                                    }),
+                                                    {},
+                                                    {
+                                                        preserveState: true,
+                                                        preserveScroll: true,
+                                                        replace: true,
+                                                    },
+                                                );
+                                            }}
+                                        />
+                                    </div>
                                 </div>
-                            </div>
-                        )}
+                            )}
 
                         <div className="relative space-y-3 border-t border-dashed pt-4">
                             <TableFilterBar
@@ -1007,7 +1055,9 @@ export default function AppointmentsIndex({
                                                                 {filters.view ===
                                                                     'week' ||
                                                                 filters.view ===
-                                                                    'all'
+                                                                    'all' ||
+                                                                filters.view ===
+                                                                    'all_time'
                                                                     ? item.dayLabel
                                                                     : item.startTimeLocal}
                                                             </span>
@@ -1015,7 +1065,9 @@ export default function AppointmentsIndex({
                                                                 {filters.view ===
                                                                     'week' ||
                                                                 filters.view ===
-                                                                    'all'
+                                                                    'all' ||
+                                                                filters.view ===
+                                                                    'all_time'
                                                                     ? `${item.startTimeLocal} – ${item.endTimeLocal}`
                                                                     : `to ${item.endTimeLocal}`}
                                                             </span>
@@ -1801,6 +1853,27 @@ export default function AppointmentsIndex({
                                     )}
                                 />
                             </div>
+
+                            {isLocalDatetimeInPast(
+                                watchedApptStartAt,
+                                timezone,
+                                15,
+                            ) &&
+                                (!editingItem ||
+                                    watchedApptStartAt !==
+                                        editingItem.startInputLocal) && (
+                                    <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+                                        <AlertTriangle aria-hidden="true" />
+                                        <AlertTitle>Past start time</AlertTitle>
+                                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+                                            This appointment time is in the past
+                                            ({timezone}). Check AM/PM if this is
+                                            for an upcoming visit—or save anyway
+                                            if you&apos;re logging an earlier
+                                            walk-in or past visit.
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
 
                             <FormField
                                 control={appointmentForm.control}

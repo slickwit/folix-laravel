@@ -29,7 +29,7 @@ class AppointmentController extends Controller
     /**
      * @var list<string>
      */
-    private const VIEWS = ['day', 'week', 'all'];
+    private const VIEWS = ['day', 'week', 'all', 'all_time'];
 
     public function index(Request $request, WorkspaceOrganization $workspace): Response
     {
@@ -55,7 +55,13 @@ class AppointmentController extends Controller
         $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
             ?? $nowLocal->startOfDay();
 
-        if ($view === 'all') {
+        if ($view === 'all_time') {
+            $periodStartLocal = null;
+            $periodEndLocal = null;
+            $prevDate = $todayDateLocal;
+            $nextDate = $todayDateLocal;
+            $periodLabel = 'All time';
+        } elseif ($view === 'all') {
             $periodStartLocal = $nowLocal->startOfDay();
             $periodEndLocal = null;
             $prevDate = $todayDateLocal;
@@ -82,9 +88,9 @@ class AppointmentController extends Controller
 
         $query = Appointment::query();
 
-        if ($periodEndLocal !== null) {
+        if ($periodStartLocal !== null && $periodEndLocal !== null) {
             $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
-        } else {
+        } elseif ($periodStartLocal !== null) {
             $query->where('scheduled_start_at', '>=', $periodStartLocal->utc());
         }
 
@@ -551,7 +557,9 @@ class AppointmentController extends Controller
         if ($ids !== []) {
             $query->whereIn('id', $ids);
         } else {
-            if ($view === 'all') {
+            if ($view === 'all_time') {
+                // No date filter — include all past, today, and future appointments.
+            } elseif ($view === 'all') {
                 $query->where('scheduled_start_at', '>=', $nowLocal->startOfDay()->utc());
             } else {
                 if ($view === 'week') {
