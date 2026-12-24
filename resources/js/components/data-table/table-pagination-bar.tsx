@@ -45,7 +45,7 @@ export function TablePaginationBar({
 
     return (
         <div className="flex flex-col gap-3 border-t border-border/70 px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <button
                     type="button"
                     role="switch"
@@ -122,7 +122,7 @@ export function TablePaginationBar({
             </div>
 
             {showPagination && onPageChange && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                     <span className="mr-1 tabular-nums">
                         Page {currentPage} of {Math.max(1, lastPage)}
                     </span>

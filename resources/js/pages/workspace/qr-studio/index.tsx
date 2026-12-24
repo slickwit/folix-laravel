@@ -1419,10 +1419,10 @@ export default function QrStudioIndex({
                     <div
                         data-tour="qr-live-preview"
                         className={cn(
-                            'lg:sticky lg:top-20',
+                            'mx-auto w-full max-w-[360px] lg:sticky lg:top-20 lg:max-w-none',
                             can_manage
                                 ? 'lg:col-span-5'
-                                : 'mx-auto w-full max-w-md lg:col-span-12',
+                                : 'lg:col-span-12 lg:max-w-md',
                         )}
                     >
                         <QrCardPreview

@@ -812,12 +812,12 @@ export default function AppointmentsIndex({
                                         </Button>
                                     </div>
 
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex w-full items-center gap-2 sm:w-auto">
                                         <Input
                                             type="date"
                                             aria-label="Jump to date"
                                             value={filters.date}
-                                            className="h-9 w-40"
+                                            className="h-9 w-full min-w-0 sm:w-40"
                                             onChange={(event) => {
                                                 if (!event.target.value) {
                                                     return;

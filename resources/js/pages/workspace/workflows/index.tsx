@@ -203,12 +203,20 @@ export default function WorkflowsHub({ readiness }: WorkflowsHubProps) {
                         setActiveCategory(value as 'all' | WorkflowCategory)
                     }
                 >
-                    <TabsList className="h-auto flex-wrap justify-start gap-1">
-                        <TabsTrigger value="all">All</TabsTrigger>
-                        <TabsTrigger value="operations">Operations</TabsTrigger>
-                        <TabsTrigger value="finance">Finance</TabsTrigger>
+                    <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto">
+                        <TabsTrigger value="all" className="shrink-0">
+                            All
+                        </TabsTrigger>
+                        <TabsTrigger value="operations" className="shrink-0">
+                            Operations
+                        </TabsTrigger>
+                        <TabsTrigger value="finance" className="shrink-0">
+                            Finance
+                        </TabsTrigger>
                         {hasSetupTours && (
-                            <TabsTrigger value="setup">Setup</TabsTrigger>
+                            <TabsTrigger value="setup" className="shrink-0">
+                                Setup
+                            </TabsTrigger>
                         )}
                     </TabsList>
                 </Tabs>

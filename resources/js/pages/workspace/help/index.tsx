@@ -615,20 +615,23 @@ export default function HelpIndex({
                 ) : (
                     /* Tabbed Documentation */
                     <Tabs defaultValue="workflow" className="space-y-4">
-                        <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
-                            <TabsTrigger value="workflow">
+                        <TabsList className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto">
+                            <TabsTrigger value="workflow" className="shrink-0">
                                 Daily Workflow
                             </TabsTrigger>
-                            <TabsTrigger value="glossary">
+                            <TabsTrigger value="glossary" className="shrink-0">
                                 Status Glossary
                             </TabsTrigger>
-                            <TabsTrigger value="features">
+                            <TabsTrigger value="features" className="shrink-0">
                                 Features &amp; Settings
                             </TabsTrigger>
-                            <TabsTrigger value="permissions">
+                            <TabsTrigger
+                                value="permissions"
+                                className="shrink-0"
+                            >
                                 Roles &amp; Permissions
                             </TabsTrigger>
-                            <TabsTrigger value="faq">
+                            <TabsTrigger value="faq" className="shrink-0">
                                 FAQ &amp; Troubleshooting
                             </TabsTrigger>
                         </TabsList>

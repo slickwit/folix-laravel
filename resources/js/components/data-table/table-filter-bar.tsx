@@ -74,12 +74,12 @@ export function TableFilterBar({
             <div
                 aria-hidden={hasSelection || undefined}
                 className={cn(
-                    'flex flex-1 flex-wrap items-center gap-2.5 transition-opacity',
+                    'flex w-full flex-1 flex-wrap items-center gap-2.5 transition-opacity',
                     hasSelection && 'pointer-events-none opacity-0',
                 )}
             >
                 {onSearchChange !== undefined && (
-                    <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                    <div className="relative w-full min-w-0 lg:min-w-[220px] lg:max-w-xs lg:flex-1">
                         {isLoading ? (
                             <Loader2
                                 aria-hidden="true"
@@ -134,7 +134,7 @@ export function TableFilterBar({
             )}
 
             {hasSelection && (
-                <div className="absolute inset-0 z-20 flex items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card px-4 py-2 shadow-xs sm:px-5">
+                <div className="absolute inset-0 z-20 flex flex-wrap items-center justify-between gap-2 overflow-y-auto rounded-xl border border-primary/50 bg-card px-3 py-2 shadow-xs sm:gap-3 sm:px-5">
                     <div className="flex shrink-0 items-center gap-2.5 text-xs">
                         <span className="font-semibold text-foreground tabular-nums">
                             {selectedCount} selected

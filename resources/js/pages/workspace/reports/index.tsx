@@ -168,9 +168,9 @@ export default function ReportsIndex({
 
                     <form
                         onSubmit={applyCustomRange}
-                        className="flex flex-wrap items-end gap-2"
+                        className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-end"
                     >
-                        <div className="flex flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1">
                             <Label htmlFor="report-date-from">From</Label>
                             <Input
                                 id="report-date-from"
@@ -180,10 +180,10 @@ export default function ReportsIndex({
                                 onChange={(event) =>
                                     setDateFromInput(event.target.value)
                                 }
-                                className="w-40"
+                                className="w-full min-w-0 sm:w-40"
                             />
                         </div>
-                        <div className="flex flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1">
                             <Label htmlFor="report-date-to">To</Label>
                             <Input
                                 id="report-date-to"
@@ -193,10 +193,14 @@ export default function ReportsIndex({
                                 onChange={(event) =>
                                     setDateToInput(event.target.value)
                                 }
-                                className="w-40"
+                                className="w-full min-w-0 sm:w-40"
                             />
                         </div>
-                        <Button type="submit" variant="outline">
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                        >
                             Apply
                         </Button>
                     </form>
