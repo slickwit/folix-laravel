@@ -23,6 +23,8 @@ class ServiceRecord extends Model
 
     protected bool $updatingFollowUp = false;
 
+    protected bool $updatingDelivery = false;
+
     protected $fillable = [
         'client_id',
         'service_catalog_item_id',
@@ -39,7 +41,7 @@ class ServiceRecord extends Model
     ];
 
     /**
-     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', metadata: 'array'}
+     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', summary_sent_at: 'datetime', summary_sent_count: 'integer', metadata: 'array'}
      */
     protected function casts(): array
     {
@@ -48,6 +50,8 @@ class ServiceRecord extends Model
             'occurred_at' => 'datetime',
             'next_follow_up_at' => 'date',
             'follow_up_completed_at' => 'datetime',
+            'summary_sent_at' => 'datetime',
+            'summary_sent_count' => 'integer',
             'metadata' => 'array',
         ];
     }
@@ -63,7 +67,8 @@ class ServiceRecord extends Model
         static::updating(function (self $record): void {
             if (array_diff(array_keys($record->getDirty()), ['updated_at']) !== []
                 && ! $record->correcting
-                && ! $record->updatingFollowUp) {
+                && ! $record->updatingFollowUp
+                && ! $record->updatingDelivery) {
                 throw new LogicException('Use correct() to change a service record.');
             }
 
@@ -158,6 +163,24 @@ class ServiceRecord extends Model
             $this->forceFill($attributes)->save();
         } finally {
             $this->updatingFollowUp = false;
+        }
+
+        return $this->refresh();
+    }
+
+    public function recordSummaryDelivery(string $channel, ?string $recipient = null): self
+    {
+        $this->updatingDelivery = true;
+
+        try {
+            $this->forceFill([
+                'summary_sent_at' => now(),
+                'summary_sent_count' => ((int) $this->summary_sent_count) + 1,
+                'summary_last_channel' => $channel,
+                'summary_last_recipient' => $channel === 'email' ? $recipient : null,
+            ])->save();
+        } finally {
+            $this->updatingDelivery = false;
         }
 
         return $this->refresh();

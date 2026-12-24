@@ -686,6 +686,11 @@ class ClientController extends Controller
             'recordedByName' => $record->relationLoaded('recordedBy') ? $record->recordedBy?->name : null,
             'assignedUserId' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
             'assignedUserName' => $record->relationLoaded('assignedUser') ? $record->assignedUser?->name : null,
+            'summarySentAt' => $record->summary_sent_at?->toIso8601String(),
+            'summarySentCount' => (int) $record->summary_sent_count,
+            'summaryLastChannel' => $record->summary_last_channel,
+            'summaryLastRecipient' => $record->summary_last_recipient,
+            'isFullyPaid' => $balance['billedAmountMinor'] === null || $balance['billedAmountMinor'] === 0 || $balance['balanceDueMinor'] === 0,
             'revisions' => $record->relationLoaded('revisions')
                 ? $record->revisions->map(static fn (ServiceRecordRevision $revision): array => [
                     'id' => $revision->id,

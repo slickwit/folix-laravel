@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { FileText, Phone, Printer } from 'lucide-react';
+import { FileText, Mail, Phone, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as clientsIndex,
@@ -32,6 +32,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    SendServiceRecordDialog,
+    type SendSummaryTarget,
+} from '@/components/send-service-record-dialog';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
@@ -47,8 +51,10 @@ type ServiceRecordListItem = {
     clientId: string;
     clientName: string;
     clientPhone: string | null;
+    clientEmail?: string | null;
     title: string;
     summary: string | null;
+    notes?: string | null;
     occurredAt: string;
     occurredAtLocal: string;
     metadata: MetadataMap | null;
@@ -56,8 +62,18 @@ type ServiceRecordListItem = {
     assignedUserId?: string | null;
     assignedUserName?: string | null;
     nextFollowUpAt: string | null;
+    followUpNote?: string | null;
     followUpCompletedAt: string | null;
     followUpBucket: 'overdue' | 'due_today' | 'upcoming' | 'completed' | 'none';
+    billedAmountMinor?: number | null;
+    confirmedPaidMinor?: number;
+    pendingPaidMinor?: number;
+    remainingBalanceMinor?: number;
+    isFullyPaid?: boolean;
+    summarySentAt?: string | null;
+    summarySentCount?: number;
+    summaryLastChannel?: string | null;
+    summaryLastRecipient?: string | null;
     paymentSummary: {
         confirmedMinor: number;
         pendingMinor: number;
@@ -174,6 +190,8 @@ export default function ServiceRecordsIndex({
     };
 
     const [isFetching, setIsFetching] = useState(false);
+    const [sendSummaryTarget, setSendSummaryTarget] =
+        useState<SendSummaryTarget | null>(null);
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const recordIds = records.data.map((r) => r.id);
     const {
@@ -733,6 +751,84 @@ export default function ServiceRecordsIndex({
                                                                 </Link>
                                                             </Button>
                                                             <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                title={
+                                                                    (record.summarySentCount ??
+                                                                        0) > 0
+                                                                        ? 'Resend Visit Summary'
+                                                                        : 'Send Summary'
+                                                                }
+                                                                aria-label="Send Summary"
+                                                                onClick={() =>
+                                                                    setSendSummaryTarget(
+                                                                        {
+                                                                            id: record.id,
+                                                                            title: record.title,
+                                                                            occurredAtLabel:
+                                                                                record.occurredAtLocal,
+                                                                            providerName:
+                                                                                record.assignedUserName ??
+                                                                                null,
+                                                                            summary:
+                                                                                record.summary,
+                                                                            notes:
+                                                                                record.notes ??
+                                                                                null,
+                                                                            nextFollowUpAt:
+                                                                                record.nextFollowUpAt,
+                                                                            followUpNote:
+                                                                                record.followUpNote ??
+                                                                                null,
+                                                                            clientName:
+                                                                                record.clientName,
+                                                                            clientEmail:
+                                                                                record.clientEmail ??
+                                                                                null,
+                                                                            billedAmountMinor:
+                                                                                record.billedAmountMinor ??
+                                                                                null,
+                                                                            confirmedPaidMinor:
+                                                                                record.confirmedPaidMinor ??
+                                                                                record
+                                                                                    .paymentSummary
+                                                                                    .confirmedMinor,
+                                                                            pendingPaidMinor:
+                                                                                record.pendingPaidMinor ??
+                                                                                record
+                                                                                    .paymentSummary
+                                                                                    .pendingMinor,
+                                                                            remainingBalanceMinor:
+                                                                                record.remainingBalanceMinor ??
+                                                                                0,
+                                                                            isFullyPaid:
+                                                                                record.isFullyPaid ??
+                                                                                true,
+                                                                            currency:
+                                                                                record
+                                                                                    .paymentSummary
+                                                                                    .currency,
+                                                                            summarySentAt:
+                                                                                record.summarySentAt ??
+                                                                                null,
+                                                                            summarySentCount:
+                                                                                record.summarySentCount ??
+                                                                                0,
+                                                                            summaryLastChannel:
+                                                                                record.summaryLastChannel ??
+                                                                                null,
+                                                                            summaryLastRecipient:
+                                                                                record.summaryLastRecipient ??
+                                                                                null,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Mail aria-hidden="true" />
+                                                            </Button>
+
+                                                            <Button
                                                                 asChild
                                                                 variant="ghost"
                                                                 size="icon"
@@ -778,6 +874,16 @@ export default function ServiceRecordsIndex({
                     </CardContent>
                 </Card>
             </div>
+
+            <SendServiceRecordDialog
+                open={sendSummaryTarget !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setSendSummaryTarget(null);
+                    }
+                }}
+                target={sendSummaryTarget}
+            />
         </>
     );
 }

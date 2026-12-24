@@ -80,6 +80,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    SendServiceRecordDialog,
+    type SendSummaryTarget,
+} from '@/components/send-service-record-dialog';
 import { ClientAttachmentsCard } from '@/components/workspace/client-attachments-card';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
@@ -825,6 +829,7 @@ function ServiceRecordCard({
     defaultOccurredAtLocal,
     canCreatePayments,
     onRecordPayment,
+    onSendSummary,
 }: {
     clientId: string;
     record: ServiceRecordItem;
@@ -840,6 +845,7 @@ function ServiceRecordCard({
     defaultOccurredAtLocal: string;
     canCreatePayments: boolean;
     onRecordPayment: (serviceRecordId: string) => void;
+    onSendSummary: (record: ServiceRecordItem) => void;
 }) {
     const [editing, setEditing] = useState(false);
     const [showRevisions, setShowRevisions] = useState(false);
@@ -868,8 +874,8 @@ function ServiceRecordCard({
     return (
         <Card className="py-4">
             <CardContent className="flex flex-col gap-3 px-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
+                <div className="flex flex-col gap-2.5">
+                    <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-base font-semibold text-foreground">
                                 {record.title}
@@ -908,7 +914,7 @@ function ServiceRecordCard({
                         </p>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         {!isClientArchived && canCreatePayments && (
                             <Button
                                 type="button"
@@ -920,6 +926,24 @@ function ServiceRecordCard({
                                 <span>Record Payment</span>
                             </Button>
                         )}
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onSendSummary(record)}
+                        >
+                            <Mail aria-hidden="true" />
+                            <span>Send Summary</span>
+                            {(record.summarySentCount ?? 0) > 0 && (
+                                <Badge
+                                    variant="secondary"
+                                    className="ml-0.5 px-1.5 py-0 text-[10px]"
+                                >
+                                    Sent
+                                </Badge>
+                            )}
+                        </Button>
 
                         <Button asChild variant="outline" size="sm">
                             <Link href={printServiceRecord.url(record.id)}>
@@ -1010,11 +1034,11 @@ function ServiceRecordCard({
                 )}
 
                 {record.nextFollowUpAt && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-col gap-2.5 rounded-md border bg-muted/30 px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                             <CalendarClock
                                 aria-hidden="true"
-                                className="size-3.5 text-muted-foreground"
+                                className="size-3.5 shrink-0 text-muted-foreground"
                             />
                             <span className="font-medium text-foreground tabular-nums">
                                 Follow-up: {record.nextFollowUpAt}
@@ -1036,7 +1060,7 @@ function ServiceRecordCard({
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2 text-xs"
+                                className="h-7 shrink-0 self-end px-2 text-xs sm:self-center"
                                 onClick={() => setConfirmingFollowUpDone(true)}
                             >
                                 <Check aria-hidden="true" className="size-3" />
@@ -1272,6 +1296,8 @@ export default function ClientShow({
     >({});
 
     const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
+    const [sendSummaryTarget, setSendSummaryTarget] =
+        useState<SendSummaryTarget | null>(null);
     const [initialPaymentServiceRecordId, setInitialPaymentServiceRecordId] =
         useState('');
     const [confirmingPayment, setConfirmingPayment] =
@@ -1731,6 +1757,58 @@ export default function ClientShow({
                                                 );
                                                 setRecordPaymentOpen(true);
                                             }}
+                                            onSendSummary={(targetRecord) =>
+                                                setSendSummaryTarget({
+                                                    id: targetRecord.id,
+                                                    title: targetRecord.title,
+                                                    occurredAtLabel:
+                                                        targetRecord.occurredAtLocal.replace(
+                                                            'T',
+                                                            ' ',
+                                                        ),
+                                                    providerName:
+                                                        targetRecord.assignedUserName ??
+                                                        null,
+                                                    summary:
+                                                        targetRecord.summary,
+                                                    notes: targetRecord.notes,
+                                                    nextFollowUpAt:
+                                                        targetRecord.nextFollowUpAt,
+                                                    followUpNote:
+                                                        targetRecord.followUpNote,
+                                                    clientName:
+                                                        client.displayName,
+                                                    clientEmail: client.email,
+                                                    billedAmountMinor:
+                                                        targetRecord.billedAmountMinor ??
+                                                        null,
+                                                    confirmedPaidMinor:
+                                                        targetRecord.confirmedPaidMinor ??
+                                                        0,
+                                                    pendingPaidMinor:
+                                                        targetRecord.pendingAmountMinor ??
+                                                        0,
+                                                    remainingBalanceMinor:
+                                                        targetRecord.balanceDueMinor ??
+                                                        0,
+                                                    isFullyPaid:
+                                                        targetRecord.isFullyPaid ??
+                                                        true,
+                                                    currency,
+                                                    summarySentAt:
+                                                        targetRecord.summarySentAt ??
+                                                        null,
+                                                    summarySentCount:
+                                                        targetRecord.summarySentCount ??
+                                                        0,
+                                                    summaryLastChannel:
+                                                        targetRecord.summaryLastChannel ??
+                                                        null,
+                                                    summaryLastRecipient:
+                                                        targetRecord.summaryLastRecipient ??
+                                                        null,
+                                                })
+                                            }
                                         />
                                     ))}
                                 </div>
@@ -2109,6 +2187,16 @@ export default function ClientShow({
                 open={editOpen}
                 onOpenChange={setEditOpen}
                 client={client}
+            />
+
+            <SendServiceRecordDialog
+                open={sendSummaryTarget !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setSendSummaryTarget(null);
+                    }
+                }}
+                target={sendSummaryTarget}
             />
 
             <IntakeSubmissionDrawer

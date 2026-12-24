@@ -29,6 +29,7 @@ use App\Http\Controllers\Workspace\ServiceCatalogImportController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
+use App\Http\Controllers\Workspace\ServiceRecordSummaryController;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -129,6 +130,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('service-records.table-print');
             Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
                 ->name('service-records.print');
+            Route::post('service-records/{serviceRecord}/send-summary', [ServiceRecordSummaryController::class, 'send'])
+                ->name('service-records.send-summary');
+            Route::post('service-records/{serviceRecord}/mark-shared', [ServiceRecordSummaryController::class, 'markShared'])
+                ->name('service-records.mark-shared');
             Route::post('service-records/{serviceRecord}/follow-up/complete', [ServiceRecordFollowUpController::class, 'complete'])
                 ->name('service-records.follow-up.complete');
             Route::post('service-records/{serviceRecord}/follow-up/undo', [ServiceRecordFollowUpController::class, 'undo'])

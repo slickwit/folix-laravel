@@ -1,0 +1,1 @@
+{{ $summary['plain_text'] }}

@@ -193,6 +193,11 @@ export type ServiceRecordItem = {
     recordedByName: string | null;
     assignedUserId?: string | null;
     assignedUserName?: string | null;
+    summarySentAt?: string | null;
+    summarySentCount?: number;
+    summaryLastChannel?: string | null;
+    summaryLastRecipient?: string | null;
+    isFullyPaid?: boolean;
     revisions: ServiceRecordRevisionItem[];
 };
 

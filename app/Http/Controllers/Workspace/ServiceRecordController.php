@@ -67,7 +67,7 @@ class ServiceRecordController extends Controller
 
         $query = ServiceRecord::query()
             ->with([
-                'client:id,display_name,phone',
+                'client:id,display_name,phone,email',
                 'recordedBy:id,name',
                 'assignedUser:id,name',
                 'payments:id,service_record_id,amount_minor,currency,status',
@@ -167,13 +167,19 @@ class ServiceRecordController extends Controller
                             default => 'unpaid',
                         };
 
+                        $billedMinor = $record->billed_amount_minor !== null ? max(0, (int) $record->billed_amount_minor) : 0;
+                        $remainingMinor = $billedMinor > 0 ? max(0, $billedMinor - $confirmedMinor) : 0;
+                        $isFullyPaid = $billedMinor === 0 || $remainingMinor === 0;
+
                         return [
                             'id' => $record->id,
                             'clientId' => $record->client_id,
                             'clientName' => $record->client->display_name,
                             'clientPhone' => $record->client->phone,
+                            'clientEmail' => $record->client->email,
                             'title' => $record->title,
                             'summary' => $record->summary,
+                            'notes' => $record->notes,
                             'occurredAt' => $record->occurred_at->toIso8601String(),
                             'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('M j, Y, g:i A'),
                             'metadata' => $record->metadata,
@@ -181,8 +187,18 @@ class ServiceRecordController extends Controller
                             'assignedUserId' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
                             'assignedUserName' => $record->assignedUser?->name,
                             'nextFollowUpAt' => $followUpDate,
+                            'followUpNote' => $record->follow_up_note,
                             'followUpCompletedAt' => $record->follow_up_completed_at?->toIso8601String(),
                             'followUpBucket' => $followUpBucket,
+                            'billedAmountMinor' => $billedMinor > 0 ? $billedMinor : null,
+                            'confirmedPaidMinor' => $confirmedMinor,
+                            'pendingPaidMinor' => $pendingMinor,
+                            'remainingBalanceMinor' => $remainingMinor,
+                            'isFullyPaid' => $isFullyPaid,
+                            'summarySentAt' => $record->summary_sent_at?->toIso8601String(),
+                            'summarySentCount' => (int) $record->summary_sent_count,
+                            'summaryLastChannel' => $record->summary_last_channel,
+                            'summaryLastRecipient' => $record->summary_last_recipient,
                             'paymentSummary' => [
                                 'confirmedMinor' => $confirmedMinor,
                                 'pendingMinor' => $pendingMinor,
@@ -267,7 +283,7 @@ class ServiceRecordController extends Controller
 
         $query = ServiceRecord::query()
             ->with([
-                'client:id,display_name,phone',
+                'client:id,display_name,phone,email',
                 'recordedBy:id,name',
                 'payments:id,service_record_id,amount_minor,currency,status',
             ]);
