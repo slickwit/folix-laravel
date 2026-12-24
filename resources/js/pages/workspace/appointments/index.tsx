@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { useForm as useHookForm } from 'react-hook-form';
+import { useForm as useHookForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
     Ban,
@@ -287,11 +287,18 @@ export default function AppointmentsIndex({
         },
     });
 
-    const watchedApptClientId = appointmentForm.watch('client_id');
-    const watchedApptStartAt = appointmentForm.watch('scheduled_start_at');
-    const watchedApptCatalogId = appointmentForm.watch(
-        'service_catalog_item_id',
-    );
+    const watchedApptClientId = useWatch({
+        control: appointmentForm.control,
+        name: 'client_id',
+    });
+    const watchedApptStartAt = useWatch({
+        control: appointmentForm.control,
+        name: 'scheduled_start_at',
+    });
+    const watchedApptCatalogId = useWatch({
+        control: appointmentForm.control,
+        name: 'service_catalog_item_id',
+    });
 
     useEffect(() => {
         setLayoutProps({

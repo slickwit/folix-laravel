@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from '@inertiajs/react';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
     store as storeClient,
@@ -100,7 +100,10 @@ export function ClientFormDialog({
         },
     });
 
-    const appointmentId = form.watch('appointment_id');
+    const appointmentId = useWatch({
+        control: form.control,
+        name: 'appointment_id',
+    });
 
     useEffect(() => {
         if (!open) {

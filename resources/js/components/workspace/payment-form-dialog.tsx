@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from '@inertiajs/react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
     store as storePayment,
@@ -165,11 +165,20 @@ export function PaymentFormDialog({
         },
     });
 
-    const watchedClientId = form.watch('client_id');
-    const watchedServiceRecordId = form.watch('service_record_id');
-    const watchedAmount = form.watch('amount');
-    const watchedStatus = form.watch('status');
-    const watchedPayerType = form.watch('payer_type');
+    const watchedClientId = useWatch({
+        control: form.control,
+        name: 'client_id',
+    });
+    const watchedServiceRecordId = useWatch({
+        control: form.control,
+        name: 'service_record_id',
+    });
+    const watchedAmount = useWatch({ control: form.control, name: 'amount' });
+    const watchedStatus = useWatch({ control: form.control, name: 'status' });
+    const watchedPayerType = useWatch({
+        control: form.control,
+        name: 'payer_type',
+    });
 
     useEffect(() => {
         if (!open) {
