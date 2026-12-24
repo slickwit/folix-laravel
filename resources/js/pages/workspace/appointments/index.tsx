@@ -619,8 +619,8 @@ export default function AppointmentsIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 {/* Header */}
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
+                <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                    <div className="min-w-0">
                         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                             Appointments
                         </h1>
@@ -629,7 +629,7 @@ export default function AppointmentsIndex({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
                         <div className="inline-flex items-center rounded-full border border-border bg-card p-1">
                             {(
                                 [

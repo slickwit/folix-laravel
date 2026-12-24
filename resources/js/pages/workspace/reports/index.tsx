@@ -108,8 +108,8 @@ export default function ReportsIndex({
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                 {/* Header */}
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
+                <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                    <div className="min-w-0">
                         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                             Financial &amp; End-of-Day Reports
                         </h1>
@@ -119,7 +119,7 @@ export default function ReportsIndex({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
                         <Button asChild variant="outline">
                             <a href={exportUrl}>
                                 <Download aria-hidden="true" />

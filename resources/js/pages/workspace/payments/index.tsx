@@ -452,8 +452,8 @@ export default function PaymentsIndex({
             <Head title="Payment Ledger" />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                    <div>
+                <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                    <div className="min-w-0">
                         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                             Payment Ledger
                         </h1>
@@ -463,7 +463,7 @@ export default function PaymentsIndex({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
                         {permissions.createPayments && (
                             <Button asChild variant="outline">
                                 <a href={exportUrl}>
