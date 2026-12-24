@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import {
     BarChart3,
     Bell,
+    BookOpen,
     Building2,
     CalendarClock,
     CalendarDays,
@@ -35,6 +36,7 @@ import {
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
@@ -326,6 +328,15 @@ export function GlobalCommandPalette() {
                 icon: Shield,
                 allowed: true,
                 onSelect: () => navigateTo(editSecurity.url()),
+            },
+            {
+                id: 'page-help',
+                group: 'pages',
+                title: 'Help & Documentation',
+                subtitle: 'Manual, status glossary, FAQ, and PDF guides',
+                icon: BookOpen,
+                allowed: Boolean(organization),
+                onSelect: () => navigateTo(helpIndex.url()),
             },
             {
                 id: 'page-notifications',

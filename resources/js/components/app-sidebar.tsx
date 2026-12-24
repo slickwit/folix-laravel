@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     BarChart3,
+    BookOpen,
     Building2,
     CalendarClock,
     CalendarDays,
@@ -20,6 +21,7 @@ import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Works
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
@@ -240,6 +242,21 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter className="gap-1.5 px-3 py-3">
+                {organization && (
+                    <SidebarMenu className="mb-1">
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                tooltip={{ children: 'Help & Docs' }}
+                            >
+                                <Link href={helpIndex()} prefetch>
+                                    <BookOpen aria-hidden="true" />
+                                    <span>Help &amp; Docs</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                )}
                 <NavUser />
                 <div className="border-t border-sidebar-border/60 pt-2">
                     <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">

@@ -1,0 +1,602 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Organization;
+use App\Support\WorkspaceOrganization;
+
+/**
+ * Single structured source of truth for /workspace/help and downloadable Owner/Staff PDF guidelines.
+ */
+final class WorkspaceDocumentationService
+{
+    public const DOCS_VERSION = 'v4.0';
+
+    public const LAST_UPDATED = 'December 25, 2026';
+
+    /**
+     * Build the full structured documentation payload tailored to an organization's preset and settings.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildForOrganization(Organization $organization, bool $forOwner = true): array
+    {
+        $labels = WorkspaceOrganization::labelsFor($organization);
+        $acceptsPayers = (bool) $organization->accepts_third_party_payers;
+        $client = $labels['client'];
+        $clients = $labels['clients'];
+        $clientLower = strtolower($client);
+        $clientsLower = strtolower($clients);
+        $record = $labels['serviceRecord'];
+        $records = $labels['serviceRecords'];
+        $recordLower = strtolower($record);
+        $recordsLower = strtolower($records);
+        $receivables = $labels['receivables'];
+        $provider = $labels['provider'];
+        $providerLower = strtolower($provider);
+        $orgLabel = $labels['organization'];
+
+        $workflow = $this->workflowSteps($client, $clientLower, $record, $recordLower, $receivables, $providerLower, $acceptsPayers);
+        $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers);
+        $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $forOwner);
+        $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers);
+        $faqs = $this->faqs($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $forOwner);
+        $checklists = $this->checklists($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers);
+
+        return [
+            'docs_version' => self::DOCS_VERSION,
+            'last_updated' => self::LAST_UPDATED,
+            'organization_name' => $organization->name,
+            'timezone' => $organization->timezone ?: 'Asia/Manila',
+            'accepts_third_party_payers' => $acceptsPayers,
+            'labels' => $labels,
+            'workflow' => $workflow,
+            'status_groups' => $statusGroups,
+            'pages' => $pages,
+            'permissions_matrix' => $permissionsMatrix,
+            'faqs' => $faqs,
+            'owner_checklist' => $checklists['owner'],
+            'staff_checklist' => $checklists['staff'],
+        ];
+    }
+
+    /**
+     * @return list<array{step: int, title: string, page: string, audience: string, summary: string, actions: list<string>}>
+     */
+    private function workflowSteps(
+        string $client,
+        string $clientLower,
+        string $record,
+        string $recordLower,
+        string $receivables,
+        string $providerLower,
+        bool $acceptsPayers,
+    ): array {
+        $paymentActions = [
+            'Choose the payment method (Cash, GCash, Card, Bank Transfer'
+                .($acceptsPayers ? ', or HMO / Third-Party).' : ').'),
+            'When linked to a '.$recordLower.', Folix automatically pre-fills the remaining balance if the Amount field is blank.',
+            'For partial or installment payments, enter the amount received today; the remaining Balance Due updates automatically on the '.$clientLower.' profile.',
+        ];
+
+        if ($acceptsPayers) {
+            $paymentActions[] = 'For HMO / third-party claims, save the payment as Pending with the payer name and approval/LOA reference. It automatically appears in '.$receivables.' for later batch confirmation.';
+        }
+
+        return [
+            [
+                'step' => 1,
+                'title' => 'Share the Intake QR Code or Public Link',
+                'page' => 'Dashboard / Clients / Intake Forms',
+                'audience' => 'Owner & Staff',
+                'summary' => "Let arriving {$clientLower}s fill out their details and sign the RA 10173 Data Privacy Consent form on their phone or waiting-room tablet.",
+                'actions' => [
+                    'Open the QR Code dialog from the Dashboard, Clients directory, or Intake Forms page.',
+                    'Let the '.$clientLower.' scan the printed desk QR or tap the copied public link.',
+                    'Phone fields automatically format Philippine mobile numbers (+63 917 000 0000).',
+                ],
+            ],
+            [
+                'step' => 2,
+                'title' => 'Review & Link in the Intake Queue',
+                'page' => 'Operations → Intake Queue',
+                'audience' => 'Owner & Staff',
+                'summary' => 'Every submitted public form arrives in the Intake Queue waiting to be linked to an existing or brand-new profile.',
+                'actions' => [
+                    'Open the submission drawer to verify contact details and view the captured signature.',
+                    'Click Link to Existing or Create & Link New '.$client.'. You stay in the Intake Queue with a quick Open Profile toast button.',
+                    'Optionally tick Add to Today\'s Queue (Walk-In) or attach directly to an unlinked appointment scheduled for today.',
+                ],
+            ],
+            [
+                'step' => 3,
+                'title' => 'Manage Arrival in Appointments',
+                'page' => 'Operations → Appointments',
+                'audience' => 'Owner & Staff',
+                'summary' => 'Track scheduled bookings and walk-ins across Day, Week, and From Today views in your workspace timezone.',
+                'actions' => [
+                    'Click Check In when the '.$clientLower.' arrives (undo is available if clicked by mistake), then Start when the session begins.',
+                    'If a walk-in has no linked profile yet, click Link Client to match an existing '.$clientLower.', create a new profile, or match a recent check-in from the last 48 hours.',
+                    'Watch for the amber No Intake Form badge on checked-in/in-progress rows so missing consent forms are caught early.',
+                    'Click Log '.$record.' to jump straight to the '.$clientLower.'\'s profile with the service and assigned '.$providerLower.' pre-filled.',
+                ],
+            ],
+            [
+                'step' => 4,
+                'title' => "Log the {$record}",
+                'page' => "Operations → {$client}s → {$client} Profile",
+                'audience' => 'Owner & Staff',
+                'summary' => "Record what was performed, assign the {$providerLower}, set pricing, and schedule the next follow-up inside a clean dialog.",
+                'actions' => [
+                    'Click + Log '.$record.' on the '.$clientLower.' header card (or let an appointment handoff open it automatically).',
+                    'Selecting a Service Catalog item auto-fills Title, Billed Amount, default Summary, Detailed Notes, and Follow-up date/note (click any pre-filled field to select-all for fast editing).',
+                    'Saving a '.$record.' launched from an appointment automatically links it and marks the appointment Completed.',
+                ],
+            ],
+            [
+                'step' => 5,
+                'title' => 'Record Payment (Full, Partial, or Pending)',
+                'page' => "Operations → {$client} Profile / Finance → Payment Ledger",
+                'audience' => 'Owner & Staff',
+                'summary' => 'Log payments safely with built-in overpayment and already-paid guardrails.',
+                'actions' => $paymentActions,
+            ],
+            [
+                'step' => 6,
+                'title' => 'Send Visit Summary & Close Out',
+                'page' => "Operations → {$client} Profile / {$record}s",
+                'audience' => 'Owner & Staff',
+                'summary' => 'Share a clean summary with the '.$clientLower.' via email or chat, print records, and track follow-ups.',
+                'actions' => [
+                    'Click Send Summary on any '.$record.' to send by Email or switch to Messenger / Viber to copy a ready-made text message.',
+                    'Include Detailed Notes is OFF by default so internal notes stay private unless you explicitly toggle it on.',
+                    'Use Print Summary, Print Full Profile, or Print Payment Statement for crisp light-mode paper or PDF copies.',
+                    'Monitor overdue and due-today reminders inside Operations → Follow-Ups.',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{module: string, items: list<array{label: string, variant: string, meaning: string, next_action: string}>}>
+     */
+    private function statusGroups(
+        string $client,
+        string $clientLower,
+        string $record,
+        string $recordLower,
+        string $receivables,
+        bool $acceptsPayers,
+    ): array {
+        $groups = [
+            [
+                'module' => 'Appointments',
+                'items' => [
+                    ['label' => 'Scheduled', 'variant' => 'info', 'meaning' => 'Booked in advance and awaiting arrival.', 'next_action' => 'Click Check In when the '.$clientLower.' arrives, or Edit/Cancel if plans change.'],
+                    ['label' => 'Checked In', 'variant' => 'warning', 'meaning' => 'The '.$clientLower.' has arrived and is waiting.', 'next_action' => 'Verify signed intake, then click Start when ready (or Undo Check-In if accidental).'],
+                    ['label' => 'In Progress', 'variant' => 'warning', 'meaning' => 'Session is currently underway.', 'next_action' => 'Click Log '.$record.' to record the visit and auto-complete the appointment.'],
+                    ['label' => 'Completed', 'variant' => 'success', 'meaning' => 'Visit finished (or linked to a '.$recordLower.').', 'next_action' => 'No action needed; confirm payment and follow-up date on the '.$clientLower.' profile.'],
+                    ['label' => 'Cancelled', 'variant' => 'danger', 'meaning' => 'Booking was cancelled before completion.', 'next_action' => 'Book a new slot if rescheduled. Owners can revert recent cancellations in Activity Log.'],
+                    ['label' => 'No-Show', 'variant' => 'outline', 'meaning' => 'The '.$clientLower.' did not arrive for their booking.', 'next_action' => 'Follow up to reschedule if needed.'],
+                    ['label' => 'Walk-In', 'variant' => 'secondary', 'meaning' => 'Booking type for unscheduled same-day arrivals.', 'next_action' => 'Ensure a profile is linked and signed intake is on file.'],
+                    ['label' => 'No Intake Form', 'variant' => 'warning', 'meaning' => 'No signed RA 10173 intake/consent form is linked to this '.$clientLower.' yet.', 'next_action' => 'Have the '.$clientLower.' scan your Intake QR or link a recent submission via Link Client.'],
+                ],
+            ],
+            [
+                'module' => 'Intake Queue',
+                'items' => [
+                    ['label' => 'Needs Linking', 'variant' => 'warning', 'meaning' => 'Public intake submission is saved and signed, but not yet attached to a '.$clientLower.' profile.', 'next_action' => 'Click Inspect / Link Existing or Create & Link '.$client.'.'],
+                    ['label' => 'Linked', 'variant' => 'success', 'meaning' => 'Submission is permanently attached to a '.$clientLower.' profile.', 'next_action' => 'View or print the signed consent copy anytime from the '.$clientLower.' profile.'],
+                ],
+            ],
+            [
+                'module' => "{$client}s & {$record}s",
+                'items' => [
+                    ['label' => 'Active', 'variant' => 'success', 'meaning' => 'Profile appears in default searches, booking pickers, and directories.', 'next_action' => 'Use normally for bookings, '.$recordLower.'s, and payments.'],
+                    ['label' => 'Archived', 'variant' => 'outline', 'meaning' => 'Hidden from active pickers while preserving all historical records and signed forms.', 'next_action' => 'Restore anytime from the '.$clientLower.' profile if they return.'],
+                    ['label' => 'Paid', 'variant' => 'success', 'meaning' => 'Confirmed payments cover the full billed amount (Balance Due is ₱0.00).', 'next_action' => 'Send summary or print receipt-style summary if requested.'],
+                    ['label' => 'Partial', 'variant' => 'warning', 'meaning' => 'Some confirmed payment received, but a balance remains open.', 'next_action' => 'Record the next installment when paid; balance auto-updates.'],
+                    ['label' => 'Unpaid', 'variant' => 'danger', 'meaning' => 'Billed amount is greater than zero with no confirmed payment yet.', 'next_action' => 'Record payment or confirm a pending payment once funds arrive.'],
+                    ['label' => 'No Charge', 'variant' => 'outline', 'meaning' => 'Billed amount is blank or ₱0.00 (complimentary / follow-up visit).', 'next_action' => 'No payment needed.'],
+                    ['label' => 'Sent', 'variant' => 'secondary', 'meaning' => 'This '.$recordLower.' summary has already been emailed or copied for chat at least once.', 'next_action' => 'You can still resend anytime; Folix shows a non-blocking reminder before resending.'],
+                ],
+            ],
+            [
+                'module' => 'Payments'.($acceptsPayers ? " & {$receivables}" : ''),
+                'items' => [
+                    ['label' => 'Pending', 'variant' => 'warning', 'meaning' => 'Logged payment awaiting confirmation (e.g., pending bank verification'
+                        .($acceptsPayers ? ' or open HMO/third-party claim' : '').'). Can still be edited.', 'next_action' => 'Click Edit to fix mistakes or Confirm once funds are verified.'],
+                    ['label' => 'Confirmed', 'variant' => 'success', 'meaning' => 'Verified payment counted in paid totals, balances, and financial reports.', 'next_action' => 'Cannot be edited directly. Use Replace (owner) or Void & re-record if a mistake is found.'],
+                    ['label' => 'Voided', 'variant' => 'danger', 'meaning' => 'Cancelled payment kept permanently for audit history. Never counts toward paid or pending totals.', 'next_action' => 'Record a corrected payment separately if funds were actually received.'],
+                ],
+            ],
+            [
+                'module' => 'Follow-Ups',
+                'items' => [
+                    ['label' => 'Overdue', 'variant' => 'danger', 'meaning' => 'Follow-up date is earlier than today (workspace timezone) and still incomplete.', 'next_action' => 'Contact the '.$clientLower.', book an appointment, reschedule, or click Mark Done.'],
+                    ['label' => 'Due Today', 'variant' => 'warning', 'meaning' => 'Follow-up is scheduled for today.', 'next_action' => 'Reach out to confirm the visit or mark completed once addressed.'],
+                    ['label' => 'Upcoming', 'variant' => 'info', 'meaning' => 'Follow-up date is in the future.', 'next_action' => 'No action needed until the date approaches.'],
+                    ['label' => 'Done', 'variant' => 'success', 'meaning' => 'Follow-up has been marked completed.', 'next_action' => 'Use Undo or Activity Log Revert if marked done by mistake.'],
+                ],
+            ],
+            [
+                'module' => 'Activity Log & Support',
+                'items' => [
+                    ['label' => 'Revert', 'variant' => 'outline', 'meaning' => 'Available ONLY on safe operational toggles: Service Catalog archive/restore, Follow-Up completion, and non-completed Appointment status changes (when unlinked to a '.$recordLower.').', 'next_action' => 'Click Revert (Owner only) to restore the previous state and log a new audit entry.'],
+                    ['label' => 'Reverted', 'variant' => 'secondary', 'meaning' => 'This entry has already been safely reverted once.', 'next_action' => 'No further action needed; check the linked reverted entry for history.'],
+                    ['label' => 'via Folix Support', 'variant' => 'secondary', 'meaning' => 'Action was performed by a Folix platform admin during a transparent View As support session.', 'next_action' => 'Hover the badge to see the support admin\'s name.'],
+                ],
+            ],
+            [
+                'module' => 'Workspace Subscription',
+                'items' => [
+                    ['label' => 'Pending Trial', 'variant' => 'warning', 'meaning' => 'Workspace is newly provisioned and the owner has not clicked Start Free Trial yet.', 'next_action' => 'Owner completes the Setup Wizard and starts the trial.'],
+                    ['label' => 'Trialing', 'variant' => 'info', 'meaning' => 'Active free trial with full workspace access. Reminders fire at 7, 3, and 1 day remaining.', 'next_action' => 'Contact your Folix administrator before expiry to continue seamlessly.'],
+                    ['label' => 'Active', 'variant' => 'success', 'meaning' => 'Workspace has active paid or pilot access.', 'next_action' => 'No action needed.'],
+                    ['label' => 'Expired', 'variant' => 'danger', 'meaning' => 'Trial or subscription window ended. Workspace screens are locked, but all data remains intact.', 'next_action' => 'Contact Folix support to renew and immediately unlock access.'],
+                    ['label' => 'Suspended', 'variant' => 'danger', 'meaning' => 'Workspace access is temporarily paused by an administrator.', 'next_action' => 'Contact Folix support to restore access.'],
+                ],
+            ],
+        ];
+
+        return $groups;
+    }
+
+    /**
+     * @return list<array{name: string, path: string, access: string, summary: string, highlights: list<string>}>
+     */
+    private function pageGuides(
+        string $client,
+        string $clients,
+        string $clientLower,
+        string $clientsLower,
+        string $record,
+        string $records,
+        string $recordLower,
+        string $recordsLower,
+        string $receivables,
+        string $provider,
+        string $orgLabel,
+        bool $acceptsPayers,
+        bool $forOwner,
+    ): array {
+        $pages = [
+            [
+                'name' => 'Dashboard',
+                'path' => 'Overview → Dashboard',
+                'access' => 'Owner & Staff',
+                'summary' => 'Daily overview of arrivals, follow-ups, collections, and your dismissible First Client Workflow checklist.',
+                'highlights' => [
+                    'Quick-action buttons for creating bookings, adding '.$clientsLower.', recording payments, and opening the Intake QR dialog.',
+                    'Header Notification Bell shows unread alerts (capped at 9+) with Mark all read.',
+                    'Header Search bar (Ctrl K / Cmd K) jumps instantly to '.$clientsLower.', pages, or quick actions.',
+                ],
+            ],
+            [
+                'name' => 'Appointments',
+                'path' => 'Operations → Appointments',
+                'access' => 'Owner & Staff',
+                'summary' => 'Daily, weekly, and upcoming schedule with walk-in queue handling and 1-click '.$recordLower.' handoff.',
+                'highlights' => [
+                    'Switch between Day, Week, and From Today views with Prev / Today / Next and a date picker.',
+                    'Filter by status, booking type (Scheduled / Walk-In), assigned '.$provider.', and live debounced search.',
+                    'Link unlinked walk-ins to an existing '.$clientLower.', a new profile, or a recent intake submission (last 48 hours).',
+                ],
+            ],
+            [
+                'name' => 'Intake Queue',
+                'path' => 'Operations → Intake Queue',
+                'access' => 'Owner & Staff',
+                'summary' => 'Inbox for submitted public intake and RA 10173 consent forms.',
+                'highlights' => [
+                    'Inspect answers and handwritten signatures before linking to a profile.',
+                    'Supports linking directly into an unlinked appointment scheduled for today to prevent duplicate walk-in rows.',
+                    'Print crisp light-mode signed consent sheets anytime.',
+                ],
+            ],
+            [
+                'name' => 'Follow-Ups',
+                'path' => 'Operations → Follow-Ups',
+                'access' => 'Owner & Staff',
+                'summary' => 'Tracks Overdue, Due Today, Upcoming, and Completed '.$clientLower.' follow-ups.',
+                'highlights' => [
+                    'Mark follow-ups Done (with Undo), reschedule dates, or jump straight to the '.$clientLower.' profile.',
+                    'Printable filtered follow-up call list via the Print menu.',
+                ],
+            ],
+            [
+                'name' => $clients,
+                'path' => "Operations → {$clients}",
+                'access' => 'Owner & Staff',
+                'summary' => 'Searchable directory with balance filters, Active/Archived views, CSV Import, and full profile printing.',
+                'highlights' => [
+                    'CSV Import supports up to 1,000 rows (max 2 MB) with live preview and automatic duplicate detection.',
+                    'Profile Print Menu provides both Full '.$client.' Profile Print and '.$client.' Payment Statement (All Payments).',
+                    'Upload private attachments (JPG, PNG, WebP, or PDF, max 10 MB) on each profile.',
+                ],
+            ],
+            [
+                'name' => $records,
+                'path' => "Operations → {$records}",
+                'access' => 'Owner & Staff',
+                'summary' => 'Chronological log of all completed visits across the organization.',
+                'highlights' => [
+                    'Quick Send Summary icon opens Email and Messenger / Viber copy options right from the table.',
+                    'Filter by search, date, or '.$provider.', and toggle Dense rows, Rows per page (10/25/50/100), or Bulk Print.',
+                ],
+            ],
+            [
+                'name' => 'Payment Ledger',
+                'path' => 'Finance → Payment Ledger',
+                'access' => 'Owner & Staff (Void/Replace: Owner only)',
+                'summary' => 'Complete record of confirmed, pending, and voided payments with CSV export and printing.',
+                'highlights' => [
+                    'Smart Auto-Fill populates remaining balance on blank Amount fields.',
+                    'Built-in non-blocking warnings alert you for Already Paid or Pending-aware Overpayment totals.',
+                ],
+            ],
+        ];
+
+        if ($acceptsPayers) {
+            $pages[] = [
+                'name' => $receivables,
+                'path' => "Finance → {$receivables}",
+                'access' => 'Owner & Staff',
+                'summary' => 'Tracks pending third-party / HMO claims grouped by payer with aging indicators.',
+                'highlights' => [
+                    'Click any payer summary card to filter claims below.',
+                    'Update LOA / approval references inline without voiding the payment.',
+                    'Select multiple pending claims to Batch Confirm Payout in one step (with Undo support).',
+                ],
+            ];
+        }
+
+        $pages[] = [
+            'name' => 'Service Catalog',
+            'path' => 'Finance → Service Catalog',
+            'access' => 'View: Owner & Staff · Edit/Import/Archive: Owner only',
+            'summary' => 'Standard services, default prices, durations, and optional '.$recordLower.' auto-fill templates.',
+            'highlights' => [
+                'Pre-fill default Summary, Detailed Notes, Follow-up Days (1–730), and Follow-up Note to save front-desk typing.',
+                'Owners can import price lists via CSV (max 2 MB, 1,000 rows).',
+            ],
+        ];
+
+        if ($forOwner) {
+            $pages[] = [
+                'name' => 'Reports',
+                'path' => 'Finance → Reports',
+                'access' => 'Owner only',
+                'summary' => 'Financial close-out summaries by date range, payment method, and status with Print/PDF and CSV export.',
+                'highlights' => [
+                    'Monthly Report alerts deep-link straight to the previous calendar month ready for 1-click Print / Save PDF.',
+                ],
+            ];
+            $pages[] = [
+                'name' => 'Intake Forms',
+                'path' => 'Administration → Intake Forms',
+                'access' => 'Owner only',
+                'summary' => 'Visual builder with collapsible accordion sections, versioning, consent text, and permanent QR codes.',
+                'highlights' => [
+                    'Publishing a new version keeps your permanent public QR code working and never alters historical signed forms.',
+                ],
+            ];
+            $pages[] = [
+                'name' => 'Activity Log',
+                'path' => 'Administration → Activity Log',
+                'access' => 'Owner only',
+                'summary' => 'Tamper-evident RA 10173 audit trail showing who did what, when, and optional safe Revert controls.',
+                'highlights' => [
+                    'Sensitive intake answers, raw signatures, and invite tokens are never written to the log.',
+                    'Filter by Category (including Support / View As) and Actor.',
+                ],
+            ];
+        }
+
+        $pages[] = [
+            'name' => 'Notifications Inbox',
+            'path' => 'Header Bell → View all notifications',
+            'access' => 'Owner & Staff',
+            'summary' => 'Full history of workspace alerts with All / Unread tabs, Mark all as read, and Clear read.',
+            'highlights' => [
+                'Automated schedules (Asia/Manila): Trial reminders & Follow-Up digest daily at 08:00, Aged receivables Mondays at 08:15, Monthly report on the 1st at 08:30.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Settings (Profile, Security, Appearance, Notifications'
+                .($forOwner ? ', Organization, Team / Staff' : '').')',
+            'path' => 'Administration → Settings',
+            'access' => $forOwner ? 'Personal tabs: All · Organization & Team: Owner only' : 'Owner & Staff (personal settings)',
+            'summary' => 'Configure account details, password/2FA, Light/Dark/System theme, Content Width (Standard / Wide / Full Width), and alert preferences.',
+            'highlights' => [
+                'Settings → Notifications includes a Send Test Notification button (rate-limited to 5 per minute) to test bell and email delivery.',
+                $forOwner
+                    ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP, max 2 MB), Slogan visibility toggles, Address, Contact Email, and the HMO / Third-Party Payers toggle."
+                    : 'Contact your workspace owner if business branding, timezone, or team permissions need updating.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Table Controls & Quick Search',
+            'path' => 'Header & Every Table',
+            'access' => 'Owner & Staff',
+            'summary' => 'Consistent speed controls available across every paginated directory and ledger.',
+            'highlights' => [
+                'Debounced search (300ms) updates tables automatically with active filter chips and Clear all.',
+                'Footer controls: Dense row switch (saved in your browser) and Rows per page (10, 25, 50, or 100).',
+                'Print menu: Print current page, selected rows (floating selection bar), or all filtered rows.',
+                'Press Ctrl + K (Windows/Linux) or Cmd + K (macOS) from any screen to search '.$clientsLower.', jump pages, or trigger quick actions.',
+            ],
+        ];
+
+        return $pages;
+    }
+
+    /**
+     * @return list<array{capability: string, owner: string, staff: string}>
+     */
+    private function permissionsMatrix(string $clients, string $records, string $receivables, bool $acceptsPayers): array
+    {
+        $rows = [
+            ['capability' => 'Dashboard, Quick Search (Ctrl/Cmd+K), Notification Bell & Inbox', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Appointments (view, create, edit, check in/out, link client)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Intake Queue (review, link/create '.$clients.', print consent)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => $clients.' (view, create, edit, archive/restore, CSV import, print)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Private Attachments (upload & view)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Private Attachments (delete)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
+            ['capability' => $records.' (log, revise, send summary, print, follow-ups)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Payments (create, edit pending, confirm)', 'owner' => 'Allowed', 'staff' => 'Allowed'],
+            ['capability' => 'Payments (void or replace confirmed payments)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
+        ];
+
+        if ($acceptsPayers) {
+            $rows[] = ['capability' => $receivables.' (view, update LOA ref, batch confirm/undo)', 'owner' => 'Allowed', 'staff' => 'Allowed'];
+        }
+
+        $rows[] = ['capability' => 'Service Catalog (view active items)', 'owner' => 'Allowed', 'staff' => 'Allowed (Read-only)'];
+        $rows[] = ['capability' => 'Service Catalog (create, edit, CSV import, archive/restore)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Financial Reports (view, print/PDF, CSV export)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Intake Form Builder (edit, publish new version, close/reopen)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Activity Log (view, print, revert allowlisted actions)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Settings: Profile, Security, Appearance, Daily Bell Alerts', 'owner' => 'Allowed', 'staff' => 'Allowed'];
+        $rows[] = ['capability' => 'Settings: Owner Email Alert Preferences', 'owner' => 'Allowed', 'staff' => 'Hidden / Preserved'];
+        $rows[] = ['capability' => 'Settings: Organization & Branding', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Settings: Team / Staff Invites & Roles', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Help & Docs + Staff Guidelines PDF', 'owner' => 'Allowed', 'staff' => 'Allowed'];
+        $rows[] = ['capability' => 'Owner Guidelines PDF', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array{question: string, answer: string, audience: string}>
+     */
+    private function faqs(
+        string $clientLower,
+        string $clientsLower,
+        string $record,
+        string $recordLower,
+        string $receivables,
+        bool $acceptsPayers,
+        bool $forOwner,
+    ): array {
+        $faqs = [
+            [
+                'question' => 'How do I fix a mistake on a Confirmed payment vs. a Pending payment?',
+                'answer' => 'Pending payments can be edited directly via the Edit button (amount, method, payer, reference, or notes). Confirmed payments are locked to protect financial integrity—if a mistake occurred, ask an Owner to use Replace (which voids the old entry and records the corrected one in one audited step) or Void the payment with a reason and record a new one.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'Why did I get an Overpayment or Already Paid warning — can I still record it?',
+                'answer' => 'Folix warns you whenever a payment would exceed the remaining balance (including any pending payments already linked to the '.$recordLower.') or when the service is already fully paid. Both warnings are non-blocking: if you genuinely need to proceed (for example, an advance deposit or adjustment), tick the confirmation checkbox and submit.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'A walk-in sat down without scanning our Intake QR — what should we do?',
+                'answer' => 'You can add them to Appointments as a Walk-In right away so your queue stays accurate. They will display an amber No Intake Form badge while checked in or in progress. Hand them your desk QR code or tablet; once submitted, use Link Client → Match Recent Check-In (last 48 hours) to attach the signed consent form in one click.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'If I edit and publish a new version of our Intake Form, do we need to reprint our desk QR code? Will old signed forms change?',
+                'answer' => 'No. Your public Intake Form link and desk QR code are permanent and automatically serve the latest published version. Every historical signed submission permanently retains an immutable snapshot of the exact questions and consent text signed on that day.',
+                'audience' => 'owner',
+            ],
+            [
+                'question' => 'Why are Detailed Notes turned off by default when sending a '.$record.' summary?',
+                'answer' => 'To protect privacy and prevent accidental sharing of internal observations, Include Detailed Notes is always OFF by default in the Send Summary dialog. Toggle it on only when you intentionally want those detailed notes included in the email or copied chat message.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'What if a '.$clientLower.' does not have an email address — how do we send their visit summary?',
+                'answer' => 'Open Send Summary on the '.$recordLower.' and switch to the Messenger / Viber tab. Click Copy Message to copy a clean formatted plain-text summary ready to paste into Messenger, Viber, or SMS. Folix also logs that the summary was shared and shows a Sent badge.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'How do we import our existing '.$clientsLower.' or price list from Excel / Google Sheets?',
+                'answer' => 'Export your spreadsheet as a CSV file (max 2 MB, up to 1,000 rows per upload). Open '.$clientsLower.' or Service Catalog, click Import CSV, download the sample template if needed, and upload your file. Folix previews valid rows, errors, and likely duplicates before you confirm.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'Why can some Activity Log items be reverted while payments and signed forms cannot?',
+                'answer' => 'For legal and financial compliance (including RA 10173), Revert is strictly allowlisted to safe operational toggles: Service Catalog archive/restore, Follow-Up completion, and non-completed Appointment status changes (only when not yet linked to a '.$recordLower.'). Payments and signed consent snapshots can never be erased or reverted.',
+                'audience' => 'owner',
+            ],
+            [
+                'question' => 'What does "via Folix Support" in the Activity Log mean?',
+                'answer' => 'It indicates that action was performed by a Folix platform administrator while assisting your workspace in a temporary View As session. Hover the badge to see the support administrator\'s name. Support admins are blocked from changing passwords, 2FA, or deleting accounts during View As.',
+                'audience' => 'owner',
+            ],
+            [
+                'question' => 'How do we get our end-of-month financial report as a PDF?',
+                'answer' => 'Owners receive an automated Monthly Report notification on the 1st of each month (08:30 Asia/Manila) that links straight to last month\'s date range in Reports. Click Print / Save PDF in the top corner (strictly light-mode) and choose Save as PDF in your browser print dialog.',
+                'audience' => 'owner',
+            ],
+            [
+                'question' => 'What happens to our data if our free trial expires?',
+                'answer' => 'Your '.$clientsLower.', '.$recordLower.' history, payments, and signed intake forms remain completely safe and intact. Workspace screens temporarily show a Trial Expired notice until your Folix administrator extends or activates your plan.',
+                'audience' => 'both',
+            ],
+        ];
+
+        if ($acceptsPayers) {
+            $faqs[] = [
+                'question' => 'How do we turn '.$receivables.' / third-party payers on or off?',
+                'answer' => 'Owners can toggle Accept Third-Party Payers / HMO anytime in Settings → Organization. Turning it off hides '.$receivables.' from the sidebar, search palette, and aged-receivables email preferences without deleting any past payment history.',
+                'audience' => 'owner',
+            ];
+        } else {
+            $faqs[] = [
+                'question' => 'We do not see '.$receivables.' in the sidebar — can we enable it?',
+                'answer' => 'Yes. Owners can turn on Accept Third-Party Payers / HMO anytime in Settings → Organization to enable payer rollups, LOA reference tracking, and batch payout confirmation.',
+                'audience' => 'owner',
+            ];
+        }
+
+        if (! $forOwner) {
+            return array_values(array_filter(
+                $faqs,
+                static fn (array $faq): bool => $faq['audience'] === 'both',
+            ));
+        }
+
+        return $faqs;
+    }
+
+    /**
+     * @return array{owner: list<string>, staff: list<string>}
+     */
+    private function checklists(
+        string $clientLower,
+        string $clientsLower,
+        string $record,
+        string $recordLower,
+        string $receivables,
+        bool $acceptsPayers,
+    ): array {
+        $owner = [
+            'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP, max 2 MB), slogan visibility toggles, business address, and contact email.',
+            'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
+            'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
+            'Review and publish your public Intake Form, then print and place the permanent QR code at your front desk.',
+            'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
+            'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
+                .($acceptsPayers ? " in {$receivables}" : '').', print/save PDF, and spot-check the Activity Log.',
+        ];
+
+        $staff = [
+            'Morning opening: check today\'s Appointments, the Intake Queue badge, and overdue Follow-Ups.',
+            'Greet arriving '.$clientLower.'s: verify they completed the Intake QR form, then click Check In on their appointment.',
+            'For walk-ins: add them in Appointments or tick Add to Today\'s Queue when linking their form in the Intake Queue.',
+            'Watch for the amber No Intake Form badge before starting a session and collect consent before checkout.',
+            'After the visit: click Log '.$record.', double-check catalog auto-filled fields and follow-up date, and record payment (watch overpayment warnings).',
+            'Share the visit summary via Email or Copy Message (Messenger / Viber) with Detailed Notes kept OFF unless instructed.',
+            'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule) and verify all cash/GCash payments are confirmed.',
+        ];
+
+        return [
+            'owner' => $owner,
+            'staff' => $staff,
+        ];
+    }
+}

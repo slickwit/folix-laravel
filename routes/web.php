@@ -16,6 +16,7 @@ use App\Http\Controllers\Workspace\ClientPrintController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\FollowUpController;
+use App\Http\Controllers\Workspace\HelpController;
 use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
@@ -206,6 +207,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
             Route::delete('notifications/read', [NotificationController::class, 'clearRead'])->name('notifications.clear-read');
             Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+
+            Route::get('help', [HelpController::class, 'index'])->name('help.index');
+            Route::get('help/guidelines/staff.pdf', [HelpController::class, 'staffPdf'])->name('help.pdf.staff');
+            Route::get('help/guidelines/owner.pdf', [HelpController::class, 'ownerPdf'])->name('help.pdf.owner');
         });
 });
 
