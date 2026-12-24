@@ -55,6 +55,18 @@ class UpdatePaymentRequest extends FormRequest
                 if ($payment instanceof Payment && $payment->status !== Payment::STATUS_PENDING) {
                     $validator->errors()->add('status', 'Only pending payments can be edited. Use Void or Replace for confirmed payments.');
                 }
+
+                $organization = app(WorkspaceOrganization::class)->requireModel();
+
+                if (
+                    $this->input('payer_type') === Payment::PAYER_THIRD_PARTY
+                    && ! $organization->accepts_third_party_payers
+                ) {
+                    $validator->errors()->add(
+                        'payer_type',
+                        'Third-party / HMO payers are currently disabled in Organization Settings.',
+                    );
+                }
             },
         ];
     }

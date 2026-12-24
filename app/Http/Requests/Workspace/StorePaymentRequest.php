@@ -9,6 +9,7 @@ use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StorePaymentRequest extends FormRequest
 {
@@ -53,6 +54,28 @@ class StorePaymentRequest extends FormRequest
             'payer_name' => ['nullable', 'string', 'max:255', 'required_if:payer_type,'.Payment::PAYER_THIRD_PARTY],
             'provider_reference' => ['nullable', 'string', 'max:255'],
             'paid_at' => ['nullable', 'date', 'required_if:status,'.Payment::STATUS_CONFIRMED],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $organization = app(WorkspaceOrganization::class)->requireModel();
+
+                if (
+                    $this->input('payer_type') === Payment::PAYER_THIRD_PARTY
+                    && ! $organization->accepts_third_party_payers
+                ) {
+                    $validator->errors()->add(
+                        'payer_type',
+                        'Third-party / HMO payers are currently disabled in Organization Settings.',
+                    );
+                }
+            },
         ];
     }
 

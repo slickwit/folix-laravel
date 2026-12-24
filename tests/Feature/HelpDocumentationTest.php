@@ -150,6 +150,11 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringContainsString('Tour Sample', $encoded);
         $this->assertStringContainsString('Upload-to-Regenerate QR', $encoded);
         $this->assertStringContainsString('Owner Only', $encoded);
+
+        $paymentGroup = collect($dentalDocs['status_groups'])
+            ->first(static fn (array $group): bool => str_starts_with($group['module'], 'Payments'));
+        $this->assertNotNull($paymentGroup);
+        $this->assertContains('Failed', array_column($paymentGroup['items'], 'label'));
         $this->assertStringNotContainsString('Blocked (403)', $encoded);
         $this->assertStringNotContainsString('403', $encoded);
         $this->assertStringNotContainsString('/workspace/', $encoded);

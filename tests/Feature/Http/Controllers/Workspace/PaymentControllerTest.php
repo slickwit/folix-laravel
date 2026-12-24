@@ -251,4 +251,151 @@ class PaymentControllerTest extends TestCase
             ])
             ->assertNotFound();
     }
+
+    public function test_third_party_payer_is_rejected_when_disabled_and_legacy_void_or_client_replace_still_works(): void
+    {
+        $context = app(OrganizationContext::class);
+        $clinic = Organization::factory()->create([
+            'timezone' => 'Asia/Manila',
+            'default_currency' => 'PHP',
+            'accepts_third_party_payers' => false,
+        ]);
+        $owner = User::factory()->memberOf($clinic, OrganizationRole::Owner->value)->create();
+
+        [$client, $pendingPayment, $legacyConfirmedThirdParty] = $context->run($clinic->id, function (): array {
+            $client = Client::factory()->create();
+
+            $pending = Payment::factory()->for($client)->create([
+                'status' => Payment::STATUS_PENDING,
+                'payer_type' => Payment::PAYER_CLIENT,
+                'amount_minor' => 50000,
+                'method' => 'cash',
+            ]);
+
+            $legacy = Payment::factory()->confirmed()->for($client)->create([
+                'payer_type' => Payment::PAYER_THIRD_PARTY,
+                'payer_name' => 'Legacy HMO',
+                'amount_minor' => 150000,
+                'method' => 'cash',
+            ]);
+
+            return [$client, $pending, $legacy];
+        });
+
+        // StorePaymentRequest rejects third_party with 422 when disabled.
+        $this->actingAs($owner)
+            ->postJson(route('workspace.payments.store'), [
+                'client_id' => $client->id,
+                'amount' => '1500',
+                'method' => 'cash',
+                'status' => 'pending',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Maxicare',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('payer_type');
+
+        // UpdatePaymentRequest rejects third_party with 422 when disabled.
+        $this->actingAs($owner)
+            ->patchJson(route('workspace.payments.update', $pendingPayment), [
+                'amount' => '500',
+                'method' => 'cash',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Maxicare',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('payer_type');
+
+        // ReplacePaymentRequest rejects third_party with 422 when disabled.
+        $this->actingAs($owner)
+            ->postJson(route('workspace.payments.replace', $legacyConfirmedThirdParty), [
+                'reason' => 'Re-bill claim',
+                'amount' => '1500',
+                'method' => 'cash',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Maxicare',
+                'paid_at' => '2026-12-20T10:00',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('payer_type');
+
+        // Replacing a legacy third_party payment with a client payment still succeeds.
+        $this->actingAs($owner)
+            ->post(route('workspace.payments.replace', $legacyConfirmedThirdParty), [
+                'reason' => 'Paid directly by client instead',
+                'amount' => '1500',
+                'method' => 'cash',
+                'payer_type' => 'client',
+                'paid_at' => '2026-12-20T10:00',
+            ])
+            ->assertRedirect();
+
+        $replacement = $context->run($clinic->id, function () use ($legacyConfirmedThirdParty): Payment {
+            return Payment::query()
+                ->where('replaces_payment_id', $legacyConfirmedThirdParty->id)
+                ->sole();
+        });
+
+        $this->assertSame(Payment::PAYER_CLIENT, $replacement->payer_type);
+        $this->assertSame(Payment::STATUS_CONFIRMED, $replacement->status);
+
+        // Voiding a legacy third_party payment still succeeds.
+        $this->actingAs($owner)
+            ->post(route('workspace.payments.void', $replacement), [
+                'reason' => 'Cancelled legacy entry',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(Payment::STATUS_VOIDED, $replacement->fresh()->status);
+
+        // Re-enabling accepts_third_party_payers allows all three requests again.
+        $clinic->update(['accepts_third_party_payers' => true]);
+
+        $this->actingAs($owner)
+            ->postJson(route('workspace.payments.store'), [
+                'client_id' => $client->id,
+                'amount' => '1200',
+                'method' => 'cash',
+                'status' => 'pending',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Maxicare',
+            ])
+            ->assertRedirect();
+
+        $enabledPending = $context->run($clinic->id, function (): Payment {
+            return Payment::query()
+                ->where('status', Payment::STATUS_PENDING)
+                ->where('payer_type', Payment::PAYER_THIRD_PARTY)
+                ->sole();
+        });
+
+        $this->actingAs($owner)
+            ->patchJson(route('workspace.payments.update', $enabledPending), [
+                'amount' => '1250',
+                'method' => 'cash',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Maxicare',
+            ])
+            ->assertRedirect();
+
+        $enabledConfirmed = $context->run($clinic->id, function () use ($client): Payment {
+            return Payment::factory()->confirmed()->for($client)->create([
+                'payer_type' => Payment::PAYER_THIRD_PARTY,
+                'payer_name' => 'Maxicare',
+                'amount_minor' => 100000,
+                'method' => 'cash',
+            ]);
+        });
+
+        $this->actingAs($owner)
+            ->postJson(route('workspace.payments.replace', $enabledConfirmed), [
+                'reason' => 'Corrected claim amount',
+                'amount' => '1100',
+                'method' => 'cash',
+                'payer_type' => 'third_party',
+                'payer_name' => 'Intellicare',
+                'paid_at' => '2026-12-20T10:00',
+            ])
+            ->assertRedirect();
+    }
 }

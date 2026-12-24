@@ -207,6 +207,7 @@ final class WorkspaceDocumentationService
                     ['label' => 'Pending', 'variant' => 'warning', 'meaning' => 'Logged payment awaiting confirmation (e.g., pending bank verification'
                         .($acceptsPayers ? ' or open HMO/third-party claim' : '').'). Can still be edited.', 'next_action' => 'Click Edit to fix mistakes or Confirm once funds are verified.'],
                     ['label' => 'Confirmed', 'variant' => 'success', 'meaning' => 'Verified payment counted in paid totals, balances, and financial reports.', 'next_action' => 'Cannot be edited directly. Use Replace (owner) or Void & re-record if a mistake is found.'],
+                    ['label' => 'Failed', 'variant' => 'danger', 'meaning' => 'Payment attempt did not go through and never counts toward paid or pending totals.', 'next_action' => 'Record a new payment once funds are actually received.'],
                     ['label' => 'Voided', 'variant' => 'danger', 'meaning' => 'Cancelled payment kept permanently for audit history. Never counts toward paid or pending totals.', 'next_action' => 'Record a corrected payment separately if funds were actually received.'],
                 ],
             ],
