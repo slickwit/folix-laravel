@@ -11,11 +11,13 @@ import {
     ClipboardCheck,
     Link2,
     Loader2,
+    MoreHorizontal,
     Pencil,
     Phone,
     Play,
     Plus,
     Stethoscope,
+    User,
     UserCheck,
     UserPlus,
     UserX,
@@ -53,6 +55,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Form,
     FormControl,
@@ -734,14 +743,11 @@ export default function AppointmentsIndex({
                                 </div>
 
                                 <div className="flex items-center gap-2">
-                                    <Calendar
-                                        aria-hidden="true"
-                                        className="size-4 text-muted-foreground"
-                                    />
                                     <Input
                                         type="date"
                                         aria-label="Jump to date"
                                         value={filters.date}
+                                        className="h-9 w-40"
                                         onChange={(event) => {
                                             if (!event.target.value) {
                                                 return;
@@ -761,7 +767,6 @@ export default function AppointmentsIndex({
                                                 },
                                             );
                                         }}
-                                        className="w-40"
                                     />
                                 </div>
                             </div>
@@ -971,7 +976,7 @@ export default function AppointmentsIndex({
                                             return (
                                                 <tr
                                                     key={item.id}
-                                                    className="align-middle"
+                                                    className="align-middle transition-colors hover:bg-muted/35"
                                                 >
                                                     <td
                                                         className={
@@ -995,27 +1000,24 @@ export default function AppointmentsIndex({
                                                         />
                                                     </td>
                                                     <td
-                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap tabular-nums`}
+                                                        className={`${cellPaddingClass} whitespace-nowrap tabular-nums`}
                                                     >
                                                         <div className="flex flex-col gap-0.5">
-                                                            {(filters.view ===
-                                                                'week' ||
+                                                            <span className="text-sm font-medium text-foreground">
+                                                                {filters.view ===
+                                                                    'week' ||
                                                                 filters.view ===
-                                                                    'all') && (
-                                                                <span className="font-medium text-foreground">
-                                                                    {
-                                                                        item.dayLabel
-                                                                    }
-                                                                </span>
-                                                            )}
-                                                            <span className="text-muted-foreground">
-                                                                {
-                                                                    item.startTimeLocal
-                                                                }{' '}
-                                                                –{' '}
-                                                                {
-                                                                    item.endTimeLocal
-                                                                }
+                                                                    'all'
+                                                                    ? item.dayLabel
+                                                                    : item.startTimeLocal}
+                                                            </span>
+                                                            <span className="text-xs text-muted-foreground">
+                                                                {filters.view ===
+                                                                    'week' ||
+                                                                filters.view ===
+                                                                    'all'
+                                                                    ? `${item.startTimeLocal} – ${item.endTimeLocal}`
+                                                                    : `to ${item.endTimeLocal}`}
                                                             </span>
                                                         </div>
                                                     </td>
@@ -1024,22 +1026,22 @@ export default function AppointmentsIndex({
                                                             cellPaddingClass
                                                         }
                                                     >
-                                                        <div className="flex flex-col gap-0.5">
-                                                            <div className="flex flex-wrap items-center gap-2">
+                                                        <div className="flex flex-col gap-1">
+                                                            <div className="flex items-center gap-2">
                                                                 {item.clientId ? (
                                                                     <Link
                                                                         href={showClient.url(
                                                                             item.clientId,
                                                                         )}
                                                                         prefetch
-                                                                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                                                                        className="truncate font-medium text-foreground underline-offset-4 hover:underline"
                                                                     >
                                                                         {
                                                                             item.clientName
                                                                         }
                                                                     </Link>
                                                                 ) : (
-                                                                    <span className="font-medium text-foreground">
+                                                                    <span className="truncate font-medium text-foreground">
                                                                         {
                                                                             item.clientName
                                                                         }
@@ -1047,13 +1049,32 @@ export default function AppointmentsIndex({
                                                                 )}
                                                                 {item.bookingType ===
                                                                     'walk_in' && (
-                                                                    <Badge variant="outline">
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="shrink-0 px-1.5 py-0 text-[10px]"
+                                                                    >
                                                                         Walk-In
                                                                     </Badge>
                                                                 )}
+                                                            </div>
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                {item.clientPhone && (
+                                                                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                                                                        <Phone
+                                                                            aria-hidden="true"
+                                                                            className="size-3 shrink-0"
+                                                                        />
+                                                                        {formatPhPhoneDisplay(
+                                                                            item.clientPhone,
+                                                                        )}
+                                                                    </span>
+                                                                )}
                                                                 {item.clientId &&
                                                                     !item.clientHasSignedIntake && (
-                                                                        <Badge variant="warning">
+                                                                        <Badge
+                                                                            variant="warning"
+                                                                            className="shrink-0 px-1.5 py-0 text-[10px]"
+                                                                        >
                                                                             No
                                                                             Intake
                                                                             Form
@@ -1073,6 +1094,7 @@ export default function AppointmentsIndex({
                                                                                     tabIndex={
                                                                                         0
                                                                                     }
+                                                                                    className="shrink-0 px-1.5 py-0 text-[10px]"
                                                                                 >
                                                                                     No
                                                                                     Intake
@@ -1088,8 +1110,10 @@ export default function AppointmentsIndex({
                                                                                 yet
                                                                                 —
                                                                                 use
-                                                                                Link
-                                                                                Client
+                                                                                Link{' '}
+                                                                                {
+                                                                                    labels.client
+                                                                                }{' '}
                                                                                 to
                                                                                 match
                                                                                 a
@@ -1104,17 +1128,6 @@ export default function AppointmentsIndex({
                                                                         </Tooltip>
                                                                     )}
                                                             </div>
-                                                            {item.clientPhone && (
-                                                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                                                                    <Phone
-                                                                        aria-hidden="true"
-                                                                        className="size-3 shrink-0"
-                                                                    />
-                                                                    {formatPhPhoneDisplay(
-                                                                        item.clientPhone,
-                                                                    )}
-                                                                </span>
-                                                            )}
                                                         </div>
                                                     </td>
                                                     <td
@@ -1122,23 +1135,25 @@ export default function AppointmentsIndex({
                                                             cellPaddingClass
                                                         }
                                                     >
-                                                        <div className="flex flex-col gap-0.5">
-                                                            <span className="font-medium text-foreground">
+                                                        <div className="flex max-w-[240px] flex-col gap-0.5">
+                                                            <span className="truncate font-medium text-foreground">
                                                                 {item.title}
                                                             </span>
                                                             {item.assignedUserName && (
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    {
-                                                                        providerLabel
-                                                                    }
-                                                                    :{' '}
-                                                                    {
-                                                                        item.assignedUserName
-                                                                    }
+                                                                <span className="inline-flex items-center gap-1 truncate text-xs text-muted-foreground">
+                                                                    <User
+                                                                        aria-hidden="true"
+                                                                        className="size-3 shrink-0"
+                                                                    />
+                                                                    <span className="truncate">
+                                                                        {
+                                                                            item.assignedUserName
+                                                                        }
+                                                                    </span>
                                                                 </span>
                                                             )}
                                                             {item.notes && (
-                                                                <span className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
+                                                                <span className="line-clamp-1 text-xs text-muted-foreground/80">
                                                                     {item.notes}
                                                                 </span>
                                                             )}
@@ -1156,7 +1171,7 @@ export default function AppointmentsIndex({
                                                         </Badge>
                                                     </td>
                                                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                                                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                                        <div className="inline-flex items-center justify-end gap-1.5">
                                                             {item.status ===
                                                                 'scheduled' && (
                                                                 <Button
@@ -1180,10 +1195,8 @@ export default function AppointmentsIndex({
                                                                 </Button>
                                                             )}
 
-                                                            {(item.status ===
-                                                                'scheduled' ||
-                                                                item.status ===
-                                                                    'checked_in') && (
+                                                            {item.status ===
+                                                                'checked_in' && (
                                                                 <Button
                                                                     type="button"
                                                                     size="sm"
@@ -1243,101 +1256,140 @@ export default function AppointmentsIndex({
                                                                     >
                                                                         <Link2 aria-hidden="true" />
                                                                         <span>
-                                                                            Link{' '}
-                                                                            {
-                                                                                labels.client
-                                                                            }
+                                                                            Link
                                                                         </span>
                                                                     </Button>
                                                                 )}
 
-                                                            {item.canLogService &&
-                                                                item.clientId && (
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger
+                                                                    asChild
+                                                                >
                                                                     <Button
-                                                                        asChild
-                                                                        size="sm"
-                                                                        variant="outline"
+                                                                        type="button"
+                                                                        size="icon"
+                                                                        variant="ghost"
+                                                                        className="size-8"
+                                                                        aria-label={`More actions for ${item.clientName}`}
                                                                     >
-                                                                        <Link
-                                                                            href={showClient.url(
-                                                                                item.clientId,
-                                                                                {
-                                                                                    query: {
-                                                                                        appointment_id:
-                                                                                            item.id,
-                                                                                    },
-                                                                                },
-                                                                            )}
+                                                                        <MoreHorizontal
+                                                                            aria-hidden="true"
+                                                                            className="size-4"
+                                                                        />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent
+                                                                    align="end"
+                                                                    className="w-48"
+                                                                >
+                                                                    {item.status ===
+                                                                        'scheduled' && (
+                                                                        <DropdownMenuItem
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                            onSelect={() =>
+                                                                                handleTransition(
+                                                                                    item.id,
+                                                                                    'in_progress',
+                                                                                )
+                                                                            }
                                                                         >
-                                                                            <Stethoscope aria-hidden="true" />
-                                                                            <span>
-                                                                                Log{' '}
-                                                                                {
-                                                                                    labels.serviceRecord
-                                                                                }
-                                                                            </span>
-                                                                        </Link>
-                                                                    </Button>
-                                                                )}
-
-                                                            <Button
-                                                                type="button"
-                                                                size="icon"
-                                                                variant="ghost"
-                                                                title="Edit / Reschedule"
-                                                                aria-label="Edit / Reschedule"
-                                                                onClick={() =>
-                                                                    openEdit(
-                                                                        item,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Pencil aria-hidden="true" />
-                                                            </Button>
-
-                                                            {(item.status ===
-                                                                'scheduled' ||
-                                                                item.status ===
-                                                                    'checked_in') && (
-                                                                <>
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="icon"
-                                                                        variant="ghost"
-                                                                        title="Mark No-Show"
-                                                                        aria-label="Mark No-Show"
-                                                                        disabled={
-                                                                            isBusy
-                                                                        }
-                                                                        onClick={() =>
-                                                                            handleTransition(
-                                                                                item.id,
-                                                                                'no_show',
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <UserX aria-hidden="true" />
-                                                                    </Button>
-
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="icon"
-                                                                        variant="ghost"
-                                                                        title="Cancel Appointment"
-                                                                        aria-label="Cancel Appointment"
-                                                                        disabled={
-                                                                            isBusy
-                                                                        }
-                                                                        onClick={() =>
-                                                                            setConfirmCancelItem(
+                                                                            <Play
+                                                                                aria-hidden="true"
+                                                                                className="mr-2 size-4"
+                                                                            />
+                                                                            Start
+                                                                            Visit
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {item.canLogService &&
+                                                                        item.clientId && (
+                                                                            <DropdownMenuItem
+                                                                                asChild
+                                                                            >
+                                                                                <Link
+                                                                                    href={showClient.url(
+                                                                                        item.clientId,
+                                                                                        {
+                                                                                            query: {
+                                                                                                appointment_id:
+                                                                                                    item.id,
+                                                                                            },
+                                                                                        },
+                                                                                    )}
+                                                                                >
+                                                                                    <Stethoscope
+                                                                                        aria-hidden="true"
+                                                                                        className="mr-2 size-4"
+                                                                                    />
+                                                                                    Log{' '}
+                                                                                    {
+                                                                                        labels.serviceRecord
+                                                                                    }
+                                                                                </Link>
+                                                                            </DropdownMenuItem>
+                                                                        )}
+                                                                    <DropdownMenuItem
+                                                                        onSelect={() =>
+                                                                            openEdit(
                                                                                 item,
                                                                             )
                                                                         }
                                                                     >
-                                                                        <Ban aria-hidden="true" />
-                                                                    </Button>
-                                                                </>
-                                                            )}
+                                                                        <Pencil
+                                                                            aria-hidden="true"
+                                                                            className="mr-2 size-4"
+                                                                        />
+                                                                        Edit /
+                                                                        Reschedule
+                                                                    </DropdownMenuItem>
+                                                                    {(item.status ===
+                                                                        'scheduled' ||
+                                                                        item.status ===
+                                                                            'checked_in') && (
+                                                                        <>
+                                                                            <DropdownMenuSeparator />
+                                                                            <DropdownMenuItem
+                                                                                disabled={
+                                                                                    isBusy
+                                                                                }
+                                                                                onSelect={() =>
+                                                                                    handleTransition(
+                                                                                        item.id,
+                                                                                        'no_show',
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <UserX
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Mark
+                                                                                No-Show
+                                                                            </DropdownMenuItem>
+                                                                            <DropdownMenuItem
+                                                                                disabled={
+                                                                                    isBusy
+                                                                                }
+                                                                                className="text-destructive focus:text-destructive"
+                                                                                onSelect={() =>
+                                                                                    setConfirmCancelItem(
+                                                                                        item,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <Ban
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Cancel
+                                                                                Appointment
+                                                                            </DropdownMenuItem>
+                                                                        </>
+                                                                    )}
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         </div>
                                                     </td>
                                                 </tr>

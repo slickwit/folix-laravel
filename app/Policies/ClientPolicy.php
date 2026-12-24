@@ -8,6 +8,11 @@ use App\Models\User;
 
 class ClientPolicy
 {
+    public function view(User $user, Client $client): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::ClientsManage, $client->organization_id);
+    }
+
     public function viewAttachments(User $user, Client $client): bool
     {
         return $user->hasWorkspacePermission(WorkspacePermission::ClientsManage, $client->organization_id);

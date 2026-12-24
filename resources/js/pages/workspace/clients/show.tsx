@@ -33,6 +33,10 @@ import {
     store as archiveClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientArchiveController';
 import {
+    payments as printClientPayments,
+    profile as printClientProfile,
+} from '@/actions/App/Http/Controllers/Workspace/ClientPrintController';
+import {
     index as clientsIndex,
     show as showClient,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
@@ -61,6 +65,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -1458,6 +1468,50 @@ export default function ClientShow({
                                         <span>Log {labels.serviceRecord}</span>
                                     </Button>
                                 )}
+
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <Printer aria-hidden="true" />
+                                            <span>Print</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent
+                                        align="end"
+                                        className="w-56"
+                                    >
+                                        <DropdownMenuItem asChild>
+                                            <Link
+                                                href={printClientProfile.url(
+                                                    client.id,
+                                                )}
+                                            >
+                                                <FileCheck2
+                                                    aria-hidden="true"
+                                                    className="mr-2 size-4"
+                                                />
+                                                Full {labels.client} Profile
+                                            </Link>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <Link
+                                                href={printClientPayments.url(
+                                                    client.id,
+                                                )}
+                                            >
+                                                <Printer
+                                                    aria-hidden="true"
+                                                    className="mr-2 size-4"
+                                                />
+                                                Payment Statement (All)
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
 
                                 <Button
                                     type="button"
