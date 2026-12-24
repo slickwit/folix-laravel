@@ -2,13 +2,25 @@
 
 namespace App\Notifications;
 
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
  * Base notification with a standardized org-scoped database payload.
  */
-abstract class WorkspaceNotification extends Notification
+abstract class WorkspaceNotification extends Notification implements ShouldQueue, ShouldQueueAfterCommit
 {
+    use Queueable;
+
+    public int $tries = 3;
+
+    /**
+     * @var list<int>
+     */
+    public array $backoff = [10, 60, 300];
+
     public const CATEGORY_OPERATIONS = 'operations';
 
     public const CATEGORY_FINANCE = 'finance';

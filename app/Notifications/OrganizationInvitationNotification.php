@@ -7,12 +7,21 @@ use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class OrganizationInvitationNotification extends Notification
+class OrganizationInvitationNotification extends Notification implements ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
+
+    public int $tries = 3;
+
+    /**
+     * @var list<int>
+     */
+    public array $backoff = [10, 60, 300];
 
     public function __construct(
         public OrganizationInvitation $invitation,

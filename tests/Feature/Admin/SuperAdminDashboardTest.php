@@ -85,7 +85,7 @@ class SuperAdminDashboardTest extends TestCase
         $this->assertNotNull($newOwner->email_verified_at);
 
         $sentTempPassword = null;
-        Mail::assertSent(OwnerWorkspaceInvitationMail::class, function (OwnerWorkspaceInvitationMail $mail) use (&$sentTempPassword): bool {
+        Mail::assertQueued(OwnerWorkspaceInvitationMail::class, function (OwnerWorkspaceInvitationMail $mail) use (&$sentTempPassword): bool {
             $sentTempPassword = $mail->temporaryPassword;
 
             return $mail->hasTo('new-owner@pilot.test')
@@ -124,7 +124,7 @@ class SuperAdminDashboardTest extends TestCase
         $newOwner->refresh();
         $this->assertNotSame($oldHash, $newOwner->password);
         $this->assertTrue($newOwner->must_change_password);
-        Mail::assertSent(OwnerWorkspaceInvitationMail::class, 2);
+        Mail::assertQueued(OwnerWorkspaceInvitationMail::class, 2);
     }
 
     public function test_owner_starts_trial_and_clears_must_change_password_during_setup(): void

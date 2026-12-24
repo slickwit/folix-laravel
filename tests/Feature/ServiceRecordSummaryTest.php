@@ -89,7 +89,7 @@ class ServiceRecordSummaryTest extends TestCase
             ])
             ->assertRedirect();
 
-        Mail::assertSent(ClientServiceRecordSummaryMail::class, function (ClientServiceRecordSummaryMail $mail): bool {
+        Mail::assertQueued(ClientServiceRecordSummaryMail::class, function (ClientServiceRecordSummaryMail $mail): bool {
             $this->assertNull($mail->summary['service']['detailed_notes']);
             $this->assertStringNotContainsString('CONFIDENTIAL INTERNAL NOTE XYZ', $mail->summary['plain_text']);
 
@@ -125,7 +125,7 @@ class ServiceRecordSummaryTest extends TestCase
             ])
             ->assertRedirect();
 
-        Mail::assertSent(ClientServiceRecordSummaryMail::class, function (ClientServiceRecordSummaryMail $mail): bool {
+        Mail::assertQueued(ClientServiceRecordSummaryMail::class, function (ClientServiceRecordSummaryMail $mail): bool {
             return $mail->hasTo('second@example.com')
                 && $mail->summary['service']['detailed_notes'] === 'CONFIDENTIAL INTERNAL NOTE XYZ';
         });
