@@ -4,6 +4,7 @@ import {
     Building2,
     Check,
     Copy,
+    Eye,
     KeyRound,
     Loader2,
     MoreHorizontal,
@@ -21,6 +22,7 @@ import {
     store as storeOrganization,
     updateSubscription,
 } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { start as startImpersonation } from '@/actions/App/Http/Controllers/ImpersonationController';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -57,6 +59,13 @@ import {
 } from '@/components/ui/select';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 
+type AdminOrganizationMember = {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+};
+
 type AdminOrganizationRow = {
     id: string;
     name: string;
@@ -81,6 +90,7 @@ type AdminOrganizationRow = {
         email: string;
         mustChangePassword: boolean;
     } | null;
+    members?: AdminOrganizationMember[];
     canResendCredentials: boolean;
     createdAt: string | null;
 };
@@ -225,6 +235,12 @@ export default function AdminIndex({
     const [managingOrg, setManagingOrg] = useState<AdminOrganizationRow | null>(
         null,
     );
+    const [viewAsOrg, setViewAsOrg] = useState<AdminOrganizationRow | null>(
+        null,
+    );
+    const [impersonatingUserId, setImpersonatingUserId] = useState<
+        number | null
+    >(null);
     const [processingSub, setProcessingSub] = useState(false);
     const [resendingOrgId, setResendingOrgId] = useState<string | null>(null);
 
@@ -288,6 +304,21 @@ export default function AdminIndex({
                     applyInertiaFormErrors(errors, provisionForm.setError);
                 },
                 onFinish: () => setProcessingProvision(false),
+            },
+        );
+    };
+
+    const handleStartViewAs = (org: AdminOrganizationRow, userId: number) => {
+        if (impersonatingUserId !== null) {
+            return;
+        }
+
+        setImpersonatingUserId(userId);
+        router.post(
+            startImpersonation.url(org.id),
+            { user_id: userId },
+            {
+                onFinish: () => setImpersonatingUserId(null),
             },
         );
     };
@@ -601,6 +632,23 @@ export default function AdminIndex({
                                                                 </Button>
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem
+                                                                    disabled={
+                                                                        (org
+                                                                            .members
+                                                                            ?.length ??
+                                                                            0) ===
+                                                                        0
+                                                                    }
+                                                                    onClick={() =>
+                                                                        setViewAsOrg(
+                                                                            org,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Eye className="mr-2 size-4" />
+                                                                    View As User
+                                                                </DropdownMenuItem>
                                                                 <DropdownMenuItem
                                                                     onClick={() =>
                                                                         openManageSubscription(
@@ -1183,6 +1231,120 @@ export default function AdminIndex({
                             </DialogFooter>
                         </form>
                     </Form>
+                </DialogContent>
+            </Dialog>
+
+            {/* View As User (Impersonation) Dialog */}
+            <Dialog
+                open={viewAsOrg !== null}
+                onOpenChange={(open) => {
+                    if (!open && impersonatingUserId === null) {
+                        setViewAsOrg(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>View As User</DialogTitle>
+                        <DialogDescription>
+                            Enter <strong>{viewAsOrg?.name}</strong> exactly as
+                            one of its members sees it.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-3">
+                        <Alert>
+                            <AlertDescription className="text-xs">
+                                Every action performed during View As is
+                                transparently attributed in the workspace
+                                Activity Log, and account security mutations
+                                (password, 2FA, profile deletion) are disabled.
+                            </AlertDescription>
+                        </Alert>
+
+                        {(viewAsOrg?.members?.length ?? 0) === 0 ? (
+                            <p className="py-6 text-center text-sm text-muted-foreground">
+                                This organization has no eligible members yet.
+                            </p>
+                        ) : (
+                            <div className="max-h-72 divide-y overflow-y-auto rounded-lg border">
+                                {viewAsOrg?.members?.map((member) => {
+                                    const isBusy =
+                                        impersonatingUserId === member.id;
+
+                                    return (
+                                        <div
+                                            key={member.id}
+                                            className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                                        >
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="truncate text-sm font-medium text-foreground">
+                                                        {member.name}
+                                                    </span>
+                                                    <Badge
+                                                        variant={
+                                                            member.role ===
+                                                            'owner'
+                                                                ? 'info'
+                                                                : 'outline'
+                                                        }
+                                                        className="capitalize"
+                                                    >
+                                                        {member.role}
+                                                    </Badge>
+                                                </div>
+                                                <p className="truncate text-xs text-muted-foreground">
+                                                    {member.email}
+                                                </p>
+                                            </div>
+
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={
+                                                    impersonatingUserId !== null
+                                                }
+                                                onClick={() => {
+                                                    if (viewAsOrg) {
+                                                        handleStartViewAs(
+                                                            viewAsOrg,
+                                                            member.id,
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                {isBusy ? (
+                                                    <Loader2
+                                                        aria-hidden="true"
+                                                        className="size-3.5 animate-spin"
+                                                    />
+                                                ) : (
+                                                    <Eye
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
+                                                )}
+                                                <span>View As</span>
+                                            </Button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={impersonatingUserId !== null}
+                            onClick={() => setViewAsOrg(null)}
+                        >
+                            Close
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>

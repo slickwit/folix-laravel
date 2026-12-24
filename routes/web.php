@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminOrganizationController;
+use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\SetupController;
@@ -51,12 +52,17 @@ Route::middleware('intake.form')->group(function () {
         ->name('intake.store');
 });
 
-Route::middleware(['auth', 'super-admin'])
+Route::post('impersonation/leave', [ImpersonationController::class, 'leave'])
+    ->middleware('auth')
+    ->name('impersonation.leave');
+
+Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
         Route::get('/', [AdminOrganizationController::class, 'index'])->name('index');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
+        Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
         Route::patch('organizations/{organization}/subscription', [AdminOrganizationController::class, 'updateSubscription'])->name('organizations.update-subscription');
     });

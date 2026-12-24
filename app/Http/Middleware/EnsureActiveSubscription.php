@@ -13,6 +13,7 @@ class EnsureActiveSubscription
     {
         if ($request->routeIs(
             'admin.*',
+            'impersonation.*',
             'setup.*',
             'subscription.expired',
             'profile.*',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ImpersonationService;
 use App\Services\WorkspaceNotificationService;
 use App\Support\OrganizationContext;
 use App\Support\WorkspaceOrganization;
@@ -48,6 +49,7 @@ class HandleInertiaRequests extends Middleware
             'canRegister' => fn (): bool => Features::enabled(Features::registration())
                 && (bool) config('folix.allow_registration', true),
             'workspaceOrganization' => fn (): ?array => app(WorkspaceOrganization::class)->toInertiaProp($request->user()),
+            'impersonation' => fn (): ?array => app(ImpersonationService::class)->contextForFrontend(),
             'notifications' => fn (): ?array => $this->resolveNotificationsProp($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

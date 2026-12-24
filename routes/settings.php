@@ -18,7 +18,9 @@ Route::middleware(['auth', 'organization'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::delete('settings/profile', [ProfileController::class, 'destroy'])
+        ->middleware('forbid.impersonating')
+        ->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
         /* @chisel-password-confirmation */
@@ -27,7 +29,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->name('security.edit');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
-        ->middleware('throttle:6,1')
+        ->middleware(['forbid.impersonating', 'throttle:6,1'])
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');

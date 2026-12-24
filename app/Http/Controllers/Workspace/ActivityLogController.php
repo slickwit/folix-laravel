@@ -28,6 +28,7 @@ class ActivityLogController extends Controller
         'payments',
         'team',
         'organization',
+        'impersonation',
     ];
 
     public function index(
@@ -92,6 +93,12 @@ class ActivityLogController extends Controller
                 'data' => $paginator->getCollection()->map(
                     static function (Activity $activity) use ($timezone, $defaultCurrency, $revertService, $targets): array {
                         $revert = $revertService->evaluate($activity, $targets);
+                        $rawProperties = $activity->properties?->toArray() ?? [];
+                        $hasSupportAttribution = isset($rawProperties['impersonated_by_user_id'])
+                            && is_numeric($rawProperties['impersonated_by_user_id']);
+                        $impersonatedByName = $hasSupportAttribution && is_string($rawProperties['impersonated_by_name'] ?? null) && $rawProperties['impersonated_by_name'] !== ''
+                            ? $rawProperties['impersonated_by_name']
+                            : ($hasSupportAttribution ? 'Folix Support' : null);
 
                         return [
                             'id' => $activity->id,
@@ -100,8 +107,9 @@ class ActivityLogController extends Controller
                             'event' => $activity->event ?? 'logged',
                             'description' => $activity->description,
                             'actorName' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
+                            'impersonatedByName' => $impersonatedByName,
                             'subjectLabel' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
-                            'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
+                            'details' => self::formatProperties($rawProperties, $defaultCurrency),
                             'can_revert' => $revert['can_revert'],
                             'is_reverted' => $revert['is_reverted'],
                             'revert_summary' => $revert['revert_summary'],
@@ -171,6 +179,10 @@ class ActivityLogController extends Controller
         $parts = [];
 
         foreach ($properties as $key => $value) {
+            if ($key === 'impersonated_by_user_id' || $key === 'impersonated_by_name') {
+                continue;
+            }
+
             if (str_ends_with($key, '_minor') && is_numeric($value)) {
                 $displayKey = substr($key, 0, -6);
                 $parts[] = "{$displayKey}: ".self::formatMinor((int) $value, $currency);
@@ -258,14 +270,24 @@ class ActivityLogController extends Controller
             ->get();
 
         $truncated = $items->count() > TablePagination::PRINT_CAP;
-        $rows = $items->take(TablePagination::PRINT_CAP)->map(static fn (Activity $activity): array => [
-            'timestamp' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
-            'actor' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
-            'category' => $activity->log_name ?? 'default',
-            'description' => $activity->description,
-            'subject' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
-            'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
-        ])->values()->all();
+        $rows = $items->take(TablePagination::PRINT_CAP)->map(static function (Activity $activity) use ($timezone, $defaultCurrency): array {
+            $rawProperties = $activity->properties?->toArray() ?? [];
+            $actorBase = $activity->causer instanceof User ? $activity->causer->name : 'Public Intake';
+            $hasSupportAttribution = isset($rawProperties['impersonated_by_user_id'])
+                && is_numeric($rawProperties['impersonated_by_user_id']);
+            $supportSuffix = $hasSupportAttribution
+                ? ' (via Folix Support)'
+                : '';
+
+            return [
+                'timestamp' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
+                'actor' => $actorBase.$supportSuffix,
+                'category' => $activity->log_name ?? 'default',
+                'description' => $activity->description,
+                'subject' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
+                'details' => self::formatProperties($rawProperties, $defaultCurrency),
+            ];
+        })->values()->all();
 
         $activeFilters = [];
         if ($ids !== []) {

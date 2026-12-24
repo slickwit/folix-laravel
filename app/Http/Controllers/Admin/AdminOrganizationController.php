@@ -31,9 +31,15 @@ class AdminOrganizationController extends Controller
             ->with([
                 'media',
                 'users' => static fn ($query) => $query
-                    ->wherePivot('role', OrganizationRole::Owner->value)
+                    ->where('users.is_super_admin', false)
                     ->orderBy('users.id')
-                    ->select(['users.id', 'users.name', 'users.email', 'users.must_change_password']),
+                    ->select([
+                        'users.id',
+                        'users.name',
+                        'users.email',
+                        'users.must_change_password',
+                        'users.is_super_admin',
+                    ]),
             ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -41,7 +47,32 @@ class AdminOrganizationController extends Controller
             ->withQueryString();
 
         $rows = $paginator->getCollection()->map(static function (Organization $org): array {
-            $primaryOwner = $org->users->first();
+            $primaryOwner = $org->users->first(static function (User $user): bool {
+                $pivot = $user->getRelationValue('pivot');
+
+                return is_object($pivot)
+                    && isset($pivot->role)
+                    && $pivot->role === OrganizationRole::Owner->value;
+            });
+
+            $members = $org->users
+                ->map(static function (User $user): array {
+                    $pivot = $user->getRelationValue('pivot');
+                    $role = is_object($pivot) && isset($pivot->role) && is_string($pivot->role) && $pivot->role !== ''
+                        ? $pivot->role
+                        : OrganizationRole::Staff->value;
+
+                    return [
+                        'id' => $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'role' => $role,
+                    ];
+                })
+                ->sortBy(static fn (array $member): string => ($member['role'] === OrganizationRole::Owner->value ? '0:' : '1:').strtolower($member['name']))
+                ->values()
+                ->all();
+
             $effectiveStatus = $org->effectiveSubscriptionStatus();
 
             return [
@@ -68,6 +99,7 @@ class AdminOrganizationController extends Controller
                     'email' => $primaryOwner->email,
                     'mustChangePassword' => (bool) $primaryOwner->must_change_password,
                 ] : null,
+                'members' => $members,
                 'canResendCredentials' => $primaryOwner instanceof User
                     && (! $org->isOnboarded() || (bool) $primaryOwner->must_change_password),
                 'createdAt' => $org->created_at?->toIso8601String(),

@@ -1,6 +1,7 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GlobalCommandPalette } from '@/components/global-command-palette';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { WorkflowTourController } from '@/components/workflow-tour-controller';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -42,7 +43,10 @@ export default function AppLayout({
         subscription.trialDaysRemaining <= 7;
 
     return (
-        <AppLayoutTemplate breadcrumbs={breadcrumbs}>
+        <AppLayoutTemplate
+            breadcrumbs={breadcrumbs}
+            topBanner={<ImpersonationBanner />}
+        >
             {showTrialBanner && (
                 <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-800 dark:text-amber-300">
                     <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">

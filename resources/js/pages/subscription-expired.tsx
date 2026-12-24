@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Clock, LogOut, ShieldCheck } from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,6 +36,8 @@ export default function SubscriptionExpired({
                         : 'Trial / Subscription Expired'
                 }
             />
+
+            <ImpersonationBanner />
 
             <div className="flex min-h-dvh flex-col bg-background px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mx-auto flex w-full max-w-xl items-center justify-between">

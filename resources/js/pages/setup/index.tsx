@@ -24,6 +24,7 @@ import {
     store as storeSetup,
 } from '@/actions/App/Http/Controllers/SetupController';
 import AppLogoIcon from '@/components/app-logo-icon';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -297,6 +298,8 @@ export default function SetupIndex({
     return (
         <>
             <Head title="Workspace Setup" />
+
+            <ImpersonationBanner />
 
             <div className="flex min-h-dvh flex-col bg-background px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mx-auto flex w-full max-w-3xl items-center justify-between">

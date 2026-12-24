@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\WorkspacePermission;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\ImpersonationService;
 use App\Services\OrganizationOnboardingService;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
@@ -38,7 +39,9 @@ class SetupController extends Controller
         return Inertia::render('setup/index', [
             'canManage' => $canManage,
             'needsTrialStart' => $needsTrialStart && $organization->subscription_status !== Organization::SUBSCRIPTION_ACTIVE,
-            'mustChangePassword' => $actor instanceof User && (bool) $actor->must_change_password,
+            'mustChangePassword' => $actor instanceof User
+                && (bool) $actor->must_change_password
+                && ! app(ImpersonationService::class)->isImpersonating(),
             'organization' => [
                 'id' => $organization->id,
                 'name' => $organization->name,
@@ -143,13 +146,16 @@ class SetupController extends Controller
             'create_intake_form' => ['required', 'boolean'],
         ];
 
-        if ($actor->must_change_password) {
+        $mustChangePassword = $actor->must_change_password
+            && ! app(ImpersonationService::class)->isImpersonating();
+
+        if ($mustChangePassword) {
             $rules['new_password'] = ['required', 'string', 'confirmed', Password::defaults()];
         }
 
         $validated = $request->validate($rules);
 
-        if ($actor->must_change_password) {
+        if ($mustChangePassword) {
             $actor->forceFill([
                 'password' => Hash::make((string) $validated['new_password']),
                 'must_change_password' => false,

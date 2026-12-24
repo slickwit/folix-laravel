@@ -38,6 +38,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 type ActivityEntry = {
     id: number;
@@ -46,6 +51,7 @@ type ActivityEntry = {
     event: string;
     description: string;
     actorName: string;
+    impersonatedByName?: string | null;
     subjectLabel: string;
     details: string | null;
     can_revert: boolean;
@@ -81,6 +87,7 @@ const CATEGORY_OPTIONS = [
     { value: 'payments', label: 'Payments' },
     { value: 'team', label: 'Team' },
     { value: 'organization', label: 'Organization' },
+    { value: 'impersonation', label: 'Support (View As)' },
 ];
 
 export default function ActivityLogIndex({
@@ -396,7 +403,34 @@ export default function ActivityLogIndex({
                                                 <td
                                                     className={`${cellPaddingClass} font-medium whitespace-nowrap text-foreground`}
                                                 >
-                                                    {entry.actorName}
+                                                    <div className="flex flex-col items-start gap-0.5">
+                                                        <span>
+                                                            {entry.actorName}
+                                                        </span>
+                                                        {entry.impersonatedByName && (
+                                                            <Tooltip>
+                                                                <TooltipTrigger
+                                                                    asChild
+                                                                >
+                                                                    <Badge
+                                                                        variant="secondary"
+                                                                        className="cursor-default px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
+                                                                    >
+                                                                        via
+                                                                        Folix
+                                                                        Support
+                                                                    </Badge>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    Support
+                                                                    admin:{' '}
+                                                                    {
+                                                                        entry.impersonatedByName
+                                                                    }
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )}
+                                                    </div>
                                                 </td>
                                                 <td
                                                     className={cellPaddingClass}

@@ -2,13 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\Activity;
+use App\Services\ImpersonationService;
 use App\Support\OrganizationContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -21,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(OrganizationContext::class);
+        $this->app->scoped(ImpersonationService::class);
     }
 
     /**
@@ -29,6 +34,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        Activity::creating(static function (Activity $activity): void {
+            $impersonation = app(ImpersonationService::class);
+
+            if (! $impersonation->isImpersonating()) {
+                return;
+            }
+
+            $activity->properties = $impersonation->mergeAttributionProperties($activity->properties);
+        });
+
+        Event::listen(Logout::class, static function (): void {
+            app(ImpersonationService::class)->clearIfPresent();
+        });
 
         RateLimiter::for('public-intake', function (Request $request): Limit {
             $formParam = $request->route('intakeForm');

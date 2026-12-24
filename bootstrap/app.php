@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsureOrganizationOnboarded;
 use App\Http\Middleware\EnsureRegistrationEnabled;
 use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\ForbidWhileImpersonating;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolvePublicIntakeForm;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             EnsureRegistrationEnabled::class,
+            ForbidWhileImpersonating::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
@@ -40,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization.onboarded' => EnsureOrganizationOnboarded::class,
             'subscription.active' => EnsureActiveSubscription::class,
             'super-admin' => EnsureSuperAdmin::class,
+            'forbid.impersonating' => ForbidWhileImpersonating::class,
             'intake.form' => ResolvePublicIntakeForm::class,
         ]);
 
