@@ -90,6 +90,10 @@ class ServiceCatalogController extends Controller
                 'defaultPriceMinor' => $item->default_price_minor,
                 'defaultPriceFormatted' => number_format($item->default_price_minor / 100, 2, '.', ''),
                 'defaultDurationMinutes' => $item->default_duration_minutes,
+                'defaultSummary' => $item->default_summary,
+                'defaultDetailedNotes' => $item->default_detailed_notes,
+                'defaultFollowUpDays' => $item->default_follow_up_days,
+                'defaultFollowUpNote' => $item->default_follow_up_note,
                 'isActive' => $item->is_active,
             ])
             ->values()
@@ -125,6 +129,11 @@ class ServiceCatalogController extends Controller
                 'category' => $item->category,
                 'default_price_minor' => $item->default_price_minor,
                 'default_duration_minutes' => $item->default_duration_minutes,
+                'default_follow_up_days' => $item->default_follow_up_days,
+                'has_defaults' => $item->default_summary !== null
+                    || $item->default_detailed_notes !== null
+                    || $item->default_follow_up_days !== null
+                    || $item->default_follow_up_note !== null,
             ],
         );
 

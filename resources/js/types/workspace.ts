@@ -46,6 +46,10 @@ export type ServiceCatalogItem = {
     defaultPriceMinor: number;
     defaultPriceFormatted: string;
     defaultDurationMinutes: number | null;
+    defaultSummary?: string | null;
+    defaultDetailedNotes?: string | null;
+    defaultFollowUpDays?: number | null;
+    defaultFollowUpNote?: string | null;
     isActive: boolean;
 };
 

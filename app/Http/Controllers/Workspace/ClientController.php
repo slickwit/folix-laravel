@@ -271,6 +271,10 @@ class ClientController extends Controller
                 'defaultPriceMinor' => $item->default_price_minor,
                 'defaultPriceFormatted' => number_format($item->default_price_minor / 100, 2, '.', ''),
                 'defaultDurationMinutes' => $item->default_duration_minutes,
+                'defaultSummary' => $item->default_summary,
+                'defaultDetailedNotes' => $item->default_detailed_notes,
+                'defaultFollowUpDays' => $item->default_follow_up_days,
+                'defaultFollowUpNote' => $item->default_follow_up_note,
                 'isActive' => $item->is_active,
             ])
             ->values()

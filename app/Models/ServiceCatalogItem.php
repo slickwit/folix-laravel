@@ -23,6 +23,10 @@ class ServiceCatalogItem extends Model
         'name',
         'category',
         'description',
+        'default_summary',
+        'default_detailed_notes',
+        'default_follow_up_days',
+        'default_follow_up_note',
         'default_price_minor',
         'default_duration_minutes',
         'is_active',
@@ -36,6 +40,7 @@ class ServiceCatalogItem extends Model
         return [
             'default_price_minor' => 'integer',
             'default_duration_minutes' => 'integer',
+            'default_follow_up_days' => 'integer',
             'is_active' => 'boolean',
         ];
     }

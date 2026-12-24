@@ -27,7 +27,7 @@ import {
     QrCode,
     ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     destroy as restoreClient,
     store as archiveClient,
@@ -173,6 +173,45 @@ function ServiceRecordComposer({
     onClose: () => void;
 }) {
     const isRevising = existingRecord !== undefined;
+    const autoFilledFieldsRef = useRef<Set<string>>(new Set());
+
+    const addDaysToLocalDate = (
+        dateTimeLocal: string,
+        days: number,
+    ): string => {
+        const datePart = dateTimeLocal.split('T')[0];
+        if (!datePart) {
+            return '';
+        }
+        const [year, month, day] = datePart.split('-').map(Number);
+        if (!year || !month || !day) {
+            return '';
+        }
+        const utcDate = new Date(Date.UTC(year, month - 1, day + days));
+        const y = utcDate.getUTCFullYear();
+        const m = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
+        const d = String(utcDate.getUTCDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
+    const handleSelectOnFocus = (
+        fieldName: string,
+        element: HTMLInputElement | HTMLTextAreaElement,
+        singleShot = false,
+    ) => {
+        if (
+            !autoFilledFieldsRef.current.has(fieldName) ||
+            element.value.trim() === ''
+        ) {
+            return;
+        }
+        window.requestAnimationFrame(() => {
+            element.select();
+        });
+        if (singleShot) {
+            autoFilledFieldsRef.current.delete(fieldName);
+        }
+    };
     const dentalConfig = isDental ? parseDentalConfig(verticalConfig) : null;
     const defaultProcedureKey = dentalConfig
         ? (Object.keys(dentalConfig.procedures)[0] ?? 'consultation')
@@ -272,6 +311,8 @@ function ServiceRecordComposer({
                   )
                 : undefined;
 
+        const autoFilled = autoFilledFieldsRef.current;
+
         setData((previous) => {
             const nextMetadata =
                 matchedProcedureEntry &&
@@ -288,13 +329,96 @@ function ServiceRecordComposer({
                       }
                     : previous.metadata;
 
+            if (!chosen) {
+                return {
+                    ...previous,
+                    service_catalog_item_id: nextId,
+                    metadata: nextMetadata,
+                };
+            }
+
+            const canOverwrite = (field: string, currentValue: string) =>
+                autoFilled.has(field) || currentValue.trim() === '';
+
+            const nextTitle = canOverwrite('title', previous.title)
+                ? chosen.name
+                : previous.title;
+            if (nextTitle === chosen.name) {
+                autoFilled.add('title');
+            }
+
+            const formattedPrice = (chosen.defaultPriceMinor / 100).toFixed(2);
+            const nextBilled = canOverwrite(
+                'billed_amount',
+                previous.billed_amount,
+            )
+                ? formattedPrice
+                : previous.billed_amount;
+            if (nextBilled === formattedPrice) {
+                autoFilled.add('billed_amount');
+            }
+
+            const defaultSummary = chosen.defaultSummary?.trim() ?? '';
+            const nextSummary =
+                defaultSummary !== '' &&
+                canOverwrite('summary', previous.summary)
+                    ? defaultSummary
+                    : previous.summary;
+            if (defaultSummary !== '' && nextSummary === defaultSummary) {
+                autoFilled.add('summary');
+            }
+
+            const defaultNotes = chosen.defaultDetailedNotes?.trim() ?? '';
+            const nextNotes =
+                defaultNotes !== '' && canOverwrite('notes', previous.notes)
+                    ? defaultNotes
+                    : previous.notes;
+            if (defaultNotes !== '' && nextNotes === defaultNotes) {
+                autoFilled.add('notes');
+            }
+
+            const defaultFollowUpNote =
+                chosen.defaultFollowUpNote?.trim() ?? '';
+            const nextFollowUpNote =
+                defaultFollowUpNote !== '' &&
+                canOverwrite('follow_up_note', previous.follow_up_note)
+                    ? defaultFollowUpNote
+                    : previous.follow_up_note;
+            if (
+                defaultFollowUpNote !== '' &&
+                nextFollowUpNote === defaultFollowUpNote
+            ) {
+                autoFilled.add('follow_up_note');
+            }
+
+            const suggestedFollowUpDate =
+                chosen.defaultFollowUpDays && chosen.defaultFollowUpDays > 0
+                    ? addDaysToLocalDate(
+                          previous.occurred_at,
+                          chosen.defaultFollowUpDays,
+                      )
+                    : '';
+            const nextFollowUpDate =
+                suggestedFollowUpDate !== '' &&
+                canOverwrite('next_follow_up_at', previous.next_follow_up_at)
+                    ? suggestedFollowUpDate
+                    : previous.next_follow_up_at;
+            if (
+                suggestedFollowUpDate !== '' &&
+                nextFollowUpDate === suggestedFollowUpDate
+            ) {
+                autoFilled.add('next_follow_up_at');
+            }
+
             return {
                 ...previous,
                 service_catalog_item_id: nextId,
-                title: chosen ? chosen.name : previous.title,
-                billed_amount: chosen
-                    ? (chosen.defaultPriceMinor / 100).toFixed(2)
-                    : previous.billed_amount,
+                title: nextTitle,
+                billed_amount: nextBilled,
+                summary: nextSummary,
+                notes: nextNotes,
+                follow_up_note: nextFollowUpNote,
+                next_follow_up_at: nextFollowUpDate,
                 metadata: nextMetadata,
             };
         });
@@ -451,9 +575,13 @@ function ServiceRecordComposer({
                         placeholder={`${serviceRecordLabel} title…`}
                         value={data.title}
                         onChange={(event) => {
+                            autoFilledFieldsRef.current.delete('title');
                             setTitleCustomized(true);
                             setData('title', event.target.value);
                         }}
+                        onFocus={(event) =>
+                            handleSelectOnFocus('title', event.currentTarget)
+                        }
                         className="h-10"
                     />
                     {errors.title && (
@@ -505,8 +633,15 @@ function ServiceRecordComposer({
                         min="0"
                         placeholder="0.00 (unbilled / free)"
                         value={data.billed_amount}
-                        onChange={(event) =>
-                            setData('billed_amount', event.target.value)
+                        onChange={(event) => {
+                            autoFilledFieldsRef.current.delete('billed_amount');
+                            setData('billed_amount', event.target.value);
+                        }}
+                        onFocus={(event) =>
+                            handleSelectOnFocus(
+                                'billed_amount',
+                                event.currentTarget,
+                            )
                         }
                         className="h-10 tabular-nums"
                     />
@@ -528,9 +663,12 @@ function ServiceRecordComposer({
                         name="next_follow_up_at"
                         type="date"
                         value={data.next_follow_up_at}
-                        onChange={(event) =>
-                            setData('next_follow_up_at', event.target.value)
-                        }
+                        onChange={(event) => {
+                            autoFilledFieldsRef.current.delete(
+                                'next_follow_up_at',
+                            );
+                            setData('next_follow_up_at', event.target.value);
+                        }}
                         className="h-10"
                     />
                     {errors.next_follow_up_at && (
@@ -553,7 +691,13 @@ function ServiceRecordComposer({
                     autoCapitalize="sentences"
                     placeholder="Concise outcome or visit summary…"
                     value={data.summary}
-                    onChange={(event) => setData('summary', event.target.value)}
+                    onChange={(event) => {
+                        autoFilledFieldsRef.current.delete('summary');
+                        setData('summary', event.target.value);
+                    }}
+                    onFocus={(event) =>
+                        handleSelectOnFocus('summary', event.currentTarget)
+                    }
                     className="h-10"
                 />
                 {errors.summary && (
@@ -575,8 +719,15 @@ function ServiceRecordComposer({
                     maxLength={500}
                     placeholder="e.g. Check suture healing or crown fitting"
                     value={data.follow_up_note}
-                    onChange={(event) =>
-                        setData('follow_up_note', event.target.value)
+                    onChange={(event) => {
+                        autoFilledFieldsRef.current.delete('follow_up_note');
+                        setData('follow_up_note', event.target.value);
+                    }}
+                    onFocus={(event) =>
+                        handleSelectOnFocus(
+                            'follow_up_note',
+                            event.currentTarget,
+                        )
                     }
                     className="h-10"
                 />
@@ -598,7 +749,13 @@ function ServiceRecordComposer({
                     autoComplete="off"
                     placeholder="Additional service or follow-up notes…"
                     value={data.notes}
-                    onChange={(event) => setData('notes', event.target.value)}
+                    onChange={(event) => {
+                        autoFilledFieldsRef.current.delete('notes');
+                        setData('notes', event.target.value);
+                    }}
+                    onFocus={(event) =>
+                        handleSelectOnFocus('notes', event.currentTarget, true)
+                    }
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
                 {errors.notes && (

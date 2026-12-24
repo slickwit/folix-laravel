@@ -143,6 +143,10 @@ final class OrganizationOnboardingService
                             'default_price_minor' => $item['default_price_minor'],
                             'default_duration_minutes' => $item['default_duration_minutes'],
                             'description' => $item['description'],
+                            'default_summary' => $item['default_summary'] ?? null,
+                            'default_detailed_notes' => $item['default_detailed_notes'] ?? null,
+                            'default_follow_up_days' => $item['default_follow_up_days'] ?? null,
+                            'default_follow_up_note' => $item['default_follow_up_note'] ?? null,
                             'is_active' => true,
                         ]);
                         $seededCatalogCount++;
@@ -236,14 +240,14 @@ final class OrganizationOnboardingService
     }
 
     /**
-     * @return list<array{name: string, category: string, default_price_minor: int, default_duration_minutes: int, description: string}>
+     * @return list<array{name: string, category: string, default_price_minor: int, default_duration_minutes: int, description: string, default_summary?: string, default_detailed_notes?: string, default_follow_up_days?: int, default_follow_up_note?: string}>
      */
     private static function starterCatalogFor(string $presetKey): array
     {
         return match ($presetKey) {
             self::PRESET_DENTAL => [
                 ['name' => 'Consultation & Oral Exam', 'category' => 'Consultation', 'default_price_minor' => 50000, 'default_duration_minutes' => 30, 'description' => 'Initial dental assessment and treatment plan.'],
-                ['name' => 'Oral Prophylaxis (Cleaning)', 'category' => 'Preventive', 'default_price_minor' => 120000, 'default_duration_minutes' => 45, 'description' => 'Scaling and polishing for plaque and calculus removal.'],
+                ['name' => 'Oral Prophylaxis (Cleaning)', 'category' => 'Preventive', 'default_price_minor' => 120000, 'default_duration_minutes' => 45, 'description' => 'Scaling and polishing for plaque and calculus removal.', 'default_summary' => 'Routine scaling and polishing completed', 'default_follow_up_days' => 180, 'default_follow_up_note' => 'Schedule 6-month recall cleaning'],
                 ['name' => 'Composite Restoration (Filling)', 'category' => 'Restorative', 'default_price_minor' => 150000, 'default_duration_minutes' => 60, 'description' => 'Tooth-colored composite filling per surface.'],
                 ['name' => 'Dental X-Ray (Periapical)', 'category' => 'Diagnostic', 'default_price_minor' => 45000, 'default_duration_minutes' => 15, 'description' => 'Targeted radiograph for diagnosis.'],
                 ['name' => 'Simple Tooth Extraction', 'category' => 'Surgery', 'default_price_minor' => 200000, 'default_duration_minutes' => 45, 'description' => 'Uncomplicated extraction under local anesthesia.'],

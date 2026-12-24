@@ -164,6 +164,10 @@ final class CsvImportService
                     'default_price_minor' => $row['data']['default_price_minor'],
                     'default_duration_minutes' => $row['data']['default_duration_minutes'],
                     'description' => $row['data']['description'] !== '' ? $row['data']['description'] : null,
+                    'default_summary' => $row['data']['default_summary'] !== '' ? $row['data']['default_summary'] : null,
+                    'default_detailed_notes' => $row['data']['default_detailed_notes'] !== '' ? $row['data']['default_detailed_notes'] : null,
+                    'default_follow_up_days' => $row['data']['default_follow_up_days'],
+                    'default_follow_up_note' => $row['data']['default_follow_up_note'] !== '' ? $row['data']['default_follow_up_note'] : null,
                     'is_active' => true,
                 ]);
 
@@ -394,10 +398,15 @@ final class CsvImportService
             $rawPrice = trim($values['default_price'] ?? '');
             $rawDuration = trim($values['default_duration_minutes'] ?? '');
             $description = trim($values['description'] ?? '');
+            $defaultSummary = trim($values['default_summary'] ?? '');
+            $defaultDetailedNotes = trim($values['default_detailed_notes'] ?? '');
+            $rawFollowUpDays = trim($values['default_follow_up_days'] ?? '');
+            $defaultFollowUpNote = trim($values['default_follow_up_note'] ?? '');
 
             $errors = [];
             $priceMinor = 0;
             $durationMinutes = null;
+            $followUpDays = null;
 
             if ($name === '') {
                 $errors[] = 'name is required.';
@@ -422,6 +431,14 @@ final class CsvImportService
                 }
             }
 
+            if ($rawFollowUpDays !== '') {
+                if (! ctype_digit($rawFollowUpDays) || (int) $rawFollowUpDays < 1 || (int) $rawFollowUpDays > 730) {
+                    $errors[] = 'default_follow_up_days must be an integer between 1 and 730.';
+                } else {
+                    $followUpDays = (int) $rawFollowUpDays;
+                }
+            }
+
             if ($errors !== []) {
                 $evaluated[] = [
                     'row_number' => $row['row_number'],
@@ -433,6 +450,10 @@ final class CsvImportService
                         'default_price_minor' => $priceMinor,
                         'default_duration_minutes' => $durationMinutes,
                         'description' => $description,
+                        'default_summary' => $defaultSummary,
+                        'default_detailed_notes' => $defaultDetailedNotes,
+                        'default_follow_up_days' => $followUpDays,
+                        'default_follow_up_note' => $defaultFollowUpNote,
                     ],
                     'message' => implode(' ', $errors),
                 ];
@@ -454,6 +475,10 @@ final class CsvImportService
                     'default_price_minor' => $priceMinor,
                     'default_duration_minutes' => $durationMinutes,
                     'description' => $description,
+                    'default_summary' => $defaultSummary,
+                    'default_detailed_notes' => $defaultDetailedNotes,
+                    'default_follow_up_days' => $followUpDays,
+                    'default_follow_up_note' => $defaultFollowUpNote,
                 ],
                 'message' => $isDuplicate ? 'Matches existing catalog service name.' : null,
             ];

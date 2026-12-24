@@ -60,6 +60,72 @@ import type { ServiceCatalogItem } from '@/types';
 
 type CatalogStatus = 'active' | 'archived' | 'all';
 
+type CatalogPlaceholders = {
+    name: string;
+    price: string;
+    duration: string;
+    category: string;
+    summary: string;
+    followUpDays: string;
+    followUpNote: string;
+    detailedNotes: string;
+};
+
+function getCatalogPlaceholders(
+    presetKey?: string | null,
+): CatalogPlaceholders {
+    switch (presetKey) {
+        case 'dental':
+            return {
+                name: 'e.g. Oral Prophylaxis',
+                price: '1200.00',
+                duration: '45',
+                category: 'e.g. Preventive, Consultation, Restorative',
+                summary: 'e.g. Routine cleaning completed',
+                followUpDays: 'e.g. 180',
+                followUpNote: 'e.g. Schedule 6-month recall cleaning',
+                detailedNotes:
+                    'Standard post-procedure instructions or chart note template…',
+            };
+        case 'salon':
+            return {
+                name: 'e.g. Classic Haircut',
+                price: '350.00',
+                duration: '45',
+                category: 'e.g. Hair, Color, Grooming',
+                summary: 'e.g. Cut and blow-dry finished as requested',
+                followUpDays: 'e.g. 30',
+                followUpNote: 'e.g. Suggest next trim or touch-up',
+                detailedNotes:
+                    'Standard styling notes, product formula, or aftercare tips…',
+            };
+        case 'spa':
+            return {
+                name: 'e.g. Aromatherapy Session',
+                price: '1200.00',
+                duration: '60',
+                category: 'e.g. Wellness, Recovery, Facial',
+                summary: 'e.g. 60-minute relaxation session completed',
+                followUpDays: 'e.g. 30',
+                followUpNote: 'e.g. Recommend next wellness session',
+                detailedNotes:
+                    'Standard session preferences or aftercare recommendations…',
+            };
+        default:
+            return {
+                name: 'e.g. Standard Service Session',
+                price: '1000.00',
+                duration: '60',
+                category: 'e.g. Consultation, Core Service, Package',
+                summary: 'e.g. Service completed as scheduled',
+                followUpDays: 'e.g. 30',
+                followUpNote: 'e.g. Follow up with client for next visit',
+                detailedNotes:
+                    'Standard service notes or follow-up instructions…',
+            };
+    }
+}
+
 type ServiceCatalogIndexProps = {
     filters: {
         status: CatalogStatus;
@@ -83,8 +149,9 @@ export default function ServiceCatalogIndex({
     currency,
     items,
 }: ServiceCatalogIndexProps) {
-    const { permissions } = useWorkspaceOrganization();
+    const { organization, permissions } = useWorkspaceOrganization();
     const canManage = permissions.manageServiceCatalog;
+    const placeholders = getCatalogPlaceholders(organization?.presetKey);
 
     const [searchInput, setSearchInput] = useState(filters.search);
     const [categoryInput, setCategoryInput] = useState(filters.category);
@@ -110,6 +177,10 @@ export default function ServiceCatalogIndex({
         description: '',
         default_price: '',
         default_duration_minutes: '',
+        default_summary: '',
+        default_detailed_notes: '',
+        default_follow_up_days: '',
+        default_follow_up_note: '',
     });
 
     useEffect(() => {
@@ -147,6 +218,14 @@ export default function ServiceCatalogIndex({
                 item.defaultDurationMinutes !== null
                     ? String(item.defaultDurationMinutes)
                     : '',
+            default_summary: item.defaultSummary ?? '',
+            default_detailed_notes: item.defaultDetailedNotes ?? '',
+            default_follow_up_days:
+                item.defaultFollowUpDays !== null &&
+                item.defaultFollowUpDays !== undefined
+                    ? String(item.defaultFollowUpDays)
+                    : '',
+            default_follow_up_note: item.defaultFollowUpNote ?? '',
         });
         setDialogOpen(true);
     };
@@ -548,6 +627,21 @@ export default function ServiceCatalogIndex({
                                                                     }
                                                                 </span>
                                                             )}
+                                                            {(item.defaultSummary ||
+                                                                item.defaultDetailedNotes ||
+                                                                item.defaultFollowUpDays ||
+                                                                item.defaultFollowUpNote) && (
+                                                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                                    <Badge
+                                                                        variant="secondary"
+                                                                        className="px-1.5 py-0 text-[10px] font-medium"
+                                                                    >
+                                                                        {item.defaultFollowUpDays
+                                                                            ? `Follow-up: ${item.defaultFollowUpDays}d`
+                                                                            : 'Has defaults'}
+                                                                    </Badge>
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </td>
                                                     <td
@@ -688,7 +782,7 @@ export default function ServiceCatalogIndex({
                                 onChange={(event) =>
                                     setData('name', event.target.value)
                                 }
-                                placeholder="e.g. Oral Prophylaxis"
+                                placeholder={placeholders.name}
                             />
                             {errors.name && (
                                 <p className="text-xs text-destructive">
@@ -721,7 +815,7 @@ export default function ServiceCatalogIndex({
                                             event.target.value,
                                         )
                                     }
-                                    placeholder="1200.00"
+                                    placeholder={placeholders.price}
                                 />
                                 {errors.default_price && (
                                     <p className="text-xs text-destructive">
@@ -746,7 +840,7 @@ export default function ServiceCatalogIndex({
                                             event.target.value,
                                         )
                                     }
-                                    placeholder="30"
+                                    placeholder={placeholders.duration}
                                 />
                                 {errors.default_duration_minutes && (
                                     <p className="text-xs text-destructive">
@@ -767,7 +861,7 @@ export default function ServiceCatalogIndex({
                                 onChange={(event) =>
                                     setData('category', event.target.value)
                                 }
-                                placeholder="e.g. Preventive, Consultation, Restorative"
+                                placeholder={placeholders.category}
                             />
                             {errors.category && (
                                 <p className="text-xs text-destructive">
@@ -795,6 +889,118 @@ export default function ServiceCatalogIndex({
                                     {errors.description}
                                 </p>
                             )}
+                        </div>
+
+                        <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5">
+                            <div>
+                                <p className="text-sm font-medium text-foreground">
+                                    Default Service Record Fields (optional)
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    Auto-filled when selecting this service in
+                                    the visit composer.
+                                </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="catalog-default-summary">
+                                        Default Summary
+                                    </Label>
+                                    <Input
+                                        id="catalog-default-summary"
+                                        autoCapitalize="sentences"
+                                        maxLength={255}
+                                        value={data.default_summary}
+                                        onChange={(event) =>
+                                            setData(
+                                                'default_summary',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={placeholders.summary}
+                                    />
+                                    {errors.default_summary && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.default_summary}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="catalog-default-followup-days">
+                                        Default Follow-Up (Days)
+                                    </Label>
+                                    <Input
+                                        id="catalog-default-followup-days"
+                                        type="number"
+                                        min="1"
+                                        max="730"
+                                        value={data.default_follow_up_days}
+                                        onChange={(event) =>
+                                            setData(
+                                                'default_follow_up_days',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={placeholders.followUpDays}
+                                    />
+                                    {errors.default_follow_up_days && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.default_follow_up_days}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="catalog-default-followup-note">
+                                    Default Follow-Up Note
+                                </Label>
+                                <Input
+                                    id="catalog-default-followup-note"
+                                    autoCapitalize="sentences"
+                                    maxLength={255}
+                                    value={data.default_follow_up_note}
+                                    onChange={(event) =>
+                                        setData(
+                                            'default_follow_up_note',
+                                            event.target.value,
+                                        )
+                                    }
+                                    placeholder={placeholders.followUpNote}
+                                />
+                                {errors.default_follow_up_note && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.default_follow_up_note}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="catalog-default-detailed-notes">
+                                    Default Detailed Notes
+                                </Label>
+                                <textarea
+                                    id="catalog-default-detailed-notes"
+                                    rows={3}
+                                    maxLength={5000}
+                                    value={data.default_detailed_notes}
+                                    onChange={(event) =>
+                                        setData(
+                                            'default_detailed_notes',
+                                            event.target.value,
+                                        )
+                                    }
+                                    placeholder={placeholders.detailedNotes}
+                                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                />
+                                {errors.default_detailed_notes && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.default_detailed_notes}
+                                    </p>
+                                )}
+                            </div>
                         </div>
 
                         <DialogFooter>
