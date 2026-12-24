@@ -5,6 +5,8 @@ export type IntakeOrganizationSummary = {
     name: string;
     slogan?: string | null;
     logoUrl?: string | null;
+    logoThumbUrl?: string | null;
+    logoHeaderUrl?: string | null;
     address: string | null;
     phone: string | null;
     labels: {
@@ -55,12 +57,15 @@ export default function IntakeLayout({
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:gap-5">
                 <header className="flex items-start gap-3.5 px-1 sm:px-0">
                     {organization ? (
-                        organization.logoUrl ? (
-                            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-white shadow-xs">
+                        organization.logoHeaderUrl || organization.logoUrl ? (
+                            <div className="flex h-12 max-w-28 min-w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-white px-1.5 py-1 shadow-xs">
                                 <img
-                                    src={organization.logoUrl}
+                                    src={
+                                        (organization.logoHeaderUrl ??
+                                            organization.logoUrl) as string
+                                    }
                                     alt={`${orgName} logo`}
-                                    className="size-full object-cover"
+                                    className="max-h-full max-w-full object-contain"
                                 />
                             </div>
                         ) : (

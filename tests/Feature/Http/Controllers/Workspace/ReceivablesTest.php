@@ -25,7 +25,8 @@ class ReceivablesTest extends TestCase
 
     public function test_receivables_index_payer_rollups_aging_and_filters_work_in_org_timezone(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Manila'));
+        $testNow = CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Manila');
+        $this->travelTo($testNow);
 
         $context = app(OrganizationContext::class);
         $org = Organization::factory()->create([
@@ -41,7 +42,7 @@ class ReceivablesTest extends TestCase
         $clientA = $context->run($org->id, fn (): Client => Client::factory()->create(['display_name' => 'Maria Santos']));
         $clientB = $context->run($org->id, fn (): Client => Client::factory()->create(['display_name' => 'Jose Reyes']));
 
-        $context->run($org->id, function () use ($clientA, $clientB): void {
+        $context->run($org->id, function () use ($clientA, $clientB, $testNow): void {
             // Maxicare pending 32 days ago
             CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-11-22 09:00:00', 'Asia/Manila'));
             Payment::query()->create([
@@ -91,7 +92,7 @@ class ReceivablesTest extends TestCase
                 'status' => Payment::STATUS_PENDING,
             ]);
 
-            CarbonImmutable::setTestNow();
+            $this->travelTo($testNow);
         });
 
         // Default pending view

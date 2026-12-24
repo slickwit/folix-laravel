@@ -61,6 +61,7 @@ type AdminOrganizationRow = {
     id: string;
     name: string;
     slug: string;
+    logoThumbUrl?: string | null;
     presetKey: string | null;
     isOnboarded: boolean;
     onboardedAt: string | null;
@@ -480,13 +481,28 @@ export default function AdminIndex({
                                                     className="align-middle"
                                                 >
                                                     <td className="px-4 py-3">
-                                                        <div className="flex flex-col gap-0.5">
-                                                            <span className="font-medium text-foreground">
-                                                                {org.name}
-                                                            </span>
-                                                            <span className="text-xs text-muted-foreground">
-                                                                {org.slug}
-                                                            </span>
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40">
+                                                                {org.logoThumbUrl ? (
+                                                                    <img
+                                                                        src={
+                                                                            org.logoThumbUrl
+                                                                        }
+                                                                        alt=""
+                                                                        className="size-full bg-white object-contain p-0.5"
+                                                                    />
+                                                                ) : (
+                                                                    <Building2 className="size-4 text-muted-foreground" />
+                                                                )}
+                                                            </div>
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="font-medium text-foreground">
+                                                                    {org.name}
+                                                                </span>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {org.slug}
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </td>
                                                     <td className="px-4 py-3 whitespace-nowrap">

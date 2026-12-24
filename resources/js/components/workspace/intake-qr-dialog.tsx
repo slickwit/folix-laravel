@@ -41,6 +41,8 @@ export function IntakeQrDialog({
     const orgName = organization?.name ?? 'Folix';
     const orgSlogan = organization?.slogan?.trim() || null;
     const orgLogoUrl = organization?.logoUrl || null;
+    const orgLogoPreviewUrl =
+        organization?.logoHeaderUrl || organization?.logoUrl || null;
     const fileSlug = organization?.slug ?? 'folix';
     const displayFormName = formName ?? 'Intake Form';
 
@@ -111,13 +113,12 @@ export function IntakeQrDialog({
       text-align: center;
     }
     .org-logo {
-      width: 56px;
-      height: 56px;
-      object-fit: cover;
-      border-radius: 14px;
+      max-width: 180px;
+      max-height: 72px;
+      object-fit: contain;
+      border-radius: 10px;
       margin: 0 auto 14px;
       display: block;
-      border: 1px solid #e5e7eb;
     }
     h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
     .slogan { margin: 0 0 8px; font-size: 13px; color: #475569; font-style: italic; }
@@ -187,13 +188,13 @@ export function IntakeQrDialog({
                 </DialogHeader>
 
                 <div className="flex flex-col items-center gap-4">
-                    {(orgLogoUrl || orgSlogan) && (
+                    {(orgLogoPreviewUrl || orgSlogan) && (
                         <div className="flex flex-col items-center gap-2 text-center">
-                            {orgLogoUrl && (
+                            {orgLogoPreviewUrl && (
                                 <img
-                                    src={orgLogoUrl}
+                                    src={orgLogoPreviewUrl}
                                     alt={`${orgName} logo`}
-                                    className="size-12 rounded-xl border border-border/70 bg-white object-cover shadow-xs"
+                                    className="h-12 max-w-40 rounded-xl border border-border/70 bg-white object-contain p-1 shadow-xs"
                                 />
                             )}
                             <div className="space-y-0.5">

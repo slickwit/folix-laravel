@@ -79,7 +79,7 @@ export default function PrintFinancialReport({
                                     <img
                                         src={organization.logoUrl}
                                         alt={`${organization.name} logo`}
-                                        className="size-11 shrink-0 rounded-lg border border-slate-200 bg-white object-cover"
+                                        className="h-12 max-w-36 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
                                     />
                                 )}
                                 <div>

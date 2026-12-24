@@ -107,7 +107,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slogan: ?string, logoUrl: ?string, logoThumbUrl: ?string, logoHeaderUrl: ?string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, subscription: array{status: string, planTier: string, trialDaysRemaining: ?int, endsAt: ?string}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -167,6 +167,8 @@ final class WorkspaceOrganization
             'name' => $organization->name,
             'slogan' => $organization->slogan,
             'logoUrl' => $organization->logoUrl(),
+            'logoThumbUrl' => $organization->logoThumbUrl(),
+            'logoHeaderUrl' => $organization->logoHeaderUrl(),
             'slug' => $organization->slug,
             'timezone' => $organization->timezone,
             'defaultCurrency' => $organization->default_currency,

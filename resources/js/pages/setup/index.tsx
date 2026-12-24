@@ -73,6 +73,8 @@ type SetupPageProps = {
         name: string;
         slogan: string;
         logoUrl: string | null;
+        logoThumbUrl?: string | null;
+        logoHeaderUrl?: string | null;
         timezone: string;
         phone: string;
         presetKey: string;
@@ -123,7 +125,7 @@ export default function SetupIndex({
     const logoInputRef = useRef<HTMLInputElement>(null);
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState<string | null>(
-        organization.logoUrl,
+        organization.logoHeaderUrl ?? organization.logoUrl,
     );
     const [removeLogo, setRemoveLogo] = useState(false);
     const [logoError, setLogoError] = useState<string | null>(null);

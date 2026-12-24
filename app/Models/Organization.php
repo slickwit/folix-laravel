@@ -8,8 +8,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Organization extends Model implements HasMedia
 {
@@ -17,6 +19,10 @@ class Organization extends Model implements HasMedia
     use HasFactory, HasUlids, InteractsWithMedia;
 
     public const MEDIA_COLLECTION_LOGO = 'logo';
+
+    public const MEDIA_CONVERSION_LOGO_THUMB = 'thumb';
+
+    public const MEDIA_CONVERSION_LOGO_HEADER = 'header';
 
     /**
      * @var list<string>
@@ -104,11 +110,78 @@ class Organization extends Model implements HasMedia
             ->acceptsMimeTypes(self::ALLOWED_LOGO_MIMES);
     }
 
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $usePngFallback = $media?->mime_type === 'image/webp' && ! self::supportsWebpConversion();
+
+        $thumb = $this->addMediaConversion(self::MEDIA_CONVERSION_LOGO_THUMB)
+            ->performOnCollections(self::MEDIA_COLLECTION_LOGO)
+            ->nonQueued();
+        $thumb->fit(Fit::Max, 128, 128);
+
+        $header = $this->addMediaConversion(self::MEDIA_CONVERSION_LOGO_HEADER)
+            ->performOnCollections(self::MEDIA_COLLECTION_LOGO)
+            ->nonQueued();
+        $header->fit(Fit::Max, 600, 300);
+
+        if ($usePngFallback) {
+            $thumb->format('png');
+            $header->format('png');
+        } else {
+            $thumb->keepOriginalImageFormat();
+            $header->keepOriginalImageFormat();
+        }
+    }
+
     public function logoUrl(): ?string
     {
         $media = $this->getFirstMedia(self::MEDIA_COLLECTION_LOGO);
 
         return $media?->getUrl();
+    }
+
+    public function logoThumbUrl(): ?string
+    {
+        return $this->logoConversionUrl(self::MEDIA_CONVERSION_LOGO_THUMB);
+    }
+
+    public function logoHeaderUrl(): ?string
+    {
+        return $this->logoConversionUrl(self::MEDIA_CONVERSION_LOGO_HEADER);
+    }
+
+    private function logoConversionUrl(string $conversion): ?string
+    {
+        $media = $this->getFirstMedia(self::MEDIA_COLLECTION_LOGO);
+
+        if ($media === null) {
+            return null;
+        }
+
+        if ($media->hasGeneratedConversion($conversion)) {
+            return $media->getUrl($conversion);
+        }
+
+        return $media->getUrl();
+    }
+
+    private static function supportsWebpConversion(): bool
+    {
+        if (extension_loaded('imagick') && class_exists(\Imagick::class)) {
+            try {
+                return in_array('WEBP', \Imagick::queryFormats('WEBP'), true);
+            } catch (\Throwable) {
+                // Fall through to GD check.
+            }
+        }
+
+        if (extension_loaded('gd') && function_exists('gd_info')) {
+            $info = gd_info();
+
+            return (bool) ($info['WebP Support'] ?? false);
+        }
+
+        return false;
     }
 
     public function isOnboarded(): bool

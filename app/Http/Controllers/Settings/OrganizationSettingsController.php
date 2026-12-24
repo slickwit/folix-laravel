@@ -52,6 +52,8 @@ class OrganizationSettingsController extends Controller
                 'name' => $organization->name,
                 'slogan' => $organization->slogan,
                 'logoUrl' => $organization->logoUrl(),
+                'logoThumbUrl' => $organization->logoThumbUrl(),
+                'logoHeaderUrl' => $organization->logoHeaderUrl(),
                 'slug' => $organization->slug,
                 'timezone' => $organization->timezone,
                 'defaultCurrency' => $organization->default_currency ?? 'PHP',

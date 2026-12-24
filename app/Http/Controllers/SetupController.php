@@ -44,6 +44,8 @@ class SetupController extends Controller
                 'name' => $organization->name,
                 'slogan' => $organization->slogan ?? '',
                 'logoUrl' => $organization->logoUrl(),
+                'logoThumbUrl' => $organization->logoThumbUrl(),
+                'logoHeaderUrl' => $organization->logoHeaderUrl(),
                 'timezone' => $organization->timezone ?: 'Asia/Manila',
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : '',
                 'presetKey' => WorkspaceOrganization::presetKeyFor($organization) ?? OrganizationOnboardingService::PRESET_DENTAL,

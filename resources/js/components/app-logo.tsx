@@ -6,15 +6,16 @@ export default function AppLogo() {
     const { name } = usePage().props;
     const { organization, labels } = useWorkspaceOrganization();
     const displayName = organization?.name ?? name;
+    const orgLogoUrl = organization?.logoThumbUrl ?? organization?.logoUrl;
 
     return (
         <>
             <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 shadow-xs dark:bg-slate-800">
-                {organization?.logoUrl ? (
+                {orgLogoUrl ? (
                     <img
-                        src={organization.logoUrl}
+                        src={orgLogoUrl}
                         alt=""
-                        className="size-full object-cover"
+                        className="size-full bg-white object-contain p-0.5"
                     />
                 ) : (
                     <AppLogoIcon className="size-5" aria-hidden="true" />

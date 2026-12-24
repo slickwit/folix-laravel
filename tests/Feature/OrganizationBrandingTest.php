@@ -284,4 +284,109 @@ class OrganizationBrandingTest extends TestCase
                     ->where('organization.logoUrl', $expectedLogoUrl),
             );
     }
+
+    public function test_logo_conversions_preserve_aspect_ratio_format_and_disk_with_fallbacks(): void
+    {
+        Storage::fake('public');
+
+        $organization = Organization::factory()->create([
+            'name' => 'Aspect Clinic',
+            'timezone' => 'Asia/Manila',
+        ]);
+        $superAdmin = User::factory()->create(['is_super_admin' => true]);
+        $owner = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
+
+        // Wide horizontal PNG wordmark (1200x400 -> aspect 3:1)
+        $wideLogo = UploadedFile::fake()->image('wordmark.png', 1200, 400);
+        $media = $organization
+            ->addMedia($wideLogo)
+            ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, 'public');
+
+        $fresh = $organization->fresh(['media']);
+        $this->assertNotNull($fresh);
+        $media = $fresh->getFirstMedia(Organization::MEDIA_COLLECTION_LOGO);
+        $this->assertNotNull($media);
+
+        // Both conversions generated synchronously on the same public disk
+        $this->assertSame('public', $media->disk);
+        $this->assertTrue($media->hasGeneratedConversion(Organization::MEDIA_CONVERSION_LOGO_THUMB));
+        $this->assertTrue($media->hasGeneratedConversion(Organization::MEDIA_CONVERSION_LOGO_HEADER));
+
+        $thumbPath = $media->getPathRelativeToRoot(Organization::MEDIA_CONVERSION_LOGO_THUMB);
+        $headerPath = $media->getPathRelativeToRoot(Organization::MEDIA_CONVERSION_LOGO_HEADER);
+        $originalPath = $media->getPathRelativeToRoot();
+
+        Storage::disk('public')->assertExists($originalPath);
+        Storage::disk('public')->assertExists($thumbPath);
+        Storage::disk('public')->assertExists($headerPath);
+
+        // Verify original format preserved (PNG)
+        $this->assertStringEndsWith('.png', $thumbPath);
+        $this->assertStringEndsWith('.png', $headerPath);
+
+        // Verify Fit::Max bounds and non-cropped aspect ratio
+        $originalSize = getimagesize(Storage::disk('public')->path($originalPath));
+        $thumbSize = getimagesize(Storage::disk('public')->path($thumbPath));
+        $headerSize = getimagesize(Storage::disk('public')->path($headerPath));
+
+        $this->assertIsArray($originalSize);
+        $this->assertIsArray($thumbSize);
+        $this->assertIsArray($headerSize);
+
+        // Original untouched
+        $this->assertSame(1200, $originalSize[0]);
+        $this->assertSame(400, $originalSize[1]);
+
+        // Thumb fits inside 128x128 preserving 3:1 aspect (128x43)
+        $this->assertLessThanOrEqual(128, $thumbSize[0]);
+        $this->assertLessThanOrEqual(128, $thumbSize[1]);
+        $this->assertGreaterThan($thumbSize[1], $thumbSize[0]);
+
+        // Header fits inside 600x300 preserving 3:1 aspect (600x200)
+        $this->assertLessThanOrEqual(600, $headerSize[0]);
+        $this->assertLessThanOrEqual(300, $headerSize[1]);
+        $this->assertGreaterThan($headerSize[1], $headerSize[0]);
+
+        // Expose distinct URLs
+        $thumbUrl = $fresh->logoThumbUrl();
+        $headerUrl = $fresh->logoHeaderUrl();
+        $originalUrl = $fresh->logoUrl();
+
+        $this->assertNotNull($thumbUrl);
+        $this->assertNotNull($headerUrl);
+        $this->assertNotNull($originalUrl);
+        $this->assertNotSame($originalUrl, $thumbUrl);
+        $this->assertNotSame($originalUrl, $headerUrl);
+
+        // Verify /settings/organization and /admin expose conversion URLs without lazy loading
+        $this->actingAs($owner)
+            ->get(route('organization.edit'))
+            ->assertOk()
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->component('settings/organization')
+                    ->where('organizationSettings.logoUrl', $originalUrl)
+                    ->where('organizationSettings.logoThumbUrl', $thumbUrl)
+                    ->where('organizationSettings.logoHeaderUrl', $headerUrl)
+                    ->where('workspaceOrganization.logoThumbUrl', $thumbUrl)
+                    ->where('workspaceOrganization.logoHeaderUrl', $headerUrl),
+            );
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.index'))
+            ->assertOk()
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->component('admin/index')
+                    ->where('organizations.data.0.logoThumbUrl', $thumbUrl),
+            );
+
+        // Verify fallback when conversion flag is false
+        $media->generated_conversions = [];
+        $media->save();
+        $reloaded = $organization->fresh(['media']);
+        $this->assertNotNull($reloaded);
+        $this->assertSame($originalUrl, $reloaded->logoThumbUrl());
+        $this->assertSame($originalUrl, $reloaded->logoHeaderUrl());
+    }
 }

@@ -68,6 +68,8 @@ export type WorkspaceOrganizationProp = {
     name: string;
     slogan?: string | null;
     logoUrl?: string | null;
+    logoThumbUrl?: string | null;
+    logoHeaderUrl?: string | null;
     slug: string;
     timezone: string;
     defaultCurrency: string | null;
@@ -540,6 +542,8 @@ export type OrganizationSettingsDetail = {
     name: string;
     slogan?: string | null;
     logoUrl?: string | null;
+    logoThumbUrl?: string | null;
+    logoHeaderUrl?: string | null;
     slug: string;
     timezone: string;
     defaultCurrency: string;

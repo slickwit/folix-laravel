@@ -54,7 +54,9 @@ export default function OrganizationSettings({
     const logoInputRef = useRef<HTMLInputElement>(null);
     const [logoFile, setLogoFile] = useState<File | null>(null);
     const [logoPreview, setLogoPreview] = useState<string | null>(
-        organizationSettings.logoUrl ?? null,
+        organizationSettings.logoHeaderUrl ??
+            organizationSettings.logoUrl ??
+            null,
     );
     const [removeLogo, setRemoveLogo] = useState(false);
     const [logoError, setLogoError] = useState<string | null>(null);

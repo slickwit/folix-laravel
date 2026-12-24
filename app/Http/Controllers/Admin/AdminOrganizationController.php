@@ -29,6 +29,7 @@ class AdminOrganizationController extends Controller
     {
         $paginator = Organization::query()
             ->with([
+                'media',
                 'users' => static fn ($query) => $query
                     ->wherePivot('role', OrganizationRole::Owner->value)
                     ->orderBy('users.id')
@@ -47,6 +48,7 @@ class AdminOrganizationController extends Controller
                 'id' => $org->id,
                 'name' => $org->name,
                 'slug' => $org->slug,
+                'logoThumbUrl' => $org->logoThumbUrl(),
                 'presetKey' => WorkspaceOrganization::presetKeyFor($org),
                 'isOnboarded' => $org->isOnboarded(),
                 'onboardedAt' => $org->onboarding_completed_at?->toIso8601String(),
