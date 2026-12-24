@@ -60,6 +60,7 @@ void createInertiaApp({
             case name.startsWith('workspace/print/'):
             case name === 'workspace/clients/print-profile':
             case name === 'workspace/clients/print-payments':
+            case name === 'workspace/qr-studio/print':
                 return null;
             case name.startsWith('admin/'):
                 return AdminLayout;

@@ -25,6 +25,7 @@ use App\Http\Controllers\Workspace\NotificationController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\QrCardController;
 use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
@@ -211,6 +212,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('help', [HelpController::class, 'index'])->name('help.index');
             Route::get('help/guidelines/staff.pdf', [HelpController::class, 'staffPdf'])->name('help.pdf.staff');
             Route::get('help/guidelines/owner.pdf', [HelpController::class, 'ownerPdf'])->name('help.pdf.owner');
+
+            Route::get('qr-studio', [QrCardController::class, 'index'])->name('qr-studio.index');
+            Route::post('qr-studio', [QrCardController::class, 'store'])->name('qr-studio.store');
+            Route::patch('qr-studio/{qrCard}', [QrCardController::class, 'update'])->name('qr-studio.update');
+            Route::delete('qr-studio/{qrCard}', [QrCardController::class, 'destroy'])->name('qr-studio.destroy');
+            Route::get('qr-studio/{qrCard}/print', [QrCardController::class, 'print'])->name('qr-studio.print');
         });
 });
 

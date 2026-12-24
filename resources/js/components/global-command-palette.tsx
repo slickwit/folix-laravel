@@ -39,6 +39,7 @@ import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspac
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as qrStudioIndex } from '@/actions/App/Http/Controllers/Workspace/QrCardController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
@@ -301,6 +302,15 @@ export function GlobalCommandPalette() {
                 icon: ClipboardList,
                 allowed: Boolean(organization && permissions.manageIntakeForms),
                 onSelect: () => navigateTo(intakeFormsIndex.url()),
+            },
+            {
+                id: 'page-qr-studio',
+                group: 'pages',
+                title: 'QR Studio',
+                subtitle: 'Create, customize, and print desk QR standees',
+                icon: QrCode,
+                allowed: Boolean(organization),
+                onSelect: () => navigateTo(qrStudioIndex.url()),
             },
             {
                 id: 'page-activity-log',

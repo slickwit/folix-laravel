@@ -10,6 +10,7 @@ import {
     FileText,
     History,
     LayoutGrid,
+    QrCode,
     Tags,
     Users,
     Wallet,
@@ -23,6 +24,7 @@ import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspac
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
+import { index as qrStudioIndex } from '@/actions/App/Http/Controllers/Workspace/QrCardController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
@@ -190,8 +192,7 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(organization &&
-        (permissions.manageIntakeForms || permissions.viewActivityLog)
+        ...(organization
             ? [
                   {
                       label: 'Administration',
@@ -205,6 +206,11 @@ export function AppSidebar() {
                                     },
                                 ]
                               : []),
+                          {
+                              title: 'QR Studio',
+                              href: qrStudioIndex(),
+                              icon: QrCode,
+                          },
                           ...(permissions.viewActivityLog
                               ? [
                                     {
