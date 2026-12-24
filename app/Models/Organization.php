@@ -19,17 +19,24 @@ class Organization extends Model
         'slug',
         'timezone',
         'default_currency',
+        'onboarding_completed_at',
         'metadata',
     ];
 
     /**
-     * @return array{metadata: 'array'}
+     * @return array{metadata: 'array', onboarding_completed_at: 'datetime'}
      */
     protected function casts(): array
     {
         return [
             'metadata' => 'array',
+            'onboarding_completed_at' => 'datetime',
         ];
+    }
+
+    public function isOnboarded(): bool
+    {
+        return $this->onboarding_completed_at !== null;
     }
 
     /**

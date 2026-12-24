@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
+use App\Http\Controllers\SetupController;
 use App\Http\Controllers\Workspace\ActivityLogController;
 use App\Http\Controllers\Workspace\AppointmentController;
 use App\Http\Controllers\Workspace\CheckInController;
@@ -45,9 +46,16 @@ Route::middleware('intake.form')->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
-    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::middleware('organization.active')->group(function () {
+        Route::get('setup', [SetupController::class, 'index'])->name('setup.index');
+        Route::post('setup', [SetupController::class, 'store'])->name('setup.store');
+    });
 
-    Route::middleware('organization.active')
+    Route::get('dashboard', DashboardController::class)
+        ->middleware('organization.onboarded')
+        ->name('dashboard');
+
+    Route::middleware(['organization.active', 'organization.onboarded'])
         ->prefix('workspace')
         ->name('workspace.')
         ->scopeBindings()

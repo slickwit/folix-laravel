@@ -1,0 +1,683 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Building2,
+    Check,
+    Clock,
+    Loader2,
+    LogOut,
+    QrCode,
+    Scissors,
+    Sparkles,
+    Stethoscope,
+    Tags,
+} from 'lucide-react';
+import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+import { store as storeSetup } from '@/actions/App/Http/Controllers/SetupController';
+import AppLogoIcon from '@/components/app-logo-icon';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
+import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
+import { cn } from '@/lib/utils';
+import { logout } from '@/routes';
+
+type PresetOption = {
+    key: string;
+    title: string;
+    description: string;
+    labels: Record<string, string>;
+    catalog_count: number;
+};
+
+type SetupPageProps = {
+    canManage: boolean;
+    organization: {
+        id: string;
+        name: string;
+        timezone: string;
+        phone: string;
+        presetKey: string;
+    };
+    presets: PresetOption[];
+    timezones: string[];
+};
+
+const setupSchema = z.object({
+    preset: z.string().min(1, 'Select a business type.'),
+    name: z
+        .string()
+        .trim()
+        .min(1, 'Organization name is required.')
+        .max(255, 'Organization name must not exceed 255 characters.'),
+    timezone: z.string().min(1, 'Select a timezone.'),
+    phone: z.string().max(40),
+    seed_catalog: z.boolean(),
+    create_intake_form: z.boolean(),
+});
+
+type SetupFormValues = z.infer<typeof setupSchema>;
+
+const PRESET_ICONS: Record<string, typeof Building2> = {
+    dental: Stethoscope,
+    salon: Scissors,
+    spa: Sparkles,
+    general: Building2,
+};
+
+export default function SetupIndex({
+    canManage,
+    organization,
+    presets,
+    timezones,
+}: SetupPageProps) {
+    const [step, setStep] = useState<1 | 2 | 3>(1);
+    const [processing, setProcessing] = useState(false);
+
+    const form = useForm<SetupFormValues>({
+        resolver: zodResolver(setupSchema),
+        defaultValues: {
+            preset: organization.presetKey || 'dental',
+            name: organization.name,
+            timezone: organization.timezone || 'Asia/Manila',
+            phone: formatPhPhoneDisplay(organization.phone),
+            seed_catalog: true,
+            create_intake_form: true,
+        },
+    });
+
+    const selectedPresetKey = useWatch({
+        control: form.control,
+        name: 'preset',
+    });
+    const selectedPreset =
+        presets.find((item) => item.key === selectedPresetKey) ?? presets[0];
+
+    const goToStep2 = async () => {
+        const valid = await form.trigger(['preset']);
+        if (valid) {
+            setStep(2);
+        }
+    };
+
+    const goToStep3 = async () => {
+        const valid = await form.trigger(['name', 'timezone', 'phone']);
+        if (valid) {
+            setStep(3);
+        }
+    };
+
+    const onSubmit = (values: SetupFormValues) => {
+        setProcessing(true);
+
+        router.post(storeSetup.url(), values, {
+            preserveScroll: true,
+            onError: (errors: Record<string, string>) => {
+                applyInertiaFormErrors(errors, form.setError);
+                if (errors.preset) {
+                    setStep(1);
+                } else if (errors.name || errors.timezone || errors.phone) {
+                    setStep(2);
+                }
+            },
+            onFinish: () => setProcessing(false),
+        });
+    };
+
+    return (
+        <>
+            <Head title="Workspace Setup" />
+
+            <div className="flex min-h-dvh flex-col bg-background px-4 py-8 sm:px-6 lg:px-8">
+                <header className="mx-auto flex w-full max-w-3xl items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
+                            <AppLogoIcon className="size-5 fill-current" />
+                        </div>
+                        <span className="text-lg font-semibold tracking-tight text-foreground">
+                            Folix
+                        </span>
+                    </div>
+
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={logout()} method="post" as="button">
+                            <LogOut aria-hidden="true" />
+                            <span>Log out</span>
+                        </Link>
+                    </Button>
+                </header>
+
+                <main className="mx-auto my-auto flex w-full max-w-3xl flex-col gap-6 py-8">
+                    {!canManage ? (
+                        <Card>
+                            <CardHeader className="text-center">
+                                <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                                    <Clock className="size-6" />
+                                </div>
+                                <CardTitle className="text-xl">
+                                    Workspace setup in progress
+                                </CardTitle>
+                                <CardDescription>
+                                    <strong>{organization.name}</strong> has not
+                                    finished initial setup yet. Please ask the
+                                    business owner to sign in and complete setup
+                                    before accessing the workspace.
+                                </CardDescription>
+                            </CardHeader>
+                        </Card>
+                    ) : (
+                        <>
+                            <div className="space-y-2 text-center">
+                                <Badge variant="outline">
+                                    Step {step} of 3
+                                </Badge>
+                                <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                                    Set up your workspace
+                                </h1>
+                                <p className="text-sm text-muted-foreground">
+                                    Tailor Folix&apos;s terminology, timezone,
+                                    and starter templates for your business.
+                                </p>
+                            </div>
+
+                            <div className="mx-auto flex w-full max-w-md items-center gap-2">
+                                {[1, 2, 3].map((s) => (
+                                    <div
+                                        key={s}
+                                        className={cn(
+                                            'h-1.5 flex-1 rounded-full transition-colors',
+                                            s <= step
+                                                ? 'bg-primary'
+                                                : 'bg-muted',
+                                        )}
+                                    />
+                                ))}
+                            </div>
+
+                            <Form {...form}>
+                                <form
+                                    onSubmit={form.handleSubmit(onSubmit)}
+                                    noValidate
+                                >
+                                    {step === 1 && (
+                                        <Card>
+                                            <CardHeader>
+                                                <CardTitle>
+                                                    Choose your business type
+                                                </CardTitle>
+                                                <CardDescription>
+                                                    This sets your default
+                                                    display labels and starter
+                                                    templates. Everything stays
+                                                    customizable later.
+                                                </CardDescription>
+                                            </CardHeader>
+
+                                            <CardContent className="space-y-5">
+                                                <FormField
+                                                    control={form.control}
+                                                    name="preset"
+                                                    render={({ field }) => (
+                                                        <FormItem>
+                                                            <div
+                                                                role="radiogroup"
+                                                                aria-label="Business type"
+                                                                className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+                                                            >
+                                                                {presets.map(
+                                                                    (
+                                                                        preset,
+                                                                    ) => {
+                                                                        const Icon =
+                                                                            PRESET_ICONS[
+                                                                                preset
+                                                                                    .key
+                                                                            ] ??
+                                                                            Building2;
+                                                                        const isSelected =
+                                                                            field.value ===
+                                                                            preset.key;
+
+                                                                        return (
+                                                                            <button
+                                                                                key={
+                                                                                    preset.key
+                                                                                }
+                                                                                type="button"
+                                                                                role="radio"
+                                                                                aria-checked={
+                                                                                    isSelected
+                                                                                }
+                                                                                onClick={() =>
+                                                                                    field.onChange(
+                                                                                        preset.key,
+                                                                                    )
+                                                                                }
+                                                                                className={cn(
+                                                                                    'flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all',
+                                                                                    isSelected
+                                                                                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                                                                                        : 'border-border bg-card hover:border-primary/40 hover:bg-muted/40',
+                                                                                )}
+                                                                            >
+                                                                                <div className="flex w-full items-center justify-between">
+                                                                                    <div className="flex items-center gap-2">
+                                                                                        <Icon
+                                                                                            aria-hidden="true"
+                                                                                            className={cn(
+                                                                                                'size-4',
+                                                                                                isSelected
+                                                                                                    ? 'text-primary'
+                                                                                                    : 'text-muted-foreground',
+                                                                                            )}
+                                                                                        />
+                                                                                        <span className="text-sm font-semibold text-foreground">
+                                                                                            {
+                                                                                                preset.title
+                                                                                            }
+                                                                                        </span>
+                                                                                    </div>
+                                                                                    {isSelected && (
+                                                                                        <Check
+                                                                                            aria-hidden="true"
+                                                                                            className="size-4 text-primary"
+                                                                                        />
+                                                                                    )}
+                                                                                </div>
+                                                                                <p className="text-xs leading-relaxed text-muted-foreground">
+                                                                                    {
+                                                                                        preset.description
+                                                                                    }
+                                                                                </p>
+                                                                            </button>
+                                                                        );
+                                                                    },
+                                                                )}
+                                                            </div>
+                                                            <FormMessage />
+                                                        </FormItem>
+                                                    )}
+                                                />
+
+                                                {selectedPreset && (
+                                                    <div className="rounded-xl border bg-muted/30 p-3.5">
+                                                        <p className="text-xs font-medium text-muted-foreground">
+                                                            Workspace
+                                                            terminology preview
+                                                        </p>
+                                                        <div className="mt-2 flex flex-wrap gap-1.5">
+                                                            <Badge variant="secondary">
+                                                                {selectedPreset
+                                                                    .labels
+                                                                    .clients ??
+                                                                    'Clients'}
+                                                            </Badge>
+                                                            <Badge variant="secondary">
+                                                                {selectedPreset
+                                                                    .labels
+                                                                    .service_records ??
+                                                                    'Service Records'}
+                                                            </Badge>
+                                                            <Badge variant="secondary">
+                                                                {selectedPreset
+                                                                    .labels
+                                                                    .receivables ??
+                                                                    'Payer Receivables'}
+                                                            </Badge>
+                                                            <Badge variant="secondary">
+                                                                {selectedPreset
+                                                                    .labels
+                                                                    .provider ??
+                                                                    'Provider'}
+                                                            </Badge>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </CardContent>
+
+                                            <CardFooter className="justify-end">
+                                                <Button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void goToStep2()
+                                                    }
+                                                >
+                                                    <span>Continue</span>
+                                                    <ArrowRight aria-hidden="true" />
+                                                </Button>
+                                            </CardFooter>
+                                        </Card>
+                                    )}
+
+                                    {step === 2 && (
+                                        <Card>
+                                            <CardHeader>
+                                                <CardTitle>
+                                                    Business profile
+                                                </CardTitle>
+                                                <CardDescription>
+                                                    Confirm your business name,
+                                                    operating timezone, and
+                                                    contact number for printed
+                                                    summaries.
+                                                </CardDescription>
+                                            </CardHeader>
+
+                                            <CardContent className="space-y-4">
+                                                <FormField
+                                                    control={form.control}
+                                                    name="name"
+                                                    render={({ field }) => (
+                                                        <FormItem className="gap-1.5">
+                                                            <FormLabel>
+                                                                Business /{' '}
+                                                                {selectedPreset
+                                                                    ?.labels
+                                                                    .organization ??
+                                                                    'Organization'}{' '}
+                                                                Name
+                                                                <span
+                                                                    aria-hidden="true"
+                                                                    className="text-destructive"
+                                                                >
+                                                                    *
+                                                                </span>
+                                                            </FormLabel>
+                                                            <FormControl>
+                                                                <Input
+                                                                    autoComplete="organization"
+                                                                    placeholder="e.g. Ngiti Dental Clinic"
+                                                                    className="h-10"
+                                                                    {...field}
+                                                                />
+                                                            </FormControl>
+                                                            <FormMessage />
+                                                        </FormItem>
+                                                    )}
+                                                />
+
+                                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="timezone"
+                                                        render={({ field }) => (
+                                                            <FormItem className="gap-1.5">
+                                                                <FormLabel>
+                                                                    Timezone
+                                                                </FormLabel>
+                                                                <Select
+                                                                    value={
+                                                                        field.value
+                                                                    }
+                                                                    onValueChange={
+                                                                        field.onChange
+                                                                    }
+                                                                >
+                                                                    <FormControl>
+                                                                        <SelectTrigger className="h-10 w-full">
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                    </FormControl>
+                                                                    <SelectContent>
+                                                                        {timezones.map(
+                                                                            (
+                                                                                tz,
+                                                                            ) => (
+                                                                                <SelectItem
+                                                                                    key={
+                                                                                        tz
+                                                                                    }
+                                                                                    value={
+                                                                                        tz
+                                                                                    }
+                                                                                >
+                                                                                    {
+                                                                                        tz
+                                                                                    }
+                                                                                </SelectItem>
+                                                                            ),
+                                                                        )}
+                                                                    </SelectContent>
+                                                                </Select>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="phone"
+                                                        render={({ field }) => (
+                                                            <FormItem className="gap-1.5">
+                                                                <FormLabel>
+                                                                    Business
+                                                                    Phone
+                                                                    (optional)
+                                                                </FormLabel>
+                                                                <FormControl>
+                                                                    <Input
+                                                                        type="tel"
+                                                                        inputMode="tel"
+                                                                        autoComplete="tel"
+                                                                        placeholder="+63 917 000 0000"
+                                                                        className="h-10"
+                                                                        {...field}
+                                                                        onChange={(
+                                                                            event,
+                                                                        ) =>
+                                                                            field.onChange(
+                                                                                formatPhPhoneInput(
+                                                                                    event
+                                                                                        .target
+                                                                                        .value,
+                                                                                ),
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </div>
+                                            </CardContent>
+
+                                            <CardFooter className="justify-between">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() => setStep(1)}
+                                                >
+                                                    <ArrowLeft aria-hidden="true" />
+                                                    <span>Back</span>
+                                                </Button>
+
+                                                <Button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void goToStep3()
+                                                    }
+                                                >
+                                                    <span>Continue</span>
+                                                    <ArrowRight aria-hidden="true" />
+                                                </Button>
+                                            </CardFooter>
+                                        </Card>
+                                    )}
+
+                                    {step === 3 && (
+                                        <Card>
+                                            <CardHeader>
+                                                <CardTitle>
+                                                    Starter workspace data
+                                                </CardTitle>
+                                                <CardDescription>
+                                                    Start with ready-to-use
+                                                    templates for{' '}
+                                                    <strong>
+                                                        {selectedPreset?.title}
+                                                    </strong>
+                                                    , or turn these off for an
+                                                    empty workspace.
+                                                </CardDescription>
+                                            </CardHeader>
+
+                                            <CardContent className="space-y-3">
+                                                <FormField
+                                                    control={form.control}
+                                                    name="seed_catalog"
+                                                    render={({ field }) => (
+                                                        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/30">
+                                                            <div className="flex items-start gap-3">
+                                                                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                                                    <Tags className="size-4" />
+                                                                </div>
+                                                                <div className="space-y-0.5">
+                                                                    <p className="text-sm font-medium text-foreground">
+                                                                        Add
+                                                                        Starter
+                                                                        Service
+                                                                        Catalog
+                                                                    </p>
+                                                                    <p className="text-xs text-muted-foreground">
+                                                                        Pre-populate{' '}
+                                                                        {selectedPreset?.catalog_count ??
+                                                                            5}{' '}
+                                                                        common
+                                                                        services
+                                                                        with
+                                                                        editable
+                                                                        PHP
+                                                                        pricing
+                                                                        and
+                                                                        durations.
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <Switch
+                                                                checked={
+                                                                    field.value
+                                                                }
+                                                                onCheckedChange={
+                                                                    field.onChange
+                                                                }
+                                                            />
+                                                        </label>
+                                                    )}
+                                                />
+
+                                                <FormField
+                                                    control={form.control}
+                                                    name="create_intake_form"
+                                                    render={({ field }) => (
+                                                        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/30">
+                                                            <div className="flex items-start gap-3">
+                                                                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                                                    <QrCode className="size-4" />
+                                                                </div>
+                                                                <div className="space-y-0.5">
+                                                                    <p className="text-sm font-medium text-foreground">
+                                                                        Create
+                                                                        &amp;
+                                                                        Publish
+                                                                        Starter
+                                                                        Intake
+                                                                        Form +
+                                                                        QR Code
+                                                                    </p>
+                                                                    <p className="text-xs text-muted-foreground">
+                                                                        Ready-to-scan
+                                                                        check-in
+                                                                        form
+                                                                        with RA
+                                                                        10173
+                                                                        privacy
+                                                                        consent
+                                                                        and
+                                                                        touch
+                                                                        signature
+                                                                        pad.
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <Switch
+                                                                checked={
+                                                                    field.value
+                                                                }
+                                                                onCheckedChange={
+                                                                    field.onChange
+                                                                }
+                                                            />
+                                                        </label>
+                                                    )}
+                                                />
+                                            </CardContent>
+
+                                            <CardFooter className="justify-between">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() => setStep(2)}
+                                                    disabled={processing}
+                                                >
+                                                    <ArrowLeft aria-hidden="true" />
+                                                    <span>Back</span>
+                                                </Button>
+
+                                                <Button
+                                                    type="submit"
+                                                    disabled={processing}
+                                                >
+                                                    {processing && (
+                                                        <Loader2
+                                                            aria-hidden="true"
+                                                            className="animate-spin"
+                                                        />
+                                                    )}
+                                                    <span>
+                                                        {processing
+                                                            ? 'Finishing setup…'
+                                                            : 'Finish Setup'}
+                                                    </span>
+                                                </Button>
+                                            </CardFooter>
+                                        </Card>
+                                    )}
+                                </form>
+                            </Form>
+                        </>
+                    )}
+                </main>
+            </div>
+        </>
+    );
+}

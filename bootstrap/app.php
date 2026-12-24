@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureActiveOrganization;
+use App\Http\Middleware\EnsureOrganizationOnboarded;
 use App\Http\Middleware\EnsureRegistrationEnabled;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => ResolveWorkspaceOrganization::class,
             'organization.active' => EnsureActiveOrganization::class,
+            'organization.onboarded' => EnsureOrganizationOnboarded::class,
             'intake.form' => ResolvePublicIntakeForm::class,
         ]);
 

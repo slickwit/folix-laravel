@@ -23,8 +23,16 @@ class OrganizationFactory extends Factory
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(6)),
             'timezone' => 'Asia/Manila',
             'default_currency' => 'PHP',
+            'onboarding_completed_at' => now(),
             'metadata' => null,
         ];
+    }
+
+    public function unboarded(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'onboarding_completed_at' => null,
+        ]);
     }
 
     public function withoutDefaultCurrency(): static
