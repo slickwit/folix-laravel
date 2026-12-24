@@ -148,6 +148,7 @@ export function WorkflowTourController() {
             target.scrollIntoView({
                 behavior: 'smooth',
                 block: 'center',
+                inline: 'nearest',
             });
 
             const total = steps.length;

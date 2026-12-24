@@ -33,11 +33,11 @@ export function ImpersonationBanner() {
             aria-label="Active View As support session"
             className="sticky top-0 z-40 border-b border-amber-400/40 bg-amber-950 px-4 py-2 text-xs text-amber-50 shadow-xs print:hidden"
         >
-            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5">
-                <div className="flex min-w-0 items-center gap-2">
+            <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2.5">
+                <div className="flex min-w-0 items-start gap-2 sm:items-center">
                     <Eye
                         aria-hidden="true"
-                        className="size-4 shrink-0 text-amber-300"
+                        className="mt-0.5 size-4 shrink-0 text-amber-300 sm:mt-0"
                     />
                     <p className="leading-snug">
                         Viewing as{' '}
@@ -62,7 +62,7 @@ export function ImpersonationBanner() {
                     size="sm"
                     onClick={handleExit}
                     disabled={leaving}
-                    className="h-7 shrink-0 bg-amber-400 px-2.5 text-xs font-semibold text-amber-950 hover:bg-amber-300"
+                    className="h-8 w-full shrink-0 bg-amber-400 px-3 text-xs font-semibold text-amber-950 hover:bg-amber-300 sm:h-7 sm:w-auto sm:px-2.5"
                 >
                     {leaving ? (
                         <Loader2

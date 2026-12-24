@@ -17,18 +17,19 @@ export function AppSidebarHeader({
     };
 
     return (
-        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-dashed border-border/80 bg-background/85 px-6 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
-            <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1" />
+        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-dashed border-border/80 bg-background/85 px-3 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:px-6 md:px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+                <SidebarTrigger className="-ml-1 shrink-0" />
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
 
             {showQuickSearch && (
-                <div className="flex items-center gap-2 print:hidden">
+                <div className="flex shrink-0 items-center gap-2 print:hidden">
                     <button
                         type="button"
                         onClick={openPalette}
-                        className="inline-flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-card px-2.5 text-xs text-muted-foreground shadow-2xs transition-colors hover:bg-muted/60 hover:text-foreground sm:w-56 md:w-64"
+                        aria-label="Quick search"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-xs text-muted-foreground shadow-2xs transition-colors hover:bg-muted/60 hover:text-foreground sm:h-8 sm:w-56 sm:justify-between sm:gap-2 sm:px-2.5 md:w-64"
                     >
                         <span className="inline-flex items-center gap-2">
                             <Search aria-hidden="true" className="size-3.5" />

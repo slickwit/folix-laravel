@@ -174,7 +174,8 @@ export function NotificationBell() {
             <PopoverContent
                 align="end"
                 sideOffset={8}
-                className="w-[22rem] p-0 sm:w-96 print:hidden"
+                collisionPadding={12}
+                className="w-[calc(100vw-1.5rem)] max-w-sm p-0 print:hidden"
             >
                 <div className="flex items-center justify-between gap-2 px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -221,7 +222,7 @@ export function NotificationBell() {
                         </p>
                     </div>
                 ) : (
-                    <div className="max-h-96 divide-y overflow-y-auto">
+                    <div className="max-h-[65dvh] divide-y overflow-y-auto">
                         {recent.map((item) => {
                             const isUnread = item.read_at === null;
                             return (

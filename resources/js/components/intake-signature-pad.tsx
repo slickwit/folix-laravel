@@ -94,9 +94,10 @@ export function IntakeSignaturePad({
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const strokesRef = useRef<Stroke[]>([]);
     const activePointerIdRef = useRef<number | null>(null);
+    const lastCssWidthRef = useRef<number>(0);
     const [hasInk, setHasInk] = useState(Boolean(value));
 
-    const repaintCanvas = useCallback(() => {
+    const repaintCanvas = useCallback((onlyIfWidthChanged = false) => {
         const canvas = canvasRef.current;
 
         if (!canvas) {
@@ -105,6 +106,12 @@ export function IntakeSignaturePad({
 
         const rect = canvas.getBoundingClientRect();
         const cssWidth = Math.max(1, Math.floor(rect.width));
+
+        if (onlyIfWidthChanged && cssWidth === lastCssWidthRef.current) {
+            return;
+        }
+
+        lastCssWidthRef.current = cssWidth;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
         canvas.width = Math.floor(cssWidth * dpr);
@@ -139,7 +146,7 @@ export function IntakeSignaturePad({
         repaintCanvas();
 
         const observer = new ResizeObserver(() => {
-            repaintCanvas();
+            repaintCanvas(true);
         });
 
         observer.observe(canvas);
