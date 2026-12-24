@@ -27,6 +27,7 @@ import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import AppLogo from '@/components/app-logo';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -38,6 +39,11 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { dashboard } from '@/routes';
 import { edit as editProfile } from '@/routes/profile';
@@ -210,7 +216,7 @@ export function AppSidebar() {
             variant="sidebar"
             className="border-r border-dashed border-sidebar-border"
         >
-            <SidebarHeader className="px-3 py-4">
+            <SidebarHeader className="px-3 py-3">
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
@@ -226,8 +232,33 @@ export function AppSidebar() {
                 <NavMain groups={navGroups} />
             </SidebarContent>
 
-            <SidebarFooter className="px-3 py-4">
+            <SidebarFooter className="gap-1.5 px-3 py-3">
                 <NavUser />
+                <div className="border-t border-sidebar-border/60 pt-2">
+                    <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+                        <AppLogoIcon
+                            className="size-3.5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span className="truncate">Powered by Folix</span>
+                    </div>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <div
+                                className="hidden items-center justify-center py-0.5 group-data-[collapsible=icon]:flex"
+                                aria-label="Powered by Folix"
+                            >
+                                <AppLogoIcon
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </div>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Powered by Folix
+                        </TooltipContent>
+                    </Tooltip>
+                </div>
             </SidebarFooter>
         </Sidebar>
     );

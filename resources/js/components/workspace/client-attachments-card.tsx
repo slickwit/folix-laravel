@@ -120,9 +120,9 @@ export function ClientAttachmentsCard({
                 <CardContent className="space-y-5">
                     <form
                         onSubmit={handleUpload}
-                        className="flex flex-col gap-3 rounded-xl border border-dashed bg-muted/30 p-3.5 sm:flex-row sm:items-end"
+                        className="flex flex-col gap-3 rounded-xl border border-dashed bg-muted/30 p-3.5"
                     >
-                        <div className="grid flex-1 gap-1.5">
+                        <div className="grid gap-1.5">
                             <Label
                                 htmlFor="attachment-file"
                                 className="text-xs"
@@ -146,7 +146,7 @@ export function ClientAttachmentsCard({
                             <InputError message={errors.file} />
                         </div>
 
-                        <div className="grid flex-1 gap-1.5">
+                        <div className="grid gap-1.5">
                             <Label
                                 htmlFor="attachment-label"
                                 className="text-xs"
@@ -169,7 +169,7 @@ export function ClientAttachmentsCard({
                         <Button
                             type="submit"
                             disabled={processing || data.file === null}
-                            className="shrink-0"
+                            className="w-full"
                         >
                             {processing ? (
                                 <Loader2

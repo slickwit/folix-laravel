@@ -154,6 +154,7 @@ function ServiceRecordComposer({
     isDental,
     verticalConfig,
     serviceRecordLabel,
+    inDialog = false,
     onClose,
 }: {
     clientId: string;
@@ -168,6 +169,7 @@ function ServiceRecordComposer({
     isDental: boolean;
     verticalConfig: Record<string, unknown> | null;
     serviceRecordLabel: string;
+    inDialog?: boolean;
     onClose: () => void;
 }) {
     const isRevising = existingRecord !== undefined;
@@ -253,416 +255,387 @@ function ServiceRecordComposer({
 
     const clientError = (errors as Record<string, string | undefined>).client;
 
-    return (
-        <Card>
-            <CardContent>
-                <form
-                    onSubmit={handleSubmit}
-                    noValidate
-                    className="flex flex-col gap-4"
-                >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-base font-semibold text-foreground">
-                            {isRevising
-                                ? `Revise ${serviceRecordLabel}`
-                                : `Log ${serviceRecordLabel}`}
-                        </h3>
-                        {isRevising && (
-                            <span className="text-xs text-muted-foreground">
-                                Previous values are retained in revision history
-                            </span>
-                        )}
-                    </div>
+    const handleCatalogChange = (value: string) => {
+        const nextId = value === 'custom' ? '' : value;
+        const chosen = serviceCatalogItems.find((item) => item.id === nextId);
 
-                    {clientError && (
-                        <p role="alert" className="text-sm text-destructive">
-                            {clientError}
-                        </p>
+        if (chosen) {
+            setTitleCustomized(true);
+        }
+
+        const matchedProcedureEntry =
+            chosen && isDental && dentalConfig
+                ? Object.entries(dentalConfig.procedures).find(
+                      ([, label]) =>
+                          label.trim().toLowerCase() ===
+                          chosen.name.trim().toLowerCase(),
+                  )
+                : undefined;
+
+        setData((previous) => {
+            const nextMetadata =
+                matchedProcedureEntry &&
+                previous.metadata &&
+                typeof previous.metadata.dental === 'object' &&
+                previous.metadata.dental !== null &&
+                !Array.isArray(previous.metadata.dental)
+                    ? {
+                          ...previous.metadata,
+                          dental: {
+                              ...previous.metadata.dental,
+                              procedure: matchedProcedureEntry[0],
+                          },
+                      }
+                    : previous.metadata;
+
+            return {
+                ...previous,
+                service_catalog_item_id: nextId,
+                title: chosen ? chosen.name : previous.title,
+                billed_amount: chosen
+                    ? (chosen.defaultPriceMinor / 100).toFixed(2)
+                    : previous.billed_amount,
+                metadata: nextMetadata,
+            };
+        });
+    };
+
+    const formContent = (
+        <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="flex flex-col gap-4"
+        >
+            {!inDialog && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold text-foreground">
+                        {isRevising
+                            ? `Revise ${serviceRecordLabel}`
+                            : `Log ${serviceRecordLabel}`}
+                    </h3>
+                    {isRevising && (
+                        <span className="text-xs text-muted-foreground">
+                            Previous values are retained in revision history
+                        </span>
                     )}
+                </div>
+            )}
 
-                    {serviceCatalogItems.length > 0 && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label
-                                htmlFor={`sr-catalog-${existingRecord?.id ?? 'new'}`}
-                            >
-                                Catalog Service (optional)
-                            </Label>
-                            <select
+            {clientError && (
+                <p role="alert" className="text-sm text-destructive">
+                    {clientError}
+                </p>
+            )}
+
+            <div
+                className={
+                    serviceCatalogItems.length > 0
+                        ? 'grid grid-cols-1 gap-4 sm:grid-cols-2'
+                        : 'flex flex-col gap-1.5'
+                }
+            >
+                {serviceCatalogItems.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                        <Label
+                            htmlFor={`sr-catalog-${existingRecord?.id ?? 'new'}`}
+                        >
+                            Catalog Service (optional)
+                        </Label>
+                        <Select
+                            value={data.service_catalog_item_id || 'custom'}
+                            onValueChange={handleCatalogChange}
+                        >
+                            <SelectTrigger
                                 id={`sr-catalog-${existingRecord?.id ?? 'new'}`}
-                                name="service_catalog_item_id"
-                                value={data.service_catalog_item_id}
-                                onChange={(event) => {
-                                    const nextId = event.target.value;
-                                    const chosen = serviceCatalogItems.find(
-                                        (item) => item.id === nextId,
-                                    );
-
-                                    if (chosen) {
-                                        setTitleCustomized(true);
-                                    }
-
-                                    const matchedProcedureEntry =
-                                        chosen && isDental && dentalConfig
-                                            ? Object.entries(
-                                                  dentalConfig.procedures,
-                                              ).find(
-                                                  ([, label]) =>
-                                                      label
-                                                          .trim()
-                                                          .toLowerCase() ===
-                                                      chosen.name
-                                                          .trim()
-                                                          .toLowerCase(),
-                                              )
-                                            : undefined;
-
-                                    setData((previous) => {
-                                        const nextMetadata =
-                                            matchedProcedureEntry &&
-                                            previous.metadata &&
-                                            typeof previous.metadata.dental ===
-                                                'object' &&
-                                            previous.metadata.dental !== null &&
-                                            !Array.isArray(
-                                                previous.metadata.dental,
-                                            )
-                                                ? {
-                                                      ...previous.metadata,
-                                                      dental: {
-                                                          ...previous.metadata
-                                                              .dental,
-                                                          procedure:
-                                                              matchedProcedureEntry[0],
-                                                      },
-                                                  }
-                                                : previous.metadata;
-
-                                        return {
-                                            ...previous,
-                                            service_catalog_item_id: nextId,
-                                            title: chosen
-                                                ? chosen.name
-                                                : previous.title,
-                                            billed_amount: chosen
-                                                ? (
-                                                      chosen.defaultPriceMinor /
-                                                      100
-                                                  ).toFixed(2)
-                                                : previous.billed_amount,
-                                            metadata: nextMetadata,
-                                        };
-                                    });
-                                }}
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                className="h-10 w-full"
                             >
-                                <option value="">
-                                    Custom / Not from catalog
-                                </option>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="custom">
+                                    None / Custom
+                                </SelectItem>
                                 {serviceCatalogItems.map((item) => (
-                                    <option key={item.id} value={item.id}>
+                                    <SelectItem key={item.id} value={item.id}>
                                         {item.name} (
                                         {formatMinorAmount(
                                             item.defaultPriceMinor,
                                             currency,
                                         )}
                                         )
-                                    </option>
-                                ))}
-                            </select>
-                            {errors.service_catalog_item_id && (
-                                <p className="text-xs text-destructive">
-                                    {errors.service_catalog_item_id}
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    <div className="flex flex-col gap-1.5">
-                        <Label
-                            htmlFor={`sr-provider-${existingRecord?.id ?? 'new'}`}
-                        >
-                            Assigned {providerLabel} (optional)
-                        </Label>
-                        <Select
-                            value={data.assigned_user_id || 'unassigned'}
-                            onValueChange={(value) =>
-                                setData(
-                                    'assigned_user_id',
-                                    value === 'unassigned' ? '' : value,
-                                )
-                            }
-                        >
-                            <SelectTrigger
-                                id={`sr-provider-${existingRecord?.id ?? 'new'}`}
-                                className="h-10 w-full"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="unassigned">
-                                    Unassigned
-                                </SelectItem>
-                                {providers.map((member) => (
-                                    <SelectItem
-                                        key={member.id}
-                                        value={member.id}
-                                    >
-                                        {member.name}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
-                        {errors.assigned_user_id && (
+                        {errors.service_catalog_item_id && (
                             <p className="text-xs text-destructive">
-                                {errors.assigned_user_id}
+                                {errors.service_catalog_item_id}
                             </p>
                         )}
                     </div>
+                )}
 
-                    {isDental && (
-                        <DentalServiceRecordFields
-                            metadata={data.metadata}
-                            verticalConfig={verticalConfig}
-                            errors={
-                                errors as Record<string, string | undefined>
-                            }
-                            onChange={(nextMetadata, suggestedTitle) => {
-                                setData((previous) => ({
-                                    ...previous,
-                                    metadata: nextMetadata,
-                                    title:
-                                        suggestedTitle && !titleCustomized
-                                            ? suggestedTitle
-                                            : previous.title,
-                                }));
-                            }}
-                        />
+                <div className="flex flex-col gap-1.5">
+                    <Label
+                        htmlFor={`sr-provider-${existingRecord?.id ?? 'new'}`}
+                    >
+                        Assigned {providerLabel} (optional)
+                    </Label>
+                    <Select
+                        value={data.assigned_user_id || 'unassigned'}
+                        onValueChange={(value) =>
+                            setData(
+                                'assigned_user_id',
+                                value === 'unassigned' ? '' : value,
+                            )
+                        }
+                    >
+                        <SelectTrigger
+                            id={`sr-provider-${existingRecord?.id ?? 'new'}`}
+                            className="h-10 w-full"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="unassigned">
+                                Unassigned
+                            </SelectItem>
+                            {providers.map((member) => (
+                                <SelectItem key={member.id} value={member.id}>
+                                    {member.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {errors.assigned_user_id && (
+                        <p className="text-xs text-destructive">
+                            {errors.assigned_user_id}
+                        </p>
                     )}
+                </div>
+            </div>
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5">
-                            <Label
-                                htmlFor={`sr-title-${existingRecord?.id ?? 'new'}`}
-                            >
-                                Title
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id={`sr-title-${existingRecord?.id ?? 'new'}`}
-                                name="title"
-                                type="text"
-                                required
-                                autoComplete="off"
-                                placeholder={`${serviceRecordLabel} title…`}
-                                value={data.title}
-                                onChange={(event) => {
-                                    setTitleCustomized(true);
-                                    setData('title', event.target.value);
-                                }}
-                                className="h-10"
-                            />
-                            {errors.title && (
-                                <p className="text-xs text-destructive">
-                                    {errors.title}
-                                </p>
-                            )}
-                        </div>
+            {isDental && (
+                <DentalServiceRecordFields
+                    metadata={data.metadata}
+                    verticalConfig={verticalConfig}
+                    errors={errors as Record<string, string | undefined>}
+                    onChange={(nextMetadata, suggestedTitle) => {
+                        setData((previous) => ({
+                            ...previous,
+                            metadata: nextMetadata,
+                            title:
+                                suggestedTitle && !titleCustomized
+                                    ? suggestedTitle
+                                    : previous.title,
+                        }));
+                    }}
+                />
+            )}
 
-                        <div className="flex flex-col gap-1.5">
-                            <Label
-                                htmlFor={`sr-occurred-${existingRecord?.id ?? 'new'}`}
-                            >
-                                Date &amp; Time Occurred
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id={`sr-occurred-${existingRecord?.id ?? 'new'}`}
-                                name="occurred_at"
-                                type="datetime-local"
-                                required
-                                value={data.occurred_at}
-                                onChange={(event) =>
-                                    setData('occurred_at', event.target.value)
-                                }
-                                className="h-10"
-                            />
-                            {errors.occurred_at && (
-                                <p className="text-xs text-destructive">
-                                    {errors.occurred_at}
-                                </p>
-                            )}
-                        </div>
-                    </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`sr-title-${existingRecord?.id ?? 'new'}`}>
+                        Title
+                        <span aria-hidden="true" className="text-destructive">
+                            *
+                        </span>
+                    </Label>
+                    <Input
+                        id={`sr-title-${existingRecord?.id ?? 'new'}`}
+                        name="title"
+                        type="text"
+                        required
+                        autoComplete="off"
+                        placeholder={`${serviceRecordLabel} title…`}
+                        value={data.title}
+                        onChange={(event) => {
+                            setTitleCustomized(true);
+                            setData('title', event.target.value);
+                        }}
+                        className="h-10"
+                    />
+                    {errors.title && (
+                        <p className="text-xs text-destructive">
+                            {errors.title}
+                        </p>
+                    )}
+                </div>
 
-                    <div className="flex flex-col gap-1.5 sm:max-w-xs">
-                        <Label
-                            htmlFor={`sr-billed-${existingRecord?.id ?? 'new'}`}
-                        >
-                            Billed Amount ({currency}) (optional)
-                        </Label>
-                        <Input
-                            id={`sr-billed-${existingRecord?.id ?? 'new'}`}
-                            name="billed_amount"
-                            type="number"
-                            inputMode="decimal"
-                            step="0.01"
-                            min="0"
-                            placeholder="0.00 (unbilled / free)"
-                            value={data.billed_amount}
-                            onChange={(event) =>
-                                setData('billed_amount', event.target.value)
-                            }
-                            className="h-10 tabular-nums"
-                        />
-                        {errors.billed_amount && (
-                            <p className="text-xs text-destructive">
-                                {errors.billed_amount}
-                            </p>
-                        )}
-                    </div>
+                <div className="flex flex-col gap-1.5">
+                    <Label
+                        htmlFor={`sr-occurred-${existingRecord?.id ?? 'new'}`}
+                    >
+                        Date &amp; Time Occurred
+                        <span aria-hidden="true" className="text-destructive">
+                            *
+                        </span>
+                    </Label>
+                    <Input
+                        id={`sr-occurred-${existingRecord?.id ?? 'new'}`}
+                        name="occurred_at"
+                        type="datetime-local"
+                        required
+                        value={data.occurred_at}
+                        onChange={(event) =>
+                            setData('occurred_at', event.target.value)
+                        }
+                        className="h-10"
+                    />
+                    {errors.occurred_at && (
+                        <p className="text-xs text-destructive">
+                            {errors.occurred_at}
+                        </p>
+                    )}
+                </div>
+            </div>
 
-                    <div className="flex flex-col gap-1.5">
-                        <Label
-                            htmlFor={`sr-summary-${existingRecord?.id ?? 'new'}`}
-                        >
-                            Summary
-                        </Label>
-                        <Input
-                            id={`sr-summary-${existingRecord?.id ?? 'new'}`}
-                            name="summary"
-                            type="text"
-                            autoComplete="off"
-                            placeholder="Concise outcome or visit summary…"
-                            value={data.summary}
-                            onChange={(event) =>
-                                setData('summary', event.target.value)
-                            }
-                            className="h-10"
-                        />
-                        {errors.summary && (
-                            <p className="text-xs text-destructive">
-                                {errors.summary}
-                            </p>
-                        )}
-                    </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={`sr-billed-${existingRecord?.id ?? 'new'}`}>
+                        Billed Amount ({currency}) (optional)
+                    </Label>
+                    <Input
+                        id={`sr-billed-${existingRecord?.id ?? 'new'}`}
+                        name="billed_amount"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00 (unbilled / free)"
+                        value={data.billed_amount}
+                        onChange={(event) =>
+                            setData('billed_amount', event.target.value)
+                        }
+                        className="h-10 tabular-nums"
+                    />
+                    {errors.billed_amount && (
+                        <p className="text-xs text-destructive">
+                            {errors.billed_amount}
+                        </p>
+                    )}
+                </div>
 
-                    <div className="flex flex-col gap-1.5">
-                        <Label
-                            htmlFor={`sr-notes-${existingRecord?.id ?? 'new'}`}
-                        >
-                            Detailed Notes
-                        </Label>
-                        <textarea
-                            id={`sr-notes-${existingRecord?.id ?? 'new'}`}
-                            name="notes"
-                            rows={3}
-                            autoComplete="off"
-                            placeholder="Additional service or follow-up notes…"
-                            value={data.notes}
-                            onChange={(event) =>
-                                setData('notes', event.target.value)
-                            }
-                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        />
-                        {errors.notes && (
-                            <p className="text-xs text-destructive">
-                                {errors.notes}
-                            </p>
-                        )}
-                    </div>
+                <div className="flex flex-col gap-1.5">
+                    <Label
+                        htmlFor={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
+                    >
+                        Next follow-up (optional)
+                    </Label>
+                    <Input
+                        id={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
+                        name="next_follow_up_at"
+                        type="date"
+                        value={data.next_follow_up_at}
+                        onChange={(event) =>
+                            setData('next_follow_up_at', event.target.value)
+                        }
+                        className="h-10"
+                    />
+                    {errors.next_follow_up_at && (
+                        <p className="text-xs text-destructive">
+                            {errors.next_follow_up_at}
+                        </p>
+                    )}
+                </div>
+            </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-[200px_1fr]">
-                        <div className="flex flex-col gap-1.5">
-                            <Label
-                                htmlFor={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
-                            >
-                                Next follow-up (optional)
-                            </Label>
-                            <Input
-                                id={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
-                                name="next_follow_up_at"
-                                type="date"
-                                value={data.next_follow_up_at}
-                                onChange={(event) =>
-                                    setData(
-                                        'next_follow_up_at',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                            {errors.next_follow_up_at && (
-                                <p className="text-xs text-destructive">
-                                    {errors.next_follow_up_at}
-                                </p>
-                            )}
-                        </div>
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`sr-summary-${existingRecord?.id ?? 'new'}`}>
+                    Summary
+                </Label>
+                <Input
+                    id={`sr-summary-${existingRecord?.id ?? 'new'}`}
+                    name="summary"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Concise outcome or visit summary…"
+                    value={data.summary}
+                    onChange={(event) => setData('summary', event.target.value)}
+                    className="h-10"
+                />
+                {errors.summary && (
+                    <p className="text-xs text-destructive">{errors.summary}</p>
+                )}
+            </div>
 
-                        <div className="flex flex-col gap-1.5">
-                            <Label
-                                htmlFor={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
-                            >
-                                Follow-up note (optional)
-                            </Label>
-                            <Input
-                                id={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
-                                name="follow_up_note"
-                                type="text"
-                                maxLength={500}
-                                placeholder="e.g. Check suture healing or crown fitting"
-                                value={data.follow_up_note}
-                                onChange={(event) =>
-                                    setData(
-                                        'follow_up_note',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                            {errors.follow_up_note && (
-                                <p className="text-xs text-destructive">
-                                    {errors.follow_up_note}
-                                </p>
-                            )}
-                        </div>
-                    </div>
+            <div className="flex flex-col gap-1.5">
+                <Label
+                    htmlFor={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
+                >
+                    Follow-up note (optional)
+                </Label>
+                <Input
+                    id={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
+                    name="follow_up_note"
+                    type="text"
+                    maxLength={500}
+                    placeholder="e.g. Check suture healing or crown fitting"
+                    value={data.follow_up_note}
+                    onChange={(event) =>
+                        setData('follow_up_note', event.target.value)
+                    }
+                    className="h-10"
+                />
+                {errors.follow_up_note && (
+                    <p className="text-xs text-destructive">
+                        {errors.follow_up_note}
+                    </p>
+                )}
+            </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={onClose}
-                            disabled={processing}
-                        >
-                            Cancel
-                        </Button>
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`sr-notes-${existingRecord?.id ?? 'new'}`}>
+                    Detailed Notes
+                </Label>
+                <textarea
+                    id={`sr-notes-${existingRecord?.id ?? 'new'}`}
+                    name="notes"
+                    rows={3}
+                    autoComplete="off"
+                    placeholder="Additional service or follow-up notes…"
+                    value={data.notes}
+                    onChange={(event) => setData('notes', event.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                />
+                {errors.notes && (
+                    <p className="text-xs text-destructive">{errors.notes}</p>
+                )}
+            </div>
 
-                        <Button type="submit" disabled={processing}>
-                            {processing && (
-                                <Loader2
-                                    aria-hidden="true"
-                                    className="animate-spin"
-                                />
-                            )}
-                            <span>
-                                {processing
-                                    ? 'Saving…'
-                                    : isRevising
-                                      ? 'Save Revision'
-                                      : `Save ${serviceRecordLabel}`}
-                            </span>
-                        </Button>
-                    </div>
-                </form>
-            </CardContent>
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onClose}
+                    disabled={processing}
+                >
+                    Cancel
+                </Button>
+
+                <Button type="submit" disabled={processing}>
+                    {processing && (
+                        <Loader2 aria-hidden="true" className="animate-spin" />
+                    )}
+                    <span>
+                        {processing
+                            ? 'Saving…'
+                            : isRevising
+                              ? 'Save Revision'
+                              : `Save ${serviceRecordLabel}`}
+                    </span>
+                </Button>
+            </div>
+        </form>
+    );
+
+    if (inDialog) {
+        return formContent;
+    }
+
+    return (
+        <Card>
+            <CardContent>{formContent}</CardContent>
         </Card>
     );
 }
@@ -1313,6 +1286,19 @@ export default function ClientShow({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
+                                {!client.isArchived && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={() =>
+                                            setLoggingNewRecord(true)
+                                        }
+                                    >
+                                        <Plus aria-hidden="true" />
+                                        <span>Log {labels.serviceRecord}</span>
+                                    </Button>
+                                )}
+
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -1432,8 +1418,8 @@ export default function ClientShow({
                     </div>
                 )}
 
-                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
-                    <div className="flex flex-col gap-6">
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+                    <div className="flex flex-col gap-6 lg:col-span-2">
                         <section
                             aria-labelledby="service-records-heading"
                             className="flex flex-col gap-4"
@@ -1447,52 +1433,52 @@ export default function ClientShow({
                                     {serviceRecords.length})
                                 </h2>
 
-                                {!client.isArchived && !loggingNewRecord && (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={() =>
-                                            setLoggingNewRecord(true)
-                                        }
-                                    >
-                                        <Plus aria-hidden="true" />
-                                        <span>Log {labels.serviceRecord}</span>
-                                    </Button>
-                                )}
+                                {!client.isArchived &&
+                                    serviceRecords.length > 0 && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() =>
+                                                setLoggingNewRecord(true)
+                                            }
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            <span>
+                                                Log {labels.serviceRecord}
+                                            </span>
+                                        </Button>
+                                    )}
                             </div>
-
-                            {loggingNewRecord && !client.isArchived && (
-                                <ServiceRecordComposer
-                                    clientId={client.id}
-                                    defaultOccurredAtLocal={
-                                        defaultOccurredAtLocal
-                                    }
-                                    prefillAppointment={prefillAppointment}
-                                    serviceCatalogItems={serviceCatalogItems}
-                                    providers={providers}
-                                    providerLabel={providerLabel}
-                                    defaultProviderId={defaultProviderId}
-                                    currency={currency}
-                                    isDental={isDental}
-                                    verticalConfig={verticalConfig}
-                                    serviceRecordLabel={labels.serviceRecord}
-                                    onClose={() => setLoggingNewRecord(false)}
-                                />
-                            )}
 
                             {serviceRecords.length === 0 ? (
                                 <Card>
-                                    <CardContent className="py-6 text-center">
-                                        <p className="text-sm font-medium text-foreground">
-                                            No{' '}
-                                            {labels.serviceRecords.toLowerCase()}{' '}
-                                            logged yet
-                                        </p>
-                                        <p className="mt-1 text-xs text-muted-foreground">
-                                            {client.isArchived
-                                                ? `Restore this ${labels.client.toLowerCase()} to record a new visit.`
-                                                : `Record a completed visit using Log ${labels.serviceRecord}.`}
-                                        </p>
+                                    <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+                                        <div>
+                                            <p className="text-sm font-medium text-foreground">
+                                                No{' '}
+                                                {labels.serviceRecords.toLowerCase()}{' '}
+                                                logged yet
+                                            </p>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                {client.isArchived
+                                                    ? `Restore this ${labels.client.toLowerCase()} to record a new visit.`
+                                                    : `Record a completed visit to track billing and follow-ups.`}
+                                            </p>
+                                        </div>
+                                        {!client.isArchived && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setLoggingNewRecord(true)
+                                                }
+                                            >
+                                                <Plus aria-hidden="true" />
+                                                <span>
+                                                    Log {labels.serviceRecord}
+                                                </span>
+                                            </Button>
+                                        )}
                                     </CardContent>
                                 </Card>
                             ) : (
@@ -1563,243 +1549,347 @@ export default function ClientShow({
                                 />
                             </CardContent>
                         </Card>
+                    </div>
+
+                    <aside
+                        aria-labelledby="signed-intakes-heading"
+                        className="flex flex-col gap-6 lg:col-span-1"
+                    >
+                        <div className="flex flex-col gap-4">
+                            <h2
+                                id="signed-intakes-heading"
+                                className="text-lg font-semibold tracking-tight text-foreground"
+                            >
+                                Signed Intakes ({intakeSubmissions.length})
+                            </h2>
+
+                            {!client.isArchived &&
+                                unlinkedSubmissions.length > 0 && (
+                                    <Card className="py-4">
+                                        <CardContent className="px-4">
+                                            <form
+                                                onSubmit={handleAttachWalkIn}
+                                                className="flex flex-col gap-2.5"
+                                            >
+                                                <Label
+                                                    htmlFor="attach-walkin-select"
+                                                    className="flex items-center gap-1.5 text-xs"
+                                                >
+                                                    <Link2
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
+                                                    <span>
+                                                        Attach Waiting Walk-In
+                                                        Intake
+                                                    </span>
+                                                </Label>
+
+                                                <select
+                                                    id="attach-walkin-select"
+                                                    value={selectedUnlinkedId}
+                                                    onChange={(event) =>
+                                                        setSelectedUnlinkedId(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                >
+                                                    <option value="">
+                                                        Select unlinked
+                                                        response…
+                                                    </option>
+                                                    {unlinkedSubmissions.map(
+                                                        (item) => (
+                                                            <option
+                                                                key={item.id}
+                                                                value={item.id}
+                                                            >
+                                                                {item
+                                                                    .suggestedClient
+                                                                    .displayName ||
+                                                                    item.signerName ||
+                                                                    'Walk-in'}
+                                                                {item
+                                                                    .suggestedClient
+                                                                    .phone
+                                                                    ? ` (${item.suggestedClient.phone})`
+                                                                    : ''}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </select>
+
+                                                <Button
+                                                    type="submit"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={
+                                                        linkingWalkIn ||
+                                                        selectedUnlinkedId ===
+                                                            ''
+                                                    }
+                                                >
+                                                    {linkingWalkIn
+                                                        ? 'Linking…'
+                                                        : `Link to ${client.displayName}`}
+                                                </Button>
+                                            </form>
+                                        </CardContent>
+                                    </Card>
+                                )}
+
+                            {intakeSubmissions.length === 0 ? (
+                                <Card>
+                                    <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+                                        <div>
+                                            <p className="text-sm font-medium text-foreground">
+                                                No linked intake forms
+                                            </p>
+                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                Responses linked to this{' '}
+                                                {labels.client.toLowerCase()}{' '}
+                                                appear here with their immutable
+                                                consent snapshot.
+                                            </p>
+                                        </div>
+                                        {publicIntakeUrl &&
+                                            publicIntakeQrSvg && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        setQrOpen(true)
+                                                    }
+                                                >
+                                                    <QrCode aria-hidden="true" />
+                                                    <span>Show Intake QR</span>
+                                                </Button>
+                                            )}
+                                    </CardContent>
+                                </Card>
+                            ) : (
+                                <div className="flex flex-col gap-3">
+                                    {intakeSubmissions.map((submission) => (
+                                        <Card
+                                            key={submission.id}
+                                            className="py-4"
+                                        >
+                                            <CardContent className="flex flex-col gap-3 px-4">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <div>
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <h3 className="text-sm font-semibold text-foreground">
+                                                                {
+                                                                    submission.formName
+                                                                }
+                                                            </h3>
+                                                            {submission.versionNumber && (
+                                                                <Badge
+                                                                    variant="info"
+                                                                    className="tabular-nums"
+                                                                >
+                                                                    v
+                                                                    {
+                                                                        submission.versionNumber
+                                                                    }
+                                                                </Badge>
+                                                            )}
+                                                        </div>
+
+                                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                                            Submitted{' '}
+                                                            <FormattedTimestamp
+                                                                iso={
+                                                                    submission.submittedAt
+                                                                }
+                                                                className="tabular-nums"
+                                                            />
+                                                        </p>
+                                                    </div>
+
+                                                    <ShieldCheck
+                                                        aria-hidden="true"
+                                                        className="size-4 shrink-0 text-muted-foreground"
+                                                    />
+                                                </div>
+
+                                                {submission.signerName && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        Signed by{' '}
+                                                        <strong className="font-medium text-foreground">
+                                                            {
+                                                                submission.signerName
+                                                            }
+                                                        </strong>
+                                                        {submission.signerRelationship
+                                                            ? ` (${submission.signerRelationship})`
+                                                            : ''}
+                                                    </p>
+                                                )}
+
+                                                {submission.hasSignatureImage &&
+                                                !failedSignatures[
+                                                    submission.id
+                                                ] ? (
+                                                    <div className="overflow-hidden rounded-md border bg-white p-2.5">
+                                                        <img
+                                                            src={showSignature.url(
+                                                                submission.id,
+                                                            )}
+                                                            alt={`Signature of ${submission.signerName ?? client.displayName}`}
+                                                            width={320}
+                                                            height={96}
+                                                            loading="lazy"
+                                                            onError={() =>
+                                                                setFailedSignatures(
+                                                                    (
+                                                                        previous,
+                                                                    ) => ({
+                                                                        ...previous,
+                                                                        [submission.id]: true,
+                                                                    }),
+                                                                )
+                                                            }
+                                                            className="max-h-20 w-auto object-contain"
+                                                        />
+                                                    </div>
+                                                ) : submission.hasSignatureRecord ? (
+                                                    <div className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs font-medium text-foreground">
+                                                        <FileCheck2
+                                                            aria-hidden="true"
+                                                            className="size-3.5"
+                                                        />
+                                                        <span>
+                                                            Signed waiver on
+                                                            file
+                                                        </span>
+                                                    </div>
+                                                ) : null}
+
+                                                <div className="flex flex-col gap-2">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="w-full"
+                                                        onClick={() =>
+                                                            setActiveSubmission(
+                                                                submission,
+                                                            )
+                                                        }
+                                                    >
+                                                        View Snapshot &amp;
+                                                        Signature
+                                                    </Button>
+
+                                                    <Button
+                                                        asChild
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="w-full"
+                                                    >
+                                                        <Link
+                                                            href={printIntakeSubmission.url(
+                                                                submission.id,
+                                                            )}
+                                                        >
+                                                            <Printer aria-hidden="true" />
+                                                            <span>
+                                                                Print / Save PDF
+                                                            </span>
+                                                        </Link>
+                                                    </Button>
+                                                </div>
+                                            </CardContent>
+                                        </Card>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
 
                         <ClientAttachmentsCard
                             clientId={client.id}
                             attachments={attachments}
                         />
-                    </div>
 
-                    <aside
-                        aria-labelledby="signed-intakes-heading"
-                        className="flex flex-col gap-4"
-                    >
-                        <h2
-                            id="signed-intakes-heading"
-                            className="text-lg font-semibold tracking-tight text-foreground"
-                        >
-                            Signed Intakes ({intakeSubmissions.length})
-                        </h2>
-
-                        {!client.isArchived &&
-                            unlinkedSubmissions.length > 0 && (
-                                <Card className="py-4">
-                                    <CardContent className="px-4">
-                                        <form
-                                            onSubmit={handleAttachWalkIn}
-                                            className="flex flex-col gap-2.5"
-                                        >
-                                            <Label
-                                                htmlFor="attach-walkin-select"
-                                                className="flex items-center gap-1.5 text-xs"
-                                            >
-                                                <Link2
-                                                    aria-hidden="true"
-                                                    className="size-3.5"
-                                                />
-                                                <span>
-                                                    Attach Waiting Walk-In
-                                                    Intake
-                                                </span>
-                                            </Label>
-
-                                            <select
-                                                id="attach-walkin-select"
-                                                value={selectedUnlinkedId}
-                                                onChange={(event) =>
-                                                    setSelectedUnlinkedId(
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                            >
-                                                <option value="">
-                                                    Select unlinked response…
-                                                </option>
-                                                {unlinkedSubmissions.map(
-                                                    (item) => (
-                                                        <option
-                                                            key={item.id}
-                                                            value={item.id}
-                                                        >
-                                                            {item
-                                                                .suggestedClient
-                                                                .displayName ||
-                                                                item.signerName ||
-                                                                'Walk-in'}
-                                                            {item
-                                                                .suggestedClient
-                                                                .phone
-                                                                ? ` (${item.suggestedClient.phone})`
-                                                                : ''}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-
-                                            <Button
-                                                type="submit"
-                                                variant="outline"
-                                                size="sm"
-                                                disabled={
-                                                    linkingWalkIn ||
-                                                    selectedUnlinkedId === ''
-                                                }
-                                            >
-                                                {linkingWalkIn
-                                                    ? 'Linking…'
-                                                    : `Link to ${client.displayName}`}
-                                            </Button>
-                                        </form>
-                                    </CardContent>
-                                </Card>
-                            )}
-
-                        {intakeSubmissions.length === 0 ? (
+                        {(client.email || client.createdAt) && (
                             <Card>
-                                <CardContent className="py-6 text-center">
-                                    <p className="text-sm font-medium text-foreground">
-                                        No linked intake forms
-                                    </p>
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                        Responses linked to this{' '}
-                                        {labels.client.toLowerCase()} appear
-                                        here with their immutable consent
-                                        snapshot.
-                                    </p>
+                                <CardHeader className="pb-3">
+                                    <CardTitle className="text-base">
+                                        {labels.client} Details
+                                    </CardTitle>
+                                </CardHeader>
+                                <CardContent className="flex flex-col gap-3 text-sm">
+                                    {client.email && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-xs text-muted-foreground">
+                                                Email
+                                            </span>
+                                            <a
+                                                href={`mailto:${client.email}`}
+                                                className="truncate font-medium text-foreground hover:underline"
+                                            >
+                                                {client.email}
+                                            </a>
+                                        </div>
+                                    )}
+                                    {client.createdAt && (
+                                        <div className="flex flex-col gap-0.5">
+                                            <span className="text-xs text-muted-foreground">
+                                                {labels.client} since
+                                            </span>
+                                            <span className="font-medium text-foreground tabular-nums">
+                                                <FormattedTimestamp
+                                                    iso={client.createdAt}
+                                                />
+                                            </span>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
-                        ) : (
-                            <div className="flex flex-col gap-3">
-                                {intakeSubmissions.map((submission) => (
-                                    <Card key={submission.id} className="py-4">
-                                        <CardContent className="flex flex-col gap-3 px-4">
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div>
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        <h3 className="text-sm font-semibold text-foreground">
-                                                            {
-                                                                submission.formName
-                                                            }
-                                                        </h3>
-                                                        {submission.versionNumber && (
-                                                            <Badge
-                                                                variant="info"
-                                                                className="tabular-nums"
-                                                            >
-                                                                v
-                                                                {
-                                                                    submission.versionNumber
-                                                                }
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-
-                                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                                        Submitted{' '}
-                                                        <FormattedTimestamp
-                                                            iso={
-                                                                submission.submittedAt
-                                                            }
-                                                            className="tabular-nums"
-                                                        />
-                                                    </p>
-                                                </div>
-
-                                                <ShieldCheck
-                                                    aria-hidden="true"
-                                                    className="size-4 shrink-0 text-muted-foreground"
-                                                />
-                                            </div>
-
-                                            {submission.signerName && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    Signed by{' '}
-                                                    <strong className="font-medium text-foreground">
-                                                        {submission.signerName}
-                                                    </strong>
-                                                    {submission.signerRelationship
-                                                        ? ` (${submission.signerRelationship})`
-                                                        : ''}
-                                                </p>
-                                            )}
-
-                                            {submission.hasSignatureImage &&
-                                            !failedSignatures[submission.id] ? (
-                                                <div className="overflow-hidden rounded-md border bg-white p-2.5">
-                                                    <img
-                                                        src={showSignature.url(
-                                                            submission.id,
-                                                        )}
-                                                        alt={`Signature of ${submission.signerName ?? client.displayName}`}
-                                                        width={320}
-                                                        height={96}
-                                                        loading="lazy"
-                                                        onError={() =>
-                                                            setFailedSignatures(
-                                                                (previous) => ({
-                                                                    ...previous,
-                                                                    [submission.id]: true,
-                                                                }),
-                                                            )
-                                                        }
-                                                        className="max-h-20 w-auto object-contain"
-                                                    />
-                                                </div>
-                                            ) : submission.hasSignatureRecord ? (
-                                                <div className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs font-medium text-foreground">
-                                                    <FileCheck2
-                                                        aria-hidden="true"
-                                                        className="size-3.5"
-                                                    />
-                                                    <span>
-                                                        Signed waiver on file
-                                                    </span>
-                                                </div>
-                                            ) : null}
-
-                                            <div className="flex flex-col gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="w-full"
-                                                    onClick={() =>
-                                                        setActiveSubmission(
-                                                            submission,
-                                                        )
-                                                    }
-                                                >
-                                                    View Snapshot &amp;
-                                                    Signature
-                                                </Button>
-
-                                                <Button
-                                                    asChild
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    className="w-full"
-                                                >
-                                                    <Link
-                                                        href={printIntakeSubmission.url(
-                                                            submission.id,
-                                                        )}
-                                                    >
-                                                        <Printer aria-hidden="true" />
-                                                        <span>
-                                                            Print / Save PDF
-                                                        </span>
-                                                    </Link>
-                                                </Button>
-                                            </div>
-                                        </CardContent>
-                                    </Card>
-                                ))}
-                            </div>
                         )}
                     </aside>
                 </div>
             </div>
+
+            {!client.isArchived && (
+                <Dialog
+                    open={loggingNewRecord}
+                    onOpenChange={setLoggingNewRecord}
+                >
+                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                        <DialogHeader>
+                            <DialogTitle>
+                                Log {labels.serviceRecord}
+                            </DialogTitle>
+                            <DialogDescription>
+                                Record a completed visit for{' '}
+                                <span className="font-medium text-foreground">
+                                    {client.displayName}
+                                </span>
+                                .
+                            </DialogDescription>
+                        </DialogHeader>
+                        <ServiceRecordComposer
+                            clientId={client.id}
+                            defaultOccurredAtLocal={defaultOccurredAtLocal}
+                            prefillAppointment={prefillAppointment}
+                            serviceCatalogItems={serviceCatalogItems}
+                            providers={providers}
+                            providerLabel={providerLabel}
+                            defaultProviderId={defaultProviderId}
+                            currency={currency}
+                            isDental={isDental}
+                            verticalConfig={verticalConfig}
+                            serviceRecordLabel={labels.serviceRecord}
+                            inDialog
+                            onClose={() => setLoggingNewRecord(false)}
+                        />
+                    </DialogContent>
+                </Dialog>
+            )}
 
             <ClientFormDialog
                 open={editOpen}
