@@ -23,7 +23,7 @@ class LinkAppointmentClientRequest extends FormRequest
         $organization = app(WorkspaceOrganization::class)->model();
 
         return [
-            'mode' => ['required', Rule::in(['existing', 'create'])],
+            'mode' => ['required', Rule::in(['existing', 'create', 'check_in'])],
             'client_id' => [
                 'required_if:mode,existing',
                 'nullable',
@@ -33,6 +33,17 @@ class LinkAppointmentClientRequest extends FormRequest
                     ? Rule::exists('clients', 'id')
                         ->where('organization_id', $organization->id)
                         ->whereNull('archived_at')
+                    : 'prohibited',
+            ],
+            'intake_submission_id' => [
+                'required_if:mode,check_in',
+                'nullable',
+                'string',
+                'ulid',
+                $organization !== null
+                    ? Rule::exists('intake_submissions', 'id')
+                        ->where('organization_id', $organization->id)
+                        ->whereNull('client_id')
                     : 'prohibited',
             ],
             'display_name' => ['required_if:mode,create', 'nullable', 'string', 'max:255'],

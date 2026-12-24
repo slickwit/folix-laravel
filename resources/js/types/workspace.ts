@@ -225,6 +225,10 @@ export type PaymentServiceRecordOption = {
     occurredAt: string;
     defaultPriceFormatted?: string | null;
     suggestedAmountFormatted?: string | null;
+    billedAmountMinor?: number;
+    confirmedPaidMinor?: number;
+    pendingAmountMinor?: number;
+    balanceDueMinor?: number;
 };
 
 export type PaymentClientOption = {
@@ -241,6 +245,8 @@ export type PaymentItem = {
     clientName: string | null;
     serviceRecordId: string | null;
     serviceRecordTitle: string | null;
+    serviceRecordBilledMinor?: number | null;
+    serviceRecordConfirmedPaidMinor?: number | null;
     amountMinor: number;
     amountFormatted: string;
     currency: string;

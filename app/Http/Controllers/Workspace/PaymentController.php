@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\ConfirmPaymentRequest;
 use App\Http\Requests\Workspace\ReplacePaymentRequest;
 use App\Http\Requests\Workspace\StorePaymentRequest;
+use App\Http\Requests\Workspace\UpdatePaymentRequest;
 use App\Http\Requests\Workspace\VoidPaymentRequest;
 use App\Models\Payment;
 use App\Models\User;
@@ -124,7 +125,12 @@ class PaymentController extends Controller
             ->first();
 
         $paginator = (clone $filteredQuery)
-            ->with(['client:id,display_name', 'serviceRecord:id,title'])
+            ->with([
+                'client:id,display_name',
+                'serviceRecord' => static fn ($q) => $q
+                    ->select(['id', 'title', 'billed_amount_minor'])
+                    ->withSum(['payments as confirmed_paid_minor' => static fn ($p) => $p->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor'),
+            ])
             ->orderByRaw('COALESCE(paid_at, created_at) desc')
             ->orderByDesc('id')
             ->paginate($perPage)
@@ -200,6 +206,62 @@ class PaymentController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => 'Payment recorded.',
+        ]);
+
+        return back();
+    }
+
+    public function update(
+        UpdatePaymentRequest $request,
+        WorkspaceOrganization $workspace,
+        Payment $payment,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $attributes = $request->updatedAttributes($organization, $payment);
+
+        $before = [
+            'amount_minor' => $payment->amount_minor,
+            'method' => $payment->method,
+            'payer_type' => $payment->payer_type,
+            'payer_name' => $payment->payer_name,
+            'provider_reference' => $payment->provider_reference,
+            'paid_at' => $payment->paid_at?->toIso8601String(),
+        ];
+
+        $payment->forceFill($attributes)->save();
+
+        $after = [
+            'amount_minor' => $payment->amount_minor,
+            'method' => $payment->method,
+            'payer_type' => $payment->payer_type,
+            'payer_name' => $payment->payer_name,
+            'provider_reference' => $payment->provider_reference,
+            'paid_at' => $payment->paid_at?->toIso8601String(),
+        ];
+
+        $changes = [];
+        foreach ($after as $key => $newValue) {
+            if ($before[$key] !== $newValue) {
+                $changes[$key] = [
+                    'old' => $before[$key],
+                    'new' => $newValue,
+                ];
+            }
+        }
+
+        AuditLog::record(
+            'payments',
+            'updated',
+            "Updated pending {$payment->method} payment.",
+            $payment,
+            [
+                'changes' => $changes,
+            ],
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Pending payment updated.',
         ]);
 
         return back();

@@ -36,7 +36,10 @@ import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { IntakeQrDialog } from '@/components/workspace/intake-qr-dialog';
-import { IntakeSubmissionDrawer } from '@/components/workspace/intake-submission-drawer';
+import {
+    IntakeSubmissionDrawer,
+    type UnlinkedAppointmentOption,
+} from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
@@ -71,6 +74,7 @@ type CheckInsIndexProps = {
     publicIntakeUrl: string | null;
     publicIntakeQrSvg: string | null;
     publicIntakeFormName: string | null;
+    todaysUnlinkedAppointments?: UnlinkedAppointmentOption[];
 };
 
 export default function CheckInsIndex({
@@ -82,6 +86,7 @@ export default function CheckInsIndex({
     publicIntakeUrl,
     publicIntakeQrSvg,
     publicIntakeFormName,
+    todaysUnlinkedAppointments = [],
 }: CheckInsIndexProps) {
     const { labels, permissions } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
@@ -706,6 +711,7 @@ export default function CheckInsIndex({
                         setActiveSubmission(null);
                     }
                 }}
+                todaysUnlinkedAppointments={todaysUnlinkedAppointments}
                 onCreateAndLink={(submission) => {
                     setPrefillSubmission(submission);
                     setCreateClientOpen(true);
@@ -717,6 +723,7 @@ export default function CheckInsIndex({
                 onOpenChange={setCreateClientOpen}
                 fromSubmission={prefillSubmission}
                 stayOnCheckIns
+                todaysUnlinkedAppointments={todaysUnlinkedAppointments}
             />
 
             {publicIntakeUrl && publicIntakeQrSvg && (

@@ -37,6 +37,14 @@ class UpsertClientRequest extends FormRequest
                 Rule::exists('intake_submissions', 'id')->where('organization_id', $organization->id),
             ],
             'add_to_queue' => ['nullable', 'boolean'],
+            'appointment_id' => [
+                'nullable',
+                'string',
+                'ulid',
+                Rule::exists('appointments', 'id')
+                    ->where('organization_id', $organization->id)
+                    ->whereNull('client_id'),
+            ],
             'stay_on_check_ins' => ['nullable', 'boolean'],
         ];
     }

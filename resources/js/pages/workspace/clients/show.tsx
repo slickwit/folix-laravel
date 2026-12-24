@@ -1,5 +1,6 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
 import {
+    AlertTriangle,
     Archive,
     ArchiveRestore,
     ArrowLeft,
@@ -16,6 +17,7 @@ import {
     Phone,
     Plus,
     Printer,
+    QrCode,
     ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -58,6 +60,7 @@ import { ClientAttachmentsCard } from '@/components/workspace/client-attachments
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
+import { IntakeQrDialog } from '@/components/workspace/intake-qr-dialog';
 import { IntakeSubmissionDrawer } from '@/components/workspace/intake-submission-drawer';
 import { PaymentFormDialog } from '@/components/workspace/payment-form-dialog';
 import { PaymentLedgerList } from '@/components/workspace/payment-ledger-list';
@@ -80,7 +83,10 @@ import type {
 } from '@/types';
 
 type ClientShowProps = {
-    client: ClientDetail;
+    client: ClientDetail & { hasSignedIntake?: boolean };
+    publicIntakeUrl?: string | null;
+    publicIntakeQrSvg?: string | null;
+    publicIntakeFormName?: string | null;
     serviceRecords: ServiceRecordItem[];
     serviceCatalogItems: ServiceCatalogItem[];
     balanceSummary?: {
@@ -1009,9 +1015,13 @@ export default function ClientShow({
     defaultOccurredAtLocal,
     defaultPaidAtLocal,
     prefillAppointment = null,
+    publicIntakeUrl = null,
+    publicIntakeQrSvg = null,
+    publicIntakeFormName = null,
 }: ClientShowProps) {
     const { organization, permissions, labels } = useWorkspaceOrganization();
     const isDental = organization?.presetKey === 'dental';
+    const [qrOpen, setQrOpen] = useState(false);
     const verticalConfig = organization?.verticalConfig ?? null;
 
     const [editOpen, setEditOpen] = useState(false);
@@ -1035,6 +1045,9 @@ export default function ClientShow({
     ] = useState('');
     const [confirmingPayment, setConfirmingPayment] =
         useState<PaymentItem | null>(null);
+    const [editingPayment, setEditingPayment] = useState<PaymentItem | null>(
+        null,
+    );
     const [replacingPayment, setReplacingPayment] =
         useState<PaymentItem | null>(null);
     const [voidingPayment, setVoidingPayment] = useState<PaymentItem | null>(
@@ -1065,6 +1078,10 @@ export default function ClientShow({
                 defaultPriceFormatted: record.defaultPriceFormatted ?? null,
                 suggestedAmountFormatted:
                     record.suggestedPaymentFormatted ?? null,
+                billedAmountMinor: record.billedAmountMinor ?? 0,
+                confirmedPaidMinor: record.confirmedPaidMinor ?? 0,
+                pendingAmountMinor: record.pendingAmountMinor ?? 0,
+                balanceDueMinor: record.balanceDueMinor ?? 0,
             })),
         [serviceRecords],
     );
@@ -1247,6 +1264,33 @@ export default function ClientShow({
                     </CardContent>
                 </Card>
 
+                {client.hasSignedIntake === false && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-status-warning px-4 py-3 text-sm text-status-warning-foreground">
+                        <div className="flex items-center gap-2.5">
+                            <AlertTriangle
+                                aria-hidden="true"
+                                className="size-4 shrink-0"
+                            />
+                            <span className="font-medium">
+                                No signed intake / consent form on file.
+                            </span>
+                        </div>
+
+                        {publicIntakeUrl && publicIntakeQrSvg && (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setQrOpen(true)}
+                                className="bg-background text-foreground"
+                            >
+                                <QrCode aria-hidden="true" />
+                                <span>Show Intake QR</span>
+                            </Button>
+                        )}
+                    </div>
+                )}
+
                 {balanceSummary && (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <Card className="py-3.5">
@@ -1421,6 +1465,7 @@ export default function ClientShow({
                                     payments={payments}
                                     emptyMessage={`No payments recorded for this ${labels.client.toLowerCase()} yet.`}
                                     onConfirm={setConfirmingPayment}
+                                    onEdit={setEditingPayment}
                                     onReplace={setReplacingPayment}
                                     onVoid={setVoidingPayment}
                                 />
@@ -1681,13 +1726,15 @@ export default function ClientShow({
             />
 
             <PaymentFormDialog
-                open={recordPaymentOpen}
+                open={recordPaymentOpen || editingPayment !== null}
                 onOpenChange={(nextOpen) => {
                     setRecordPaymentOpen(nextOpen);
                     if (!nextOpen) {
                         setInitialPaymentServiceRecordId('');
+                        setEditingPayment(null);
                     }
                 }}
+                editingPayment={editingPayment}
                 currency={currency}
                 defaultPaidAtLocal={defaultPaidAtLocal}
                 initialServiceRecordId={initialPaymentServiceRecordId}
@@ -1700,6 +1747,7 @@ export default function ClientShow({
 
             <ConfirmPaymentDialog
                 payment={confirmingPayment}
+                serviceRecords={paymentServiceRecordOptions}
                 defaultPaidAtLocal={defaultPaidAtLocal}
                 onOpenChange={(nextOpen) => {
                     if (!nextOpen) {
@@ -1764,6 +1812,16 @@ export default function ClientShow({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {publicIntakeUrl && publicIntakeQrSvg && (
+                <IntakeQrDialog
+                    open={qrOpen}
+                    onOpenChange={setQrOpen}
+                    url={publicIntakeUrl}
+                    qrSvg={publicIntakeQrSvg}
+                    formName={publicIntakeFormName}
+                />
+            )}
         </>
     );
 }

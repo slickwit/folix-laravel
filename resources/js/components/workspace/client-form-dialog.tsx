@@ -18,6 +18,14 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import type { UnlinkedAppointmentOption } from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 import type { ClientDetail, IntakeSubmissionItem, MetadataMap } from '@/types';
@@ -28,6 +36,7 @@ type ClientFormDialogProps = {
     client?: ClientDetail | null;
     fromSubmission?: IntakeSubmissionItem | null;
     stayOnCheckIns?: boolean;
+    todaysUnlinkedAppointments?: UnlinkedAppointmentOption[];
 };
 
 type ClientFormValues = {
@@ -37,6 +46,7 @@ type ClientFormValues = {
     metadata: MetadataMap | null;
     link_submission_id: string;
     add_to_queue: boolean;
+    appointment_id: string;
     stay_on_check_ins: boolean;
 };
 
@@ -46,6 +56,7 @@ export function ClientFormDialog({
     client = null,
     fromSubmission = null,
     stayOnCheckIns = false,
+    todaysUnlinkedAppointments = [],
 }: ClientFormDialogProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const isEditing = client !== null;
@@ -59,6 +70,7 @@ export function ClientFormDialog({
             metadata: null,
             link_submission_id: '',
             add_to_queue: false,
+            appointment_id: '',
             stay_on_check_ins: stayOnCheckIns,
         });
 
@@ -77,12 +89,41 @@ export function ClientFormDialog({
                 metadata: client.metadata,
                 link_submission_id: '',
                 add_to_queue: false,
+                appointment_id: '',
                 stay_on_check_ins: false,
             });
             return;
         }
 
         if (fromSubmission) {
+            const subDigits = (
+                fromSubmission.suggestedClient.phone ?? ''
+            ).replace(/\D+/g, '');
+            const subName = (
+                fromSubmission.suggestedClient.displayName ||
+                fromSubmission.signerName ||
+                ''
+            )
+                .trim()
+                .toLowerCase();
+            const matchedAppt = todaysUnlinkedAppointments.find((appt) => {
+                const apptDigits = (appt.clientPhone ?? '').replace(/\D+/g, '');
+                if (
+                    subDigits.length >= 7 &&
+                    apptDigits.length >= 7 &&
+                    subDigits.slice(-7) === apptDigits.slice(-7)
+                ) {
+                    return true;
+                }
+                const apptName = appt.clientName.trim().toLowerCase();
+
+                return (
+                    subName.length >= 3 &&
+                    apptName.length >= 3 &&
+                    (apptName.includes(subName) || subName.includes(apptName))
+                );
+            });
+
             setData({
                 display_name: fromSubmission.suggestedClient.displayName,
                 phone: formatPhPhoneDisplay(
@@ -92,6 +133,7 @@ export function ClientFormDialog({
                 metadata: fromSubmission.suggestedClient.metadata,
                 link_submission_id: fromSubmission.id,
                 add_to_queue: false,
+                appointment_id: matchedAppt?.id ?? '',
                 stay_on_check_ins: stayOnCheckIns,
             });
             return;
@@ -104,6 +146,7 @@ export function ClientFormDialog({
             metadata: null,
             link_submission_id: '',
             add_to_queue: false,
+            appointment_id: '',
             stay_on_check_ins: stayOnCheckIns,
         });
     }, [open, client, fromSubmission, stayOnCheckIns, clearErrors, setData]);
@@ -246,17 +289,74 @@ export function ClientFormDialog({
                         />
                     )}
 
-                    {fromSubmission && permissions.manageAppointments && (
-                        <label className="flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-foreground">
-                            <Checkbox
-                                checked={data.add_to_queue}
-                                onCheckedChange={(checked) =>
-                                    setData('add_to_queue', checked === true)
-                                }
-                            />
-                            <span>Add to Today&apos;s Queue (Walk-In)</span>
-                        </label>
-                    )}
+                    {fromSubmission &&
+                        permissions.manageAppointments &&
+                        todaysUnlinkedAppointments.length > 0 && (
+                            <div className="flex flex-col gap-1.5">
+                                <Label
+                                    htmlFor="client-form-link-appointment"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Link to today&apos;s walk-in appointment
+                                    (optional)
+                                </Label>
+                                <Select
+                                    value={data.appointment_id || 'none'}
+                                    onValueChange={(value) => {
+                                        const nextId =
+                                            value === 'none' ? '' : value;
+                                        setData((prev) => ({
+                                            ...prev,
+                                            appointment_id: nextId,
+                                            add_to_queue:
+                                                nextId !== ''
+                                                    ? false
+                                                    : prev.add_to_queue,
+                                        }));
+                                    }}
+                                >
+                                    <SelectTrigger
+                                        id="client-form-link-appointment"
+                                        className="h-9 text-xs"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">
+                                            Don&apos;t link an appointment
+                                        </SelectItem>
+                                        {todaysUnlinkedAppointments.map(
+                                            (appt) => (
+                                                <SelectItem
+                                                    key={appt.id}
+                                                    value={appt.id}
+                                                >
+                                                    {appt.clientName} (
+                                                    {appt.startTimeLocal})
+                                                </SelectItem>
+                                            ),
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                    {fromSubmission &&
+                        permissions.manageAppointments &&
+                        data.appointment_id === '' && (
+                            <label className="flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-foreground">
+                                <Checkbox
+                                    checked={data.add_to_queue}
+                                    onCheckedChange={(checked) =>
+                                        setData(
+                                            'add_to_queue',
+                                            checked === true,
+                                        )
+                                    }
+                                />
+                                <span>Add to Today&apos;s Queue (Walk-In)</span>
+                            </label>
+                        )}
 
                     <DialogFooter className="gap-2 pt-2">
                         <Button

@@ -41,6 +41,14 @@ class IntakeSubmissionClientLinkController extends Controller
                 Rule::exists('clients', 'id')->where('organization_id', $organization->id),
             ],
             'add_to_queue' => ['nullable', 'boolean'],
+            'appointment_id' => [
+                'nullable',
+                'string',
+                'ulid',
+                Rule::exists('appointments', 'id')
+                    ->where('organization_id', $organization->id)
+                    ->whereNull('client_id'),
+            ],
         ], [
             'client_id.required' => "Select an active {$labels['client']} to link this response.",
         ]);
@@ -54,14 +62,39 @@ class IntakeSubmissionClientLinkController extends Controller
             ]);
         }
 
-        $addToQueue = (bool) ($validated['add_to_queue'] ?? false)
-            && $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $canManageAppointments = $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $appointmentId = is_string($validated['appointment_id'] ?? null) && $validated['appointment_id'] !== ''
+            ? $validated['appointment_id']
+            : null;
+        $addToQueue = (bool) ($validated['add_to_queue'] ?? false) && $canManageAppointments;
         $timezone = $organization->timezone ?: 'Asia/Manila';
 
-        DB::transaction(function () use ($intakeSubmission, $client, $actor, $addToQueue, $timezone): void {
+        DB::transaction(function () use ($intakeSubmission, $client, $actor, $addToQueue, $appointmentId, $canManageAppointments, $timezone): void {
             $intakeSubmission->linkClient($client, $actor);
 
-            if ($addToQueue) {
+            if ($appointmentId !== null && $canManageAppointments) {
+                $appointment = Appointment::query()
+                    ->whereNull('client_id')
+                    ->findOrFail($appointmentId);
+
+                $appointment->forceFill([
+                    'client_id' => $client->id,
+                    'client_name' => $client->display_name,
+                    'client_phone' => $client->phone,
+                ])->save();
+
+                AuditLog::record(
+                    'services',
+                    'appointment_client_linked',
+                    "Linked appointment {$appointment->title} to {$client->display_name}.",
+                    $appointment,
+                    [
+                        'client_id' => $client->id,
+                        'intake_submission_id' => $intakeSubmission->id,
+                    ],
+                    causer: $actor,
+                );
+            } elseif ($addToQueue) {
                 $nowUtc = CarbonImmutable::now($timezone)->utc();
                 $appointment = Appointment::query()->create([
                     'client_id' => $client->id,

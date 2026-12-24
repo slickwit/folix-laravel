@@ -7,9 +7,11 @@ use App\Http\Requests\Workspace\LinkAppointmentClientRequest;
 use App\Http\Requests\Workspace\UpsertAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\IntakeSubmission;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
 use App\Support\AuditLog;
+use App\Support\IntakeSubmissionPresenter;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -27,7 +29,7 @@ class AppointmentController extends Controller
     /**
      * @var list<string>
      */
-    private const VIEWS = ['day', 'week'];
+    private const VIEWS = ['day', 'week', 'all'];
 
     public function index(Request $request, WorkspaceOrganization $workspace): Response
     {
@@ -52,7 +54,13 @@ class AppointmentController extends Controller
         $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
             ?? $nowLocal->startOfDay();
 
-        if ($view === 'week') {
+        if ($view === 'all') {
+            $periodStartLocal = $nowLocal->startOfDay();
+            $periodEndLocal = null;
+            $prevDate = $todayDateLocal;
+            $nextDate = $todayDateLocal;
+            $periodLabel = 'All from '.$nowLocal->format('M j, Y');
+        } elseif ($view === 'week') {
             $periodStartLocal = $anchorLocal->startOfWeek();
             $periodEndLocal = $anchorLocal->endOfWeek();
             $prevDate = $anchorLocal->subWeek()->format('Y-m-d');
@@ -70,8 +78,13 @@ class AppointmentController extends Controller
         $bookingType = is_string($validated['booking_type'] ?? null) ? $validated['booking_type'] : 'all';
         $search = trim((string) ($validated['search'] ?? ''));
 
-        $query = Appointment::query()
-            ->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+        $query = Appointment::query();
+
+        if ($periodEndLocal !== null) {
+            $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+        } else {
+            $query->where('scheduled_start_at', '>=', $periodStartLocal->utc());
+        }
 
         if ($status !== 'all') {
             $query->where('status', $status);
@@ -93,6 +106,11 @@ class AppointmentController extends Controller
         }
 
         $appointments = $query
+            ->with([
+                'client' => static fn ($clientQuery) => $clientQuery
+                    ->select(['id', 'display_name'])
+                    ->withExists(['intakeSubmissions as has_signed_intake']),
+            ])
             ->orderBy('scheduled_start_at')
             ->orderBy('id')
             ->get()
@@ -103,6 +121,9 @@ class AppointmentController extends Controller
                 return [
                     'id' => $appointment->id,
                     'clientId' => $appointment->client_id,
+                    'clientHasSignedIntake' => $appointment->relationLoaded('client') && $appointment->client !== null
+                        ? (bool) $appointment->client->getAttribute('has_signed_intake')
+                        : false,
                     'serviceCatalogItemId' => $appointment->service_catalog_item_id,
                     'serviceRecordId' => $appointment->service_record_id,
                     'clientName' => $appointment->client_name,
@@ -145,6 +166,32 @@ class AppointmentController extends Controller
             ->values()
             ->all();
 
+        $recentUnlinkedCheckIns = IntakeSubmission::query()
+            ->with(['formVersion', 'intakeForm:id,name'])
+            ->whereNull('client_id')
+            ->where('submitted_at', '>=', now()->subHours(48))
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get()
+            ->map(static function (IntakeSubmission $submission) use ($timezone): array {
+                $presented = IntakeSubmissionPresenter::toArray($submission, false);
+                $suggested = is_array($presented['suggestedClient'] ?? null) ? $presented['suggestedClient'] : [];
+
+                return [
+                    'id' => $submission->id,
+                    'displayName' => is_string($suggested['displayName'] ?? null) && $suggested['displayName'] !== ''
+                        ? $suggested['displayName']
+                        : (is_string($presented['signerName'] ?? null) && $presented['signerName'] !== '' ? $presented['signerName'] : 'Unnamed'),
+                    'phone' => is_string($suggested['phone'] ?? null) && $suggested['phone'] !== '' ? $suggested['phone'] : null,
+                    'formName' => is_string($presented['formName'] ?? null) ? $presented['formName'] : 'Intake',
+                    'versionNumber' => is_scalar($presented['versionNumber'] ?? null) ? (int) $presented['versionNumber'] : null,
+                    'submittedAtLocal' => $submission->submitted_at->setTimezone($timezone)->format('M j, g:i A'),
+                ];
+            })
+            ->values()
+            ->all();
+
         $defaultStartLocal = $anchorLocal->setTime($nowLocal->addHour()->hour, 0);
 
         return Inertia::render('workspace/appointments/index', [
@@ -166,6 +213,7 @@ class AppointmentController extends Controller
             'defaultStartAtLocal' => $defaultStartLocal->format('Y-m-d\TH:i'),
             'appointments' => $appointments,
             'catalogItems' => $catalogItems,
+            'recentUnlinkedCheckIns' => $recentUnlinkedCheckIns,
         ]);
     }
 
@@ -347,6 +395,54 @@ class AppointmentController extends Controller
             if ($mode === 'existing') {
                 $client = Client::query()->findOrFail((string) $request->validated('client_id'));
                 $createdClient = false;
+                $linkedSubmissionId = null;
+            } elseif ($mode === 'check_in') {
+                $submission = IntakeSubmission::query()
+                    ->whereNull('client_id')
+                    ->with(['formVersion', 'intakeForm:id,name'])
+                    ->findOrFail((string) $request->validated('intake_submission_id'));
+
+                $presented = IntakeSubmissionPresenter::toArray($submission, false);
+                $suggested = is_array($presented['suggestedClient'] ?? null) ? $presented['suggestedClient'] : [];
+                $suggestedName = is_string($suggested['displayName'] ?? null) ? trim($suggested['displayName']) : '';
+                $suggestedPhone = is_string($suggested['phone'] ?? null) ? trim($suggested['phone']) : '';
+                $suggestedEmail = is_string($suggested['email'] ?? null) ? trim($suggested['email']) : '';
+                $suggestedMeta = is_array($suggested['metadata'] ?? null) ? $suggested['metadata'] : null;
+
+                $client = Client::query()->create([
+                    'display_name' => $suggestedName !== '' ? $suggestedName : $appointment->client_name,
+                    'phone' => $suggestedPhone !== '' ? $suggestedPhone : $appointment->client_phone,
+                    'email' => $suggestedEmail !== '' ? $suggestedEmail : null,
+                    'metadata' => $suggestedMeta !== [] ? $suggestedMeta : null,
+                ]);
+                $createdClient = true;
+                $linkedSubmissionId = $submission->id;
+
+                $submission->linkClient($client, $actor);
+
+                AuditLog::record(
+                    'clients',
+                    'created',
+                    "Created {$labels['client']} {$client->display_name} from check-in and appointment.",
+                    $client,
+                    [
+                        'appointment_id' => $appointment->id,
+                        'intake_submission_id' => $submission->id,
+                    ],
+                    causer: $actor,
+                );
+
+                AuditLog::record(
+                    'intake',
+                    'linked',
+                    "Linked intake submission to {$client->display_name}.",
+                    $submission,
+                    [
+                        'client_id' => $client->id,
+                        'client_name' => $client->display_name,
+                    ],
+                    causer: $actor,
+                );
             } else {
                 $rawPhone = $request->validated('phone');
                 $rawEmail = $request->validated('email');
@@ -357,6 +453,7 @@ class AppointmentController extends Controller
                     'email' => is_string($rawEmail) && trim($rawEmail) !== '' ? trim($rawEmail) : null,
                 ]);
                 $createdClient = true;
+                $linkedSubmissionId = null;
 
                 AuditLog::record(
                     'clients',
@@ -379,10 +476,11 @@ class AppointmentController extends Controller
                 'appointment_client_linked',
                 "Linked appointment {$appointment->title} to {$client->display_name}.",
                 $appointment,
-                [
+                array_filter([
                     'client_id' => $client->id,
                     'created_client' => $createdClient,
-                ],
+                    'intake_submission_id' => $linkedSubmissionId,
+                ], static fn (mixed $v): bool => $v !== null),
                 causer: $actor,
             );
         });
@@ -426,15 +524,19 @@ class AppointmentController extends Controller
         if ($ids !== []) {
             $query->whereIn('id', $ids);
         } else {
-            if ($view === 'week') {
-                $periodStartLocal = $anchorLocal->startOfWeek();
-                $periodEndLocal = $anchorLocal->endOfWeek();
+            if ($view === 'all') {
+                $query->where('scheduled_start_at', '>=', $nowLocal->startOfDay()->utc());
             } else {
-                $periodStartLocal = $anchorLocal->startOfDay();
-                $periodEndLocal = $anchorLocal->endOfDay();
-            }
+                if ($view === 'week') {
+                    $periodStartLocal = $anchorLocal->startOfWeek();
+                    $periodEndLocal = $anchorLocal->endOfWeek();
+                } else {
+                    $periodStartLocal = $anchorLocal->startOfDay();
+                    $periodEndLocal = $anchorLocal->endOfDay();
+                }
 
-            $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+                $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
+            }
 
             if ($status !== 'all') {
                 $query->where('status', $status);

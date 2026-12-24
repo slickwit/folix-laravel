@@ -3,6 +3,7 @@ import {
     Ban,
     Check,
     Download,
+    Pencil,
     Plus,
     Printer,
     RefreshCw,
@@ -45,7 +46,10 @@ import {
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
-import { PaymentFormDialog } from '@/components/workspace/payment-form-dialog';
+import {
+    PaymentFormDialog,
+    type EditablePendingPayment,
+} from '@/components/workspace/payment-form-dialog';
 import {
     ConfirmPaymentDialog,
     ReplacePaymentDialog,
@@ -186,6 +190,8 @@ export default function PaymentsIndex({
     const [replaceServiceRecords, setReplaceServiceRecords] = useState<
         PaymentServiceRecordOption[]
     >([]);
+    const [editingPayment, setEditingPayment] =
+        useState<EditablePendingPayment | null>(null);
 
     useEffect(() => {
         if (!replacingPayment) {
@@ -964,6 +970,27 @@ export default function PaymentsIndex({
                                                                 </Button>
                                                             )}
 
+                                                            {(permissions.createPayments ||
+                                                                permissions.confirmPayments) &&
+                                                                payment.status ===
+                                                                    'pending' && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            setEditingPayment(
+                                                                                payment,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Pencil aria-hidden="true" />
+                                                                        <span>
+                                                                            Edit
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
+
                                                             {permissions.confirmPayments &&
                                                                 payment.status ===
                                                                     'pending' && (
@@ -1055,8 +1082,14 @@ export default function PaymentsIndex({
             </div>
 
             <PaymentFormDialog
-                open={recordPaymentOpen}
-                onOpenChange={setRecordPaymentOpen}
+                open={recordPaymentOpen || editingPayment !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setRecordPaymentOpen(false);
+                        setEditingPayment(null);
+                    }
+                }}
+                editingPayment={editingPayment}
                 currency={currency}
                 defaultPaidAtLocal={defaultPaidAtLocal}
             />

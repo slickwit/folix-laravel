@@ -25,22 +25,79 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import type { IntakeSubmissionItem, LinkableClient } from '@/types';
+
+export type UnlinkedAppointmentOption = {
+    id: string;
+    clientName: string;
+    clientPhone: string | null;
+    title: string;
+    startTimeLocal: string;
+    bookingType: 'scheduled' | 'walk_in';
+};
 
 type IntakeSubmissionDrawerProps = {
     submission: IntakeSubmissionItem | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     linkableClients?: LinkableClient[];
+    todaysUnlinkedAppointments?: UnlinkedAppointmentOption[];
     onCreateAndLink?: (submission: IntakeSubmissionItem) => void;
 };
+
+function findMatchingAppointmentId(
+    submission: IntakeSubmissionItem,
+    appointments: UnlinkedAppointmentOption[],
+): string {
+    const subDigits = (submission.suggestedClient.phone ?? '').replace(
+        /\D+/g,
+        '',
+    );
+    const subName = (
+        submission.suggestedClient.displayName ||
+        submission.signerName ||
+        ''
+    )
+        .trim()
+        .toLowerCase();
+
+    const match = appointments.find((appt) => {
+        const apptDigits = (appt.clientPhone ?? '').replace(/\D+/g, '');
+        if (
+            subDigits.length >= 7 &&
+            apptDigits.length >= 7 &&
+            subDigits.slice(-7) === apptDigits.slice(-7)
+        ) {
+            return true;
+        }
+
+        const apptName = appt.clientName.trim().toLowerCase();
+
+        return (
+            subName.length >= 3 &&
+            apptName.length >= 3 &&
+            (apptName.includes(subName) || subName.includes(apptName))
+        );
+    });
+
+    return match?.id ?? '';
+}
 
 export function IntakeSubmissionDrawer({
     submission,
     open,
     onOpenChange,
+    todaysUnlinkedAppointments = [],
     onCreateAndLink,
 }: IntakeSubmissionDrawerProps) {
     const { labels, permissions } = useWorkspaceOrganization();
@@ -50,6 +107,7 @@ export function IntakeSubmissionDrawer({
     const { data, setData, patch, processing, errors, clearErrors } = useForm({
         client_id: '',
         add_to_queue: false,
+        appointment_id: '',
     });
 
     useEffect(() => {
@@ -60,11 +118,16 @@ export function IntakeSubmissionDrawer({
         clearErrors();
         setSignatureFailed(false);
         setSelectedLabel(submission.linkedClient?.displayName ?? '');
+        const matchedApptId = findMatchingAppointmentId(
+            submission,
+            todaysUnlinkedAppointments,
+        );
         setData({
             client_id: submission.linkedClient?.id ?? '',
             add_to_queue: false,
+            appointment_id: matchedApptId,
         });
-    }, [open, submission, clearErrors, setData]);
+    }, [open, submission, todaysUnlinkedAppointments, clearErrors, setData]);
 
     if (!submission) {
         return null;
@@ -215,22 +278,83 @@ export function IntakeSubmissionDrawer({
                                 </Button>
                             </div>
 
-                            {permissions.manageAppointments && (
-                                <label className="flex items-center gap-2 text-xs text-foreground">
-                                    <Checkbox
-                                        checked={data.add_to_queue}
-                                        onCheckedChange={(checked) =>
-                                            setData(
-                                                'add_to_queue',
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    <span>
-                                        Add to Today&apos;s Queue (Walk-In)
-                                    </span>
-                                </label>
-                            )}
+                            {permissions.manageAppointments &&
+                                todaysUnlinkedAppointments.length > 0 && (
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label
+                                            htmlFor="drawer-link-appointment"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            Link to today&apos;s walk-in
+                                            appointment (optional)
+                                        </Label>
+                                        <Select
+                                            value={data.appointment_id || 'none'}
+                                            onValueChange={(value) => {
+                                                const nextId =
+                                                    value === 'none'
+                                                        ? ''
+                                                        : value;
+                                                setData((prev) => ({
+                                                    ...prev,
+                                                    appointment_id: nextId,
+                                                    add_to_queue:
+                                                        nextId !== ''
+                                                            ? false
+                                                            : prev.add_to_queue,
+                                                }));
+                                            }}
+                                        >
+                                            <SelectTrigger
+                                                id="drawer-link-appointment"
+                                                className="h-9 text-xs"
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="none">
+                                                    Don&apos;t link an
+                                                    appointment
+                                                </SelectItem>
+                                                {todaysUnlinkedAppointments.map(
+                                                    (appt) => (
+                                                        <SelectItem
+                                                            key={appt.id}
+                                                            value={appt.id}
+                                                        >
+                                                            {appt.clientName} (
+                                                            {
+                                                                appt.startTimeLocal
+                                                            }
+                                                            )
+                                                            {appt.clientPhone
+                                                                ? ` · ${formatPhPhoneDisplay(appt.clientPhone)}`
+                                                                : ''}
+                                                        </SelectItem>
+                                                    ),
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
+
+                            {permissions.manageAppointments &&
+                                data.appointment_id === '' && (
+                                    <label className="flex items-center gap-2 text-xs text-foreground">
+                                        <Checkbox
+                                            checked={data.add_to_queue}
+                                            onCheckedChange={(checked) =>
+                                                setData(
+                                                    'add_to_queue',
+                                                    checked === true,
+                                                )
+                                            }
+                                        />
+                                        <span>
+                                            Add to Today&apos;s Queue (Walk-In)
+                                        </span>
+                                    </label>
+                                )}
 
                             {errors.client_id && (
                                 <p className="text-xs text-destructive">

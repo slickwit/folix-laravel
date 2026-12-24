@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Ban, Check, Printer, RefreshCw } from 'lucide-react';
+import { Ban, Check, Pencil, Printer, RefreshCw } from 'lucide-react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +14,7 @@ type PaymentLedgerListProps = {
     showClientLink?: boolean;
     emptyMessage?: string;
     onConfirm: (payment: PaymentItem) => void;
+    onEdit?: (payment: PaymentItem) => void;
     onReplace: (payment: PaymentItem) => void;
     onVoid: (payment: PaymentItem) => void;
 };
@@ -50,11 +51,14 @@ export function PaymentLedgerList({
     showClientLink = false,
     emptyMessage = 'No payments recorded yet.',
     onConfirm,
+    onEdit,
     onReplace,
     onVoid,
 }: PaymentLedgerListProps) {
     const { permissions } = useWorkspaceOrganization();
     const canVoidOrReplace = permissions.voidOrReplacePayments;
+    const canEditPending =
+        permissions.createPayments || permissions.confirmPayments;
 
     if (payments.length === 0) {
         return (
@@ -166,6 +170,20 @@ export function PaymentLedgerList({
                                     <Printer aria-hidden="true" />
                                 </Link>
                             </Button>
+
+                            {payment.status === 'pending' &&
+                                canEditPending &&
+                                onEdit && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => onEdit(payment)}
+                                    >
+                                        <Pencil aria-hidden="true" />
+                                        <span>Edit</span>
+                                    </Button>
+                                )}
 
                             {payment.status === 'pending' && (
                                 <Button

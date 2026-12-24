@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Support\IntakeQrCode;
@@ -122,6 +123,25 @@ class CheckInController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
+        $nowLocal = CarbonImmutable::now($timezone);
+        $todaysUnlinkedAppointments = Appointment::query()
+            ->whereNull('client_id')
+            ->whereBetween('scheduled_start_at', [$nowLocal->startOfDay()->utc(), $nowLocal->endOfDay()->utc()])
+            ->whereNotIn('status', [Appointment::STATUS_CANCELLED, Appointment::STATUS_NO_SHOW])
+            ->orderBy('scheduled_start_at')
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (Appointment $appointment): array => [
+                'id' => $appointment->id,
+                'clientName' => $appointment->client_name,
+                'clientPhone' => $appointment->client_phone,
+                'title' => $appointment->title,
+                'startTimeLocal' => $appointment->scheduled_start_at->setTimezone($timezone)->format('g:i A'),
+                'bookingType' => $appointment->booking_type,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('workspace/check-ins/index', [
             'filters' => [
                 'status' => $status,
@@ -150,6 +170,7 @@ class CheckInController extends Controller
             'publicIntakeUrl' => $publicIntakeUrl,
             'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
             'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
+            'todaysUnlinkedAppointments' => $todaysUnlinkedAppointments,
         ]);
     }
 

@@ -117,6 +117,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::patch('service-catalog/{serviceCatalogItem}', [ServiceCatalogController::class, 'update'])->name('service-catalog.update');
             Route::post('service-catalog/{serviceCatalogItem}/toggle', [ServiceCatalogController::class, 'toggle'])->name('service-catalog.toggle');
             Route::post('payments', [PaymentController::class, 'store'])->name('payments.store');
+            Route::patch('payments/{payment}', [PaymentController::class, 'update'])->name('payments.update');
             Route::post('payments/{payment}/confirm', [PaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
             Route::post('payments/{payment}/replace', [PaymentController::class, 'replace'])->name('payments.replace');

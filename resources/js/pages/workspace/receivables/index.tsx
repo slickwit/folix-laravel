@@ -49,6 +49,10 @@ import {
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
+import {
+    PaymentFormDialog,
+    type EditablePendingPayment,
+} from '@/components/workspace/payment-form-dialog';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
 
@@ -215,6 +219,8 @@ export default function ReceivablesIndex({
     };
 
     const [isFetching, setIsFetching] = useState(false);
+    const [editingPayment, setEditingPayment] =
+        useState<EditablePendingPayment | null>(null);
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const receivableIds = receivables.data.map((r) => r.id);
 
@@ -854,10 +860,51 @@ export default function ReceivablesIndex({
                                                     </Badge>
                                                 </td>
                                                 <td className="px-4 py-3 text-right font-semibold whitespace-nowrap text-foreground tabular-nums">
-                                                    {formatMinorAmount(
-                                                        item.amountMinor,
-                                                        item.currency,
-                                                    )}
+                                                    <div className="flex items-center justify-end gap-2">
+                                                        <span>
+                                                            {formatMinorAmount(
+                                                                item.amountMinor,
+                                                                item.currency,
+                                                            )}
+                                                        </span>
+                                                        {item.status ===
+                                                            'pending' &&
+                                                            (permissions.createPayments ||
+                                                                permissions.confirmPayments) && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    className="h-7 px-2 text-xs font-normal"
+                                                                    onClick={() =>
+                                                                        setEditingPayment(
+                                                                            {
+                                                                                id: item.id,
+                                                                                clientId:
+                                                                                    item.clientId,
+                                                                                clientName:
+                                                                                    item.clientName,
+                                                                                serviceRecordId:
+                                                                                    item.serviceRecordId,
+                                                                                serviceRecordTitle:
+                                                                                    item.serviceRecordTitle,
+                                                                                amountMinor:
+                                                                                    item.amountMinor,
+                                                                                method: item.method,
+                                                                                payerType:
+                                                                                    'third_party',
+                                                                                payerName:
+                                                                                    item.payerName,
+                                                                                providerReference:
+                                                                                    item.providerReference,
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Edit
+                                                                </Button>
+                                                            )}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))}
@@ -888,6 +935,18 @@ export default function ReceivablesIndex({
                     />
                 </Card>
             </div>
+
+            <PaymentFormDialog
+                open={editingPayment !== null}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setEditingPayment(null);
+                    }
+                }}
+                editingPayment={editingPayment}
+                currency={currency}
+                defaultPaidAtLocal={defaultPaidAtLocal}
+            />
 
             {/* Edit Reference / LOA Dialog */}
             <Dialog

@@ -296,6 +296,17 @@ class ClientController extends Controller
             )),
         ];
 
+        $client->loadExists(['intakeSubmissions as has_signed_intake']);
+
+        $publishedForm = IntakeForm::query()
+            ->where('status', IntakeForm::STATUS_PUBLISHED)
+            ->orderByDesc('published_at')
+            ->first();
+
+        $publicIntakeUrl = $publishedForm !== null && $publishedForm->isAcceptingSubmissions()
+            ? route('intake.show', $publishedForm)
+            : null;
+
         return Inertia::render('workspace/clients/show', [
             'client' => [
                 'id' => $client->id,
@@ -306,7 +317,11 @@ class ClientController extends Controller
                 'isArchived' => $client->isArchived(),
                 'archivedAt' => $client->archived_at?->toIso8601String(),
                 'createdAt' => $client->created_at?->toIso8601String(),
+                'hasSignedIntake' => (bool) $client->getAttribute('has_signed_intake'),
             ],
+            'publicIntakeUrl' => $publicIntakeUrl,
+            'publicIntakeQrSvg' => $publicIntakeUrl !== null ? IntakeQrCode::svg($publicIntakeUrl) : null,
+            'publicIntakeFormName' => $publicIntakeUrl !== null ? $publishedForm->name : null,
             'serviceRecords' => $serviceRecords,
             'serviceCatalogItems' => $serviceCatalogItems,
             'balanceSummary' => $balanceSummary,
@@ -340,6 +355,7 @@ class ClientController extends Controller
                 $subQuery->select(['id', 'client_id', 'service_catalog_item_id', 'billed_amount_minor', 'title', 'occurred_at'])
                     ->with('catalogItem:id,default_price_minor')
                     ->withSum(['payments as confirmed_paid_minor' => static fn ($p) => $p->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
+                    ->withSum(['payments as pending_amount_minor' => static fn ($p) => $p->where('status', Payment::STATUS_PENDING)], 'amount_minor')
                     ->orderByDesc('occurred_at')
                     ->limit(25);
             }]);
@@ -395,10 +411,12 @@ class ClientController extends Controller
                                     ? number_format($record->catalogItem->default_price_minor / 100, 2, '.', '')
                                     : null;
                                 $confirmed = (int) ($record->getAttribute('confirmed_paid_minor') ?? 0);
+                                $pending = (int) ($record->getAttribute('pending_amount_minor') ?? 0);
                                 $billed = $record->billed_amount_minor;
+                                $balanceDue = ($billed !== null && $billed > 0) ? max(0, $billed - $confirmed) : 0;
                                 $suggested = ($billed !== null && $billed > 0)
-                                    ? (max(0, $billed - $confirmed) > 0
-                                        ? number_format(max(0, $billed - $confirmed) / 100, 2, '.', '')
+                                    ? ($balanceDue > 0
+                                        ? number_format($balanceDue / 100, 2, '.', '')
                                         : null)
                                     : $defaultPriceFormatted;
 
@@ -408,6 +426,10 @@ class ClientController extends Controller
                                     'occurredAt' => $record->occurred_at->toIso8601String(),
                                     'defaultPriceFormatted' => $defaultPriceFormatted,
                                     'suggestedAmountFormatted' => $suggested,
+                                    'billedAmountMinor' => $billed ?? 0,
+                                    'confirmedPaidMinor' => $confirmed,
+                                    'pendingAmountMinor' => $pending,
+                                    'balanceDueMinor' => $balanceDue,
                                 ];
                             })
                             ->all(),
@@ -430,12 +452,13 @@ class ClientController extends Controller
         }
 
         $linkSubmissionId = $request->validated('link_submission_id');
-        $addToQueue = $request->boolean('add_to_queue')
-            && $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $canManageAppointments = $actor->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization);
+        $appointmentId = $request->validated('appointment_id');
+        $addToQueue = $request->boolean('add_to_queue') && $canManageAppointments;
         $stayOnCheckIns = $request->boolean('stay_on_check_ins');
         $timezone = $organization->timezone ?: 'Asia/Manila';
 
-        $client = DB::transaction(function () use ($request, $actor, $linkSubmissionId, $addToQueue, $timezone): Client {
+        $client = DB::transaction(function () use ($request, $actor, $linkSubmissionId, $addToQueue, $appointmentId, $canManageAppointments, $timezone): Client {
             $created = Client::query()->create($request->clientAttributes());
 
             if (is_string($linkSubmissionId) && $linkSubmissionId !== '') {
@@ -443,7 +466,30 @@ class ClientController extends Controller
                 $submission->linkClient($created, $actor);
             }
 
-            if ($addToQueue) {
+            if (is_string($appointmentId) && $appointmentId !== '' && $canManageAppointments) {
+                $appointment = Appointment::query()
+                    ->whereNull('client_id')
+                    ->findOrFail($appointmentId);
+
+                $appointment->forceFill([
+                    'client_id' => $created->id,
+                    'client_name' => $created->display_name,
+                    'client_phone' => $created->phone,
+                ])->save();
+
+                AuditLog::record(
+                    'services',
+                    'appointment_client_linked',
+                    "Linked appointment {$appointment->title} to {$created->display_name}.",
+                    $appointment,
+                    array_filter([
+                        'client_id' => $created->id,
+                        'created_client' => true,
+                        'intake_submission_id' => is_string($linkSubmissionId) && $linkSubmissionId !== '' ? $linkSubmissionId : null,
+                    ], static fn (mixed $v): bool => $v !== null),
+                    causer: $actor,
+                );
+            } elseif ($addToQueue) {
                 $nowUtc = CarbonImmutable::now($timezone)->utc();
                 $appointment = Appointment::query()->create([
                     'client_id' => $created->id,

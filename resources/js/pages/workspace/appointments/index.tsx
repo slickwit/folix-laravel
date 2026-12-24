@@ -5,6 +5,7 @@ import {
     Check,
     ChevronLeft,
     ChevronRight,
+    ClipboardCheck,
     Link2,
     Loader2,
     Pencil,
@@ -81,6 +82,7 @@ type AppointmentStatus =
 type AppointmentItem = {
     id: string;
     clientId: string | null;
+    clientHasSignedIntake: boolean;
     serviceCatalogItemId: string | null;
     serviceRecordId: string | null;
     clientName: string;
@@ -100,9 +102,18 @@ type AppointmentItem = {
     canLogService: boolean;
 };
 
+type RecentCheckInOption = {
+    id: string;
+    displayName: string;
+    phone: string | null;
+    formName: string;
+    versionNumber: number | null;
+    submittedAtLocal: string;
+};
+
 type AppointmentsIndexProps = {
     filters: {
-        view: 'day' | 'week';
+        view: 'day' | 'week' | 'all';
         date: string;
         status: string;
         booking_type: string;
@@ -119,6 +130,7 @@ type AppointmentsIndexProps = {
     defaultStartAtLocal: string;
     appointments: AppointmentItem[];
     catalogItems: ServiceCatalogItem[];
+    recentUnlinkedCheckIns: RecentCheckInOption[];
 };
 
 const STATUS_META: Record<
@@ -157,6 +169,7 @@ export default function AppointmentsIndex({
     defaultStartAtLocal,
     appointments,
     catalogItems,
+    recentUnlinkedCheckIns,
 }: AppointmentsIndexProps) {
     const { labels } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
@@ -179,8 +192,9 @@ export default function AppointmentsIndex({
     const [linkClientLabel, setLinkClientLabel] = useState('');
 
     const linkForm = useForm({
-        mode: 'existing' as 'existing' | 'create',
+        mode: 'existing' as 'existing' | 'create' | 'check_in',
         client_id: '',
+        intake_submission_id: '',
         display_name: '',
         phone: '',
         email: '',
@@ -401,12 +415,45 @@ export default function AppointmentsIndex({
         });
     };
 
+    const isCloseCheckInMatch = (
+        appointment: AppointmentItem | null,
+        checkIn: RecentCheckInOption,
+    ): boolean => {
+        if (!appointment) {
+            return false;
+        }
+
+        const apptDigits = (appointment.clientPhone ?? '').replace(/\D+/g, '');
+        const subDigits = (checkIn.phone ?? '').replace(/\D+/g, '');
+        if (
+            apptDigits.length >= 7 &&
+            subDigits.length >= 7 &&
+            apptDigits.slice(-7) === subDigits.slice(-7)
+        ) {
+            return true;
+        }
+
+        const apptName = appointment.clientName.trim().toLowerCase();
+        const subName = checkIn.displayName.trim().toLowerCase();
+
+        return (
+            apptName.length >= 3 &&
+            subName.length >= 3 &&
+            (apptName.includes(subName) || subName.includes(apptName))
+        );
+    };
+
     const openLinkDialog = (item: AppointmentItem) => {
         linkForm.clearErrors();
         setLinkClientLabel('');
+        const matchedCheckIn = recentUnlinkedCheckIns.find((checkIn) =>
+            isCloseCheckInMatch(item, checkIn),
+        );
+
         linkForm.setData({
-            mode: 'existing',
+            mode: matchedCheckIn ? 'check_in' : 'existing',
             client_id: '',
+            intake_submission_id: matchedCheckIn?.id ?? '',
             display_name: item.clientName,
             phone: item.clientPhone ?? '',
             email: '',
@@ -465,7 +512,13 @@ export default function AppointmentsIndex({
 
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="inline-flex items-center rounded-full border border-border bg-card p-1">
-                            {(['day', 'week'] as const).map((viewKey) => {
+                            {(
+                                [
+                                    ['day', 'Day'],
+                                    ['week', 'Week'],
+                                    ['all', 'From Today'],
+                                ] as const
+                            ).map(([viewKey, viewLabel]) => {
                                 const isActive = filters.view === viewKey;
 
                                 return (
@@ -478,13 +531,13 @@ export default function AppointmentsIndex({
                                         })}
                                         preserveScroll
                                         className={cn(
-                                            'rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors',
+                                            'rounded-full px-3 py-1 text-xs font-medium transition-colors',
                                             isActive
                                                 ? 'bg-primary text-primary-foreground shadow-xs'
                                                 : 'text-muted-foreground hover:text-foreground',
                                         )}
                                     >
-                                        {viewKey}
+                                        {viewLabel}
                                     </Link>
                                 );
                             })}
@@ -500,7 +553,8 @@ export default function AppointmentsIndex({
                 {/* Date Navigation + Filters */}
                 <Card className="py-4">
                     <CardContent className="flex flex-col gap-4 px-4 sm:px-5">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
+                        {filters.view !== 'all' && (
+                            <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-1.5">
                                 <Button
                                     asChild
@@ -582,6 +636,7 @@ export default function AppointmentsIndex({
                                 />
                             </div>
                         </div>
+                        )}
 
                         <div className="relative space-y-3 border-t border-dashed pt-4">
                             <TableFilterBar
@@ -777,8 +832,10 @@ export default function AppointmentsIndex({
                                                         className={`${cellPaddingClass} text-xs whitespace-nowrap tabular-nums`}
                                                     >
                                                         <div className="flex flex-col gap-0.5">
-                                                            {filters.view ===
-                                                                'week' && (
+                                                            {(filters.view ===
+                                                                'week' ||
+                                                                filters.view ===
+                                                                    'all') && (
                                                                 <span className="font-medium text-foreground">
                                                                     {
                                                                         item.dayLabel
@@ -824,6 +881,14 @@ export default function AppointmentsIndex({
                                                                         Walk-In
                                                                     </Badge>
                                                                 )}
+                                                                {item.clientId &&
+                                                                    !item.clientHasSignedIntake && (
+                                                                        <Badge variant="warning">
+                                                                            No
+                                                                            Intake
+                                                                            Form
+                                                                        </Badge>
+                                                                    )}
                                                             </div>
                                                             {item.clientPhone && (
                                                                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
@@ -1320,13 +1385,23 @@ export default function AppointmentsIndex({
                                     id="appt-end"
                                     type="datetime-local"
                                     required
+                                    min={data.scheduled_start_at || undefined}
                                     value={data.scheduled_end_at}
-                                    onChange={(event) =>
-                                        setData(
-                                            'scheduled_end_at',
-                                            event.target.value,
-                                        )
-                                    }
+                                    onChange={(event) => {
+                                        const nextEnd = event.target.value;
+                                        if (
+                                            nextEnd !== '' &&
+                                            data.scheduled_start_at !== '' &&
+                                            nextEnd < data.scheduled_start_at
+                                        ) {
+                                            setData(
+                                                'scheduled_end_at',
+                                                data.scheduled_start_at,
+                                            );
+                                            return;
+                                        }
+                                        setData('scheduled_end_at', nextEnd);
+                                    }}
                                 />
                                 {errors.scheduled_end_at && (
                                     <p className="text-xs text-destructive">
@@ -1402,14 +1477,14 @@ export default function AppointmentsIndex({
                         onSubmit={handleLinkSubmit}
                         className="flex flex-col gap-4"
                     >
-                        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
+                        <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-muted p-1">
                             <button
                                 type="button"
                                 onClick={() =>
                                     linkForm.setData('mode', 'existing')
                                 }
                                 className={cn(
-                                    'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                    'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
                                     linkForm.data.mode === 'existing'
                                         ? 'bg-background text-foreground shadow-xs'
                                         : 'text-muted-foreground hover:text-foreground',
@@ -1417,9 +1492,29 @@ export default function AppointmentsIndex({
                             >
                                 <Link2
                                     aria-hidden="true"
-                                    className="size-3.5"
+                                    className="size-3.5 shrink-0"
                                 />
-                                <span>Link Existing</span>
+                                <span className="truncate">Existing</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    linkForm.setData('mode', 'check_in')
+                                }
+                                className={cn(
+                                    'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
+                                    linkForm.data.mode === 'check_in'
+                                        ? 'bg-background text-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <ClipboardCheck
+                                    aria-hidden="true"
+                                    className="size-3.5 shrink-0"
+                                />
+                                <span className="truncate">
+                                    Check-In ({recentUnlinkedCheckIns.length})
+                                </span>
                             </button>
                             <button
                                 type="button"
@@ -1427,7 +1522,7 @@ export default function AppointmentsIndex({
                                     linkForm.setData('mode', 'create')
                                 }
                                 className={cn(
-                                    'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                    'inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
                                     linkForm.data.mode === 'create'
                                         ? 'bg-background text-foreground shadow-xs'
                                         : 'text-muted-foreground hover:text-foreground',
@@ -1435,9 +1530,9 @@ export default function AppointmentsIndex({
                             >
                                 <UserPlus
                                     aria-hidden="true"
-                                    className="size-3.5"
+                                    className="size-3.5 shrink-0"
                                 />
-                                <span>Create &amp; Link New</span>
+                                <span className="truncate">Create New</span>
                             </button>
                         </div>
 
@@ -1468,6 +1563,93 @@ export default function AppointmentsIndex({
                                 {linkForm.errors.client_id && (
                                     <p className="text-xs text-destructive">
                                         {linkForm.errors.client_id}
+                                    </p>
+                                )}
+                            </div>
+                        ) : linkForm.data.mode === 'check_in' ? (
+                            <div className="flex flex-col gap-2">
+                                <Label>
+                                    Recent Unlinked Check-Ins (Last 48h)
+                                </Label>
+                                {recentUnlinkedCheckIns.length === 0 ? (
+                                    <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
+                                        No unlinked check-ins in the last 48
+                                        hours.
+                                    </p>
+                                ) : (
+                                    <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                                        {recentUnlinkedCheckIns.map(
+                                            (checkIn) => {
+                                                const isMatch =
+                                                    isCloseCheckInMatch(
+                                                        linkingItem,
+                                                        checkIn,
+                                                    );
+                                                const isSelected =
+                                                    linkForm.data
+                                                        .intake_submission_id ===
+                                                    checkIn.id;
+
+                                                return (
+                                                    <button
+                                                        key={checkIn.id}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            linkForm.setData(
+                                                                'intake_submission_id',
+                                                                checkIn.id,
+                                                            )
+                                                        }
+                                                        className={cn(
+                                                            'flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors',
+                                                            isSelected
+                                                                ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                                                                : isMatch
+                                                                  ? 'border-amber-500/40 bg-amber-500/5 hover:border-primary/40'
+                                                                  : 'border-border bg-card hover:bg-muted/50',
+                                                        )}
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span className="font-medium text-foreground">
+                                                                    {
+                                                                        checkIn.displayName
+                                                                    }
+                                                                </span>
+                                                                {isMatch && (
+                                                                    <Badge variant="warning">
+                                                                        Close
+                                                                        Match
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                            <p className="mt-0.5 text-muted-foreground tabular-nums">
+                                                                {checkIn.phone
+                                                                    ? formatPhPhoneDisplay(
+                                                                          checkIn.phone,
+                                                                      )
+                                                                    : 'No phone'}{' '}
+                                                                ·{' '}
+                                                                {
+                                                                    checkIn.submittedAtLocal
+                                                                }
+                                                            </p>
+                                                        </div>
+                                                        {isSelected && (
+                                                            <Check
+                                                                aria-hidden="true"
+                                                                className="mt-0.5 size-4 shrink-0 text-primary"
+                                                            />
+                                                        )}
+                                                    </button>
+                                                );
+                                            },
+                                        )}
+                                    </div>
+                                )}
+                                {linkForm.errors.intake_submission_id && (
+                                    <p className="text-xs text-destructive">
+                                        {linkForm.errors.intake_submission_id}
                                     </p>
                                 )}
                             </div>

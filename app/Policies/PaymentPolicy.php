@@ -21,6 +21,12 @@ class PaymentPolicy
         return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $organization);
     }
 
+    public function update(User $user, Payment $payment): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::PaymentsCreate, $payment->organization_id)
+            || $user->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $payment->organization_id);
+    }
+
     public function confirm(User $user, Payment $payment): bool
     {
         return $user->hasWorkspacePermission(WorkspacePermission::PaymentsConfirm, $payment->organization_id);
