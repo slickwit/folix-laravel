@@ -40,10 +40,7 @@ import { TablePrintMenu } from '@/components/data-table/table-print-menu';
 import { useTableDensity } from '@/components/data-table/use-table-density';
 import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    formatPhPhoneDisplay,
-    formatPhPhoneInput,
-} from '@/lib/format-phone';
+import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -135,7 +132,10 @@ type AppointmentsIndexProps = {
 
 const STATUS_META: Record<
     AppointmentStatus,
-    { label: string; variant: 'info' | 'warning' | 'success' | 'danger' | 'outline' }
+    {
+        label: string;
+        variant: 'info' | 'warning' | 'success' | 'danger' | 'outline';
+    }
 > = {
     scheduled: { label: 'Scheduled', variant: 'info' },
     checked_in: { label: 'Checked In', variant: 'warning' },
@@ -145,7 +145,10 @@ const STATUS_META: Record<
     no_show: { label: 'No-Show', variant: 'outline' },
 };
 
-function addMinutesToLocalDatetime(localValue: string, minutes: number): string {
+function addMinutesToLocalDatetime(
+    localValue: string,
+    minutes: number,
+): string {
     if (!localValue) {
         return '';
     }
@@ -278,13 +281,17 @@ export default function AppointmentsIndex({
         booking_type?: string;
         search?: string;
     }) => {
-        router.get(appointmentsIndex.url({ query: buildQuery(overrides) }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            appointmentsIndex.url({ query: buildQuery(overrides) }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearFilters = () => {
@@ -325,7 +332,9 @@ export default function AppointmentsIndex({
         activeFilterChips.push({
             key: 'status',
             label: 'Status',
-            value: STATUS_META[filters.status as AppointmentStatus]?.label ?? filters.status,
+            value:
+                STATUS_META[filters.status as AppointmentStatus]?.label ??
+                filters.status,
             onRemove: () => {
                 setStatusInput('all');
                 visitWithFilters({ status: 'all' });
@@ -555,87 +564,88 @@ export default function AppointmentsIndex({
                     <CardContent className="flex flex-col gap-4 px-4 sm:px-5">
                         {filters.view !== 'all' && (
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex items-center gap-1.5">
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    size="icon"
-                                    title="Previous"
-                                >
-                                    <Link
-                                        href={appointmentsIndex.url({
-                                            query: buildQuery({
-                                                date: navigation.prevDate,
-                                            }),
-                                        })}
-                                        aria-label="Previous"
+                                <div className="flex items-center gap-1.5">
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="icon"
+                                        title="Previous"
                                     >
-                                        <ChevronLeft aria-hidden="true" />
-                                    </Link>
-                                </Button>
-
-                                <Button asChild variant="outline" size="sm">
-                                    <Link
-                                        href={appointmentsIndex.url({
-                                            query: buildQuery({
-                                                date: navigation.todayDate,
-                                            }),
-                                        })}
-                                    >
-                                        Today
-                                    </Link>
-                                </Button>
-
-                                <Button
-                                    asChild
-                                    variant="outline"
-                                    size="icon"
-                                    title="Next"
-                                >
-                                    <Link
-                                        href={appointmentsIndex.url({
-                                            query: buildQuery({
-                                                date: navigation.nextDate,
-                                            }),
-                                        })}
-                                        aria-label="Next"
-                                    >
-                                        <ChevronRight aria-hidden="true" />
-                                    </Link>
-                                </Button>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                                <Calendar
-                                    aria-hidden="true"
-                                    className="size-4 text-muted-foreground"
-                                />
-                                <Input
-                                    type="date"
-                                    aria-label="Jump to date"
-                                    value={filters.date}
-                                    onChange={(event) => {
-                                        if (!event.target.value) {
-                                            return;
-                                        }
-                                        router.get(
-                                            appointmentsIndex.url({
+                                        <Link
+                                            href={appointmentsIndex.url({
                                                 query: buildQuery({
-                                                    date: event.target.value,
+                                                    date: navigation.prevDate,
                                                 }),
-                                            }),
-                                            {},
-                                            {
-                                                preserveState: true,
-                                                preserveScroll: true,
-                                                replace: true,
-                                            },
-                                        );
-                                    }}
-                                    className="w-40"
-                                />
+                                            })}
+                                            aria-label="Previous"
+                                        >
+                                            <ChevronLeft aria-hidden="true" />
+                                        </Link>
+                                    </Button>
+
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link
+                                            href={appointmentsIndex.url({
+                                                query: buildQuery({
+                                                    date: navigation.todayDate,
+                                                }),
+                                            })}
+                                        >
+                                            Today
+                                        </Link>
+                                    </Button>
+
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="icon"
+                                        title="Next"
+                                    >
+                                        <Link
+                                            href={appointmentsIndex.url({
+                                                query: buildQuery({
+                                                    date: navigation.nextDate,
+                                                }),
+                                            })}
+                                            aria-label="Next"
+                                        >
+                                            <ChevronRight aria-hidden="true" />
+                                        </Link>
+                                    </Button>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                    <Calendar
+                                        aria-hidden="true"
+                                        className="size-4 text-muted-foreground"
+                                    />
+                                    <Input
+                                        type="date"
+                                        aria-label="Jump to date"
+                                        value={filters.date}
+                                        onChange={(event) => {
+                                            if (!event.target.value) {
+                                                return;
+                                            }
+                                            router.get(
+                                                appointmentsIndex.url({
+                                                    query: buildQuery({
+                                                        date: event.target
+                                                            .value,
+                                                    }),
+                                                }),
+                                                {},
+                                                {
+                                                    preserveState: true,
+                                                    preserveScroll: true,
+                                                    replace: true,
+                                                },
+                                            );
+                                        }}
+                                        className="w-40"
+                                    />
+                                </div>
                             </div>
-                        </div>
                         )}
 
                         <div className="relative space-y-3 border-t border-dashed pt-4">
@@ -761,7 +771,9 @@ export default function AppointmentsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -811,7 +823,11 @@ export default function AppointmentsIndex({
                                                     key={item.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 item.id,
@@ -853,7 +869,11 @@ export default function AppointmentsIndex({
                                                             </span>
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <div className="flex flex-wrap items-center gap-2">
                                                                 {item.clientId ? (
@@ -903,7 +923,11 @@ export default function AppointmentsIndex({
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <span className="font-medium text-foreground">
                                                                 {item.title}
@@ -1158,8 +1182,7 @@ export default function AppointmentsIndex({
                                         setData(
                                             'booking_type',
                                             event.target.value as
-                                                | 'scheduled'
-                                                | 'walk_in',
+                                                'scheduled' | 'walk_in',
                                         )
                                     }
                                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"

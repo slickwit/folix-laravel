@@ -124,7 +124,7 @@ export default function CheckInsIndex({
     }, [inspectedSubmission]);
 
     const buildQuery = (overrides: Record<string, string | undefined> = {}) => {
-        const merged: Record<string, string> = {};
+        const merged: Record<string, string | number> = {};
         const nextStatus = overrides.status ?? filters.status;
         const nextSearch = overrides.search ?? searchInput;
         const nextDateFrom = overrides.date_from ?? dateFromInput;
@@ -189,13 +189,17 @@ export default function CheckInsIndex({
             }
         }
 
-        router.get(checkInsIndex.url({ query }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            checkInsIndex.url({ query }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearFilters = () => {
@@ -466,7 +470,9 @@ export default function CheckInsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -520,7 +526,11 @@ export default function CheckInsIndex({
                                                     key={submission.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 submission.id,
@@ -546,7 +556,11 @@ export default function CheckInsIndex({
                                                             }
                                                         />
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <span className="font-medium text-foreground">
                                                                 {displayName}
@@ -681,24 +695,26 @@ export default function CheckInsIndex({
                             </div>
                         )}
                         <TablePaginationBar
-                        currentPage={submissions.currentPage}
-                        lastPage={submissions.lastPage}
-                        total={submissions.total}
-                        from={submissions.from}
-                        to={submissions.to}
-                        perPage={filters.perPage ?? submissions.perPage ?? 10}
-                        onPerPageChange={(perPage) =>
-                            visitWithFilters({ per_page: perPage })
-                        }
-                        onPageChange={(url) => {
-                            if (url) {
-                                router.visit(url, { preserveScroll: true });
+                            currentPage={submissions.currentPage}
+                            lastPage={submissions.lastPage}
+                            total={submissions.total}
+                            from={submissions.from}
+                            to={submissions.to}
+                            perPage={
+                                filters.perPage ?? submissions.perPage ?? 10
                             }
-                        }}
-                        prevPageUrl={submissions.prevPageUrl}
-                        nextPageUrl={submissions.nextPageUrl}
-                        itemLabel="check-ins"
-                    />
+                            onPerPageChange={(perPage) =>
+                                visitWithFilters({ per_page: perPage })
+                            }
+                            onPageChange={(url) => {
+                                if (url) {
+                                    router.visit(url, { preserveScroll: true });
+                                }
+                            }}
+                            prevPageUrl={submissions.prevPageUrl}
+                            nextPageUrl={submissions.nextPageUrl}
+                            itemLabel="check-ins"
+                        />
                     </CardContent>
                 </Card>
             </div>

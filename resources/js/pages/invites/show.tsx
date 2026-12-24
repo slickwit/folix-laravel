@@ -92,9 +92,7 @@ export default function InviteShow({
                             <span className="text-base font-semibold text-foreground">
                                 {invitation.organizationName}
                             </span>
-                            <Badge variant="info">
-                                {invitation.roleLabel}
-                            </Badge>
+                            <Badge variant="info">{invitation.roleLabel}</Badge>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">
                             Invited email:{' '}

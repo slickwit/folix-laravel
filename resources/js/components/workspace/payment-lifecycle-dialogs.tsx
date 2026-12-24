@@ -64,11 +64,11 @@ export function ConfirmPaymentDialog({
         matchedRecord?.confirmedPaidMinor ??
         payment?.serviceRecordConfirmedPaidMinor ??
         0;
-    const projectedTotalMinor =
-        confirmedMinor + (payment?.amountMinor ?? 0);
+    const projectedTotalMinor = confirmedMinor + (payment?.amountMinor ?? 0);
     const overageMinor =
         billedMinor > 0 ? Math.max(0, projectedTotalMinor - billedMinor) : 0;
-    const exceedsBilled = payment !== null && billedMinor > 0 && overageMinor > 0;
+    const exceedsBilled =
+        payment !== null && billedMinor > 0 && overageMinor > 0;
     const alreadyPaid = billedMinor > 0 && confirmedMinor >= billedMinor;
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -204,9 +204,7 @@ export function ConfirmPaymentDialog({
                                 />
                             )}
                             <span>
-                                {processing
-                                    ? 'Confirming…'
-                                    : 'Confirm Receipt'}
+                                {processing ? 'Confirming…' : 'Confirm Receipt'}
                             </span>
                         </Button>
                     </DialogFooter>
@@ -274,60 +272,13 @@ export function VoidPaymentDialog({
                         </p>
                     )}
 
-                    {exceedsBilled && payment && (
-                        <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                            <AlertTriangle className="size-4" />
-                            <AlertTitle>
-                                {alreadyPaid
-                                    ? 'Linked service is already fully paid'
-                                    : `Confirming exceeds billed total by ${formatMinorAmount(overageMinor, payment.currency)}`}
-                            </AlertTitle>
-                            <AlertDescription className="space-y-2.5">
-                                <p className="tabular-nums">
-                                    Billed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            billedMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>{' '}
-                                    · Confirmed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            confirmedMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>{' '}
-                                    · This payment:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            payment.amountMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>
-                                    . You can <strong>Edit</strong> this pending
-                                    payment first if the amount needs
-                                    adjustment.
-                                </p>
-                                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-                                    <Checkbox
-                                        checked={confirmOverpayment}
-                                        onCheckedChange={(checked) =>
-                                            setConfirmOverpayment(
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    <span>Confirm overpayment anyway</span>
-                                </label>
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="void-reason">
                             Reason
-                            <span aria-hidden="true" className="text-destructive">
+                            <span
+                                aria-hidden="true"
+                                className="text-destructive"
+                            >
                                 *
                             </span>
                         </Label>
@@ -444,7 +395,9 @@ export function ReplacePaymentDialog({
         <Dialog open={payment !== null} onOpenChange={onOpenChange}>
             <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>Void &amp; Replace Confirmed Payment</DialogTitle>
+                    <DialogTitle>
+                        Void &amp; Replace Confirmed Payment
+                    </DialogTitle>
                     <DialogDescription>
                         {payment
                             ? `The original ${formatMinorAmount(payment.amountMinor, payment.currency)} entry will be marked voided and linked to this confirmed replacement.`
@@ -463,61 +416,14 @@ export function ReplacePaymentDialog({
                         </p>
                     )}
 
-                    {exceedsBilled && payment && (
-                        <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                            <AlertTriangle className="size-4" />
-                            <AlertTitle>
-                                {alreadyPaid
-                                    ? 'Linked service is already fully paid'
-                                    : `Confirming exceeds billed total by ${formatMinorAmount(overageMinor, payment.currency)}`}
-                            </AlertTitle>
-                            <AlertDescription className="space-y-2.5">
-                                <p className="tabular-nums">
-                                    Billed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            billedMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>{' '}
-                                    · Confirmed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            confirmedMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>{' '}
-                                    · This payment:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            payment.amountMinor,
-                                            payment.currency,
-                                        )}
-                                    </strong>
-                                    . You can <strong>Edit</strong> this pending
-                                    payment first if the amount needs
-                                    adjustment.
-                                </p>
-                                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-                                    <Checkbox
-                                        checked={confirmOverpayment}
-                                        onCheckedChange={(checked) =>
-                                            setConfirmOverpayment(
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    <span>Confirm overpayment anyway</span>
-                                </label>
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="replace-amount">
                                 Corrected Amount ({payment?.currency ?? 'PHP'})
-                                <span aria-hidden="true" className="text-destructive">
+                                <span
+                                    aria-hidden="true"
+                                    className="text-destructive"
+                                >
                                     *
                                 </span>
                             </Label>
@@ -697,7 +603,10 @@ export function ReplacePaymentDialog({
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="replace-reason">
                             Reason for Correction
-                            <span aria-hidden="true" className="text-destructive">
+                            <span
+                                aria-hidden="true"
+                                className="text-destructive"
+                            >
                                 *
                             </span>
                         </Label>
@@ -730,13 +639,7 @@ export function ReplacePaymentDialog({
                         >
                             Cancel
                         </Button>
-                        <Button
-                            type="submit"
-                            disabled={
-                                processing ||
-                                (exceedsBilled && !confirmOverpayment)
-                            }
-                        >
+                        <Button type="submit" disabled={processing}>
                             {processing && (
                                 <Loader2
                                     aria-hidden="true"

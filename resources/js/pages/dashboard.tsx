@@ -275,11 +275,13 @@ export default function Dashboard({
                                             aria-hidden="true"
                                             className="size-3.5 text-muted-foreground"
                                         />
-                                        <span>2. Intake Form &amp; QR Code</span>
+                                        <span>
+                                            2. Intake Form &amp; QR Code
+                                        </span>
                                     </p>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
-                                        Review or customize your digital check-in
-                                        form and QR code.
+                                        Review or customize your digital
+                                        check-in form and QR code.
                                     </p>
                                 </div>
                             </Link>

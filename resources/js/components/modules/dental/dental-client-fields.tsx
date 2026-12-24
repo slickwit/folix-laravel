@@ -384,7 +384,9 @@ export function DentalClientFields({
                                 }
                                 className="h-10"
                             />
-                            {errors['metadata.dental.emergency_contact.name'] && (
+                            {errors[
+                                'metadata.dental.emergency_contact.name'
+                            ] && (
                                 <p className="text-xs text-destructive">
                                     {
                                         errors[

@@ -194,7 +194,10 @@ export function ClientFormDialog({
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="client-display-name">
                             Full Name
-                            <span aria-hidden="true" className="text-destructive">
+                            <span
+                                aria-hidden="true"
+                                className="text-destructive"
+                            >
                                 *
                             </span>
                         </Label>

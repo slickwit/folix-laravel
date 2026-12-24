@@ -127,7 +127,7 @@ export default function ServiceRecordsIndex({
     }, [filters.search, filters.date_from, filters.date_to]);
 
     const buildQuery = (overrides: Record<string, string | undefined> = {}) => {
-        const query: Record<string, string> = {};
+        const query: Record<string, string | number> = {};
         const nextFollowUp = overrides.follow_up ?? filters.follow_up;
         const nextSearch = overrides.search ?? searchInput;
         const nextDateFrom = overrides.date_from ?? dateFromInput;
@@ -189,13 +189,17 @@ export default function ServiceRecordsIndex({
             }
         }
 
-        router.get(serviceRecordsIndex.url({ query }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            serviceRecordsIndex.url({ query }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearFilters = () => {
@@ -400,9 +404,7 @@ export default function ServiceRecordsIndex({
                                 action={
                                     <Button asChild size="sm" variant="outline">
                                         <Link href={clientsIndex()}>
-                                            <span>
-                                                Go to {labels.clients}
-                                            </span>
+                                            <span>Go to {labels.clients}</span>
                                         </Link>
                                     </Button>
                                 }
@@ -412,7 +414,9 @@ export default function ServiceRecordsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -467,7 +471,11 @@ export default function ServiceRecordsIndex({
                                                     key={record.id}
                                                     className="align-top"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 record.id,
@@ -502,7 +510,11 @@ export default function ServiceRecordsIndex({
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <Link
                                                                 href={showClient.url(

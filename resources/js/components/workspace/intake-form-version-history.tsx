@@ -58,7 +58,10 @@ export function IntakeFormVersionHistory({
                     version.versionNumber === currentVersionNumber;
 
                 return (
-                    <Card key={version.id} className="gap-0 overflow-hidden py-0">
+                    <Card
+                        key={version.id}
+                        className="gap-0 overflow-hidden py-0"
+                    >
                         <div className="flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center">
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">

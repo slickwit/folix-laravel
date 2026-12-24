@@ -23,8 +23,7 @@ export function DentalServiceRecordBadge({
         config.procedures[dental.procedure] ?? dental.procedure;
     const showFindings =
         dental.findings &&
-        dental.findings.trim() !==
-            (hideFindingsIfMatchesSummary ?? '').trim();
+        dental.findings.trim() !== (hideFindingsIfMatchesSummary ?? '').trim();
 
     return (
         <div className="flex flex-col gap-2">

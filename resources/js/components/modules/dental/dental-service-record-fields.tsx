@@ -12,10 +12,7 @@ type DentalServiceRecordFieldsProps = {
     metadata: MetadataMap | null;
     verticalConfig: Record<string, unknown> | null;
     errors: Record<string, string | undefined>;
-    onChange: (
-        metadata: MetadataMap | null,
-        suggestedTitle?: string,
-    ) => void;
+    onChange: (metadata: MetadataMap | null, suggestedTitle?: string) => void;
 };
 
 const PERMANENT_UPPER_RIGHT = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -273,9 +270,7 @@ export function DentalServiceRecordFields({
                             type="button"
                             variant="link"
                             size="sm"
-                            onClick={() =>
-                                commit({ teeth: [], surfaces: [] })
-                            }
+                            onClick={() => commit({ teeth: [], surfaces: [] })}
                             className="h-auto p-0 text-xs"
                         >
                             Clear Teeth

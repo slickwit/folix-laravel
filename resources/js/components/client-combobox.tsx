@@ -160,7 +160,12 @@ export function ClientCombobox({
             return;
         }
 
-        if (event.key === 'Enter' && open && activeIndex >= 0 && results[activeIndex]) {
+        if (
+            event.key === 'Enter' &&
+            open &&
+            activeIndex >= 0 &&
+            results[activeIndex]
+        ) {
             event.preventDefault();
             handleChoose(results[activeIndex]);
         }

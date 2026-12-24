@@ -74,7 +74,9 @@ export function IntakeQrDialog({
         const safeOrgName = escapeHtml(orgName);
         const safeFormName = escapeHtml(displayFormName);
         const safeUrl = escapeHtml(url);
-        const logoUrl = escapeHtml(`${window.location.origin}/images/folix-logo.png`);
+        const logoUrl = escapeHtml(
+            `${window.location.origin}/images/folix-logo.png`,
+        );
 
         printWindow.document.open();
         printWindow.document.write(`<!doctype html>

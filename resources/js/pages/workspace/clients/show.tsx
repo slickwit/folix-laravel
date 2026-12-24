@@ -1039,10 +1039,8 @@ export default function ClientShow({
     >({});
 
     const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
-    const [
-        initialPaymentServiceRecordId,
-        setInitialPaymentServiceRecordId,
-    ] = useState('');
+    const [initialPaymentServiceRecordId, setInitialPaymentServiceRecordId] =
+        useState('');
     const [confirmingPayment, setConfirmingPayment] =
         useState<PaymentItem | null>(null);
     const [editingPayment, setEditingPayment] = useState<PaymentItem | null>(
@@ -1156,11 +1154,7 @@ export default function ClientShow({
                             be recorded.
                         </p>
 
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={handleRestore}
-                        >
+                        <Button type="button" size="sm" onClick={handleRestore}>
                             <ArchiveRestore aria-hidden="true" />
                             <span>Restore {labels.client}</span>
                         </Button>

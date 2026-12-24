@@ -1,4 +1,7 @@
-export function formatMinorAmount(amountMinor: number, currency: string): string {
+export function formatMinorAmount(
+    amountMinor: number,
+    currency: string,
+): string {
     const amount = amountMinor / 100;
 
     try {

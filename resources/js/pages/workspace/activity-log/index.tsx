@@ -283,7 +283,9 @@ export default function ActivityLogIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -325,7 +327,9 @@ export default function ActivityLogIndex({
                                                 key={entry.id}
                                                 className="align-top"
                                             >
-                                                <td className={cellPaddingClass}>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
                                                     <Checkbox
                                                         checked={isSelected(
                                                             entry.id,
@@ -352,7 +356,9 @@ export default function ActivityLogIndex({
                                                 >
                                                     {entry.actorName}
                                                 </td>
-                                                <td className={cellPaddingClass}>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
                                                     <div className="flex flex-wrap items-center gap-1.5">
                                                         <Badge variant="outline">
                                                             {entry.category}
@@ -378,25 +384,25 @@ export default function ActivityLogIndex({
                                 </table>
                             </div>
                         )}
-                    <TablePaginationBar
-                        currentPage={activities.currentPage}
-                        lastPage={activities.lastPage}
-                        total={activities.total}
-                        from={activities.from}
-                        to={activities.to}
-                        perPage={filters.perPage ?? 10}
-                        onPerPageChange={(perPage) =>
-                            applyFilter({ per_page: perPage })
-                        }
-                        onPageChange={(url) => {
-                            if (url) {
-                                router.visit(url, { preserveScroll: true });
+                        <TablePaginationBar
+                            currentPage={activities.currentPage}
+                            lastPage={activities.lastPage}
+                            total={activities.total}
+                            from={activities.from}
+                            to={activities.to}
+                            perPage={filters.perPage ?? 10}
+                            onPerPageChange={(perPage) =>
+                                applyFilter({ per_page: perPage })
                             }
-                        }}
-                        prevPageUrl={activities.prevPageUrl}
-                        nextPageUrl={activities.nextPageUrl}
-                        itemLabel="entries"
-                    />
+                            onPageChange={(url) => {
+                                if (url) {
+                                    router.visit(url, { preserveScroll: true });
+                                }
+                            }}
+                            prevPageUrl={activities.prevPageUrl}
+                            nextPageUrl={activities.nextPageUrl}
+                            itemLabel="entries"
+                        />
                     </CardContent>
                 </Card>
             </div>

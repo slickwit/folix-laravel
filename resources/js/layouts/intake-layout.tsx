@@ -62,7 +62,10 @@ export default function IntakeLayout({
                         </div>
                     ) : (
                         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 shadow-xs dark:bg-slate-800">
-                            <AppLogoIcon className="size-6" aria-hidden="true" />
+                            <AppLogoIcon
+                                className="size-6"
+                                aria-hidden="true"
+                            />
                         </div>
                     )}
 

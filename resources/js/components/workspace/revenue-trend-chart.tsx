@@ -108,8 +108,9 @@ export function RevenueTrendChart({
             <CardContent>
                 {!hasRevenue && !hasVisits ? (
                     <div className="flex h-[280px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                        No confirmed revenue or {serviceRecordsLabel.toLowerCase()}{' '}
-                        recorded in this period yet.
+                        No confirmed revenue or{' '}
+                        {serviceRecordsLabel.toLowerCase()} recorded in this
+                        period yet.
                     </div>
                 ) : (
                     <div className="h-[280px] w-full">

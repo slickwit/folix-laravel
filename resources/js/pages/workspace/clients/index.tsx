@@ -106,9 +106,7 @@ export default function ClientsIndex({
     const [intakeTab, setIntakeTab] = useState<'unlinked' | 'recent'>(
         'unlinked',
     );
-    const [showIntakesPanel, setShowIntakesPanel] = useState(
-        unlinkedCount > 0,
-    );
+    const [showIntakesPanel, setShowIntakesPanel] = useState(unlinkedCount > 0);
     const [archiveTarget, setArchiveTarget] = useState<DirectoryClient | null>(
         null,
     );
@@ -323,9 +321,7 @@ export default function ClientsIndex({
                                 variant="outline"
                                 aria-expanded={showIntakesPanel}
                                 onClick={() =>
-                                    setShowIntakesPanel(
-                                        (previous) => !previous,
-                                    )
+                                    setShowIntakesPanel((previous) => !previous)
                                 }
                             >
                                 <Inbox aria-hidden="true" />
@@ -680,76 +676,76 @@ export default function ClientsIndex({
                                             prefetch
                                             className="flex min-w-0 flex-1 flex-col gap-1 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         >
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="truncate text-sm font-semibold text-foreground sm:text-base">
-                                                {client.displayName}
-                                            </span>
-
-                                            {client.isArchived && (
-                                                <Badge variant="warning">
-                                                    Archived
-                                                </Badge>
-                                            )}
-
-                                            {(client.balanceDueMinor ?? 0) >
-                                                0 && (
-                                                <Badge
-                                                    variant="warning"
-                                                    className="tabular-nums"
-                                                >
-                                                    Balance:{' '}
-                                                    {formatMinorAmount(
-                                                        client.balanceDueMinor ??
-                                                            0,
-                                                        currency,
-                                                    )}
-                                                </Badge>
-                                            )}
-                                        </div>
-
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                            {client.phone && (
-                                                <span className="font-medium tabular-nums">
-                                                    {formatPhPhoneDisplay(
-                                                        client.phone,
-                                                    )}
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="truncate text-sm font-semibold text-foreground sm:text-base">
+                                                    {client.displayName}
                                                 </span>
-                                            )}
 
-                                            {client.email && (
-                                                <span className="truncate">
-                                                    {client.email}
-                                                </span>
-                                            )}
+                                                {client.isArchived && (
+                                                    <Badge variant="warning">
+                                                        Archived
+                                                    </Badge>
+                                                )}
 
-                                            <span className="tabular-nums">
-                                                {client.serviceRecordsCount}{' '}
-                                                {client.serviceRecordsCount ===
-                                                1
-                                                    ? labels.serviceRecord.toLowerCase()
-                                                    : labels.serviceRecords.toLowerCase()}
-                                            </span>
-
-                                            {client.lastServiceAt && (
-                                                <span>
-                                                    Last visit:{' '}
-                                                    <FormattedTimestamp
-                                                        iso={
-                                                            client.lastServiceAt
-                                                        }
-                                                        includeTime={false}
+                                                {(client.balanceDueMinor ?? 0) >
+                                                    0 && (
+                                                    <Badge
+                                                        variant="warning"
                                                         className="tabular-nums"
-                                                    />
-                                                </span>
-                                            )}
-                                        </div>
+                                                    >
+                                                        Balance:{' '}
+                                                        {formatMinorAmount(
+                                                            client.balanceDueMinor ??
+                                                                0,
+                                                            currency,
+                                                        )}
+                                                    </Badge>
+                                                )}
+                                            </div>
 
-                                        {isDental && (
-                                            <DentalClientSummary
-                                                metadata={client.metadata}
-                                                variant="compact"
-                                            />
-                                        )}
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                                {client.phone && (
+                                                    <span className="font-medium tabular-nums">
+                                                        {formatPhPhoneDisplay(
+                                                            client.phone,
+                                                        )}
+                                                    </span>
+                                                )}
+
+                                                {client.email && (
+                                                    <span className="truncate">
+                                                        {client.email}
+                                                    </span>
+                                                )}
+
+                                                <span className="tabular-nums">
+                                                    {client.serviceRecordsCount}{' '}
+                                                    {client.serviceRecordsCount ===
+                                                    1
+                                                        ? labels.serviceRecord.toLowerCase()
+                                                        : labels.serviceRecords.toLowerCase()}
+                                                </span>
+
+                                                {client.lastServiceAt && (
+                                                    <span>
+                                                        Last visit:{' '}
+                                                        <FormattedTimestamp
+                                                            iso={
+                                                                client.lastServiceAt
+                                                            }
+                                                            includeTime={false}
+                                                            className="tabular-nums"
+                                                        />
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {isDental && (
+                                                <DentalClientSummary
+                                                    metadata={client.metadata}
+                                                    variant="compact"
+                                                />
+                                            )}
                                         </Link>
                                     </div>
 
@@ -807,9 +803,7 @@ export default function ClientsIndex({
                         from={clients.from}
                         to={clients.to}
                         perPage={filters.perPage ?? 10}
-                        onPerPageChange={(perPage) =>
-                            visitClients({ perPage })
-                        }
+                        onPerPageChange={(perPage) => visitClients({ perPage })}
                         onPageChange={(url) => {
                             if (url) {
                                 router.visit(url, { preserveScroll: true });

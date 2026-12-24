@@ -1,5 +1,11 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ShieldAlert, SearchX, ServerCrash, Wrench } from 'lucide-react';
+import {
+    ArrowLeft,
+    ShieldAlert,
+    SearchX,
+    ServerCrash,
+    Wrench,
+} from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -85,7 +91,9 @@ export default function ErrorPage({ status }: ErrorPageProps) {
 
                         <div className="pt-2">
                             <Button asChild>
-                                <Link href={isAuthenticated ? dashboard() : '/'}>
+                                <Link
+                                    href={isAuthenticated ? dashboard() : '/'}
+                                >
                                     <ArrowLeft aria-hidden="true" />
                                     <span>
                                         {isAuthenticated

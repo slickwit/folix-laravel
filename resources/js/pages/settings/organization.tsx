@@ -57,8 +57,8 @@ export default function OrganizationSettings({
                             General details
                         </CardTitle>
                         <CardDescription>
-                            The timezone controls how daily totals and
-                            “Today” filters are calculated on the Dashboard.
+                            The timezone controls how daily totals and “Today”
+                            filters are calculated on the Dashboard.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>

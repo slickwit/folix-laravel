@@ -93,7 +93,9 @@ export function PaymentLedgerList({
                                     )}
                                 </span>
 
-                                <Badge variant={statusBadgeVariant(payment.status)}>
+                                <Badge
+                                    variant={statusBadgeVariant(payment.status)}
+                                >
                                     {statusLabel(payment.status)}
                                 </Badge>
 
@@ -102,9 +104,7 @@ export function PaymentLedgerList({
                                 </Badge>
 
                                 {payment.replacesPaymentId && (
-                                    <Badge variant="info">
-                                        Replacement
-                                    </Badge>
+                                    <Badge variant="info">Replacement</Badge>
                                 )}
                             </div>
 
@@ -196,29 +196,31 @@ export function PaymentLedgerList({
                                 </Button>
                             )}
 
-                            {canVoidOrReplace && payment.status === 'confirmed' && (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => onReplace(payment)}
-                                >
-                                    <RefreshCw aria-hidden="true" />
-                                    <span>Replace</span>
-                                </Button>
-                            )}
+                            {canVoidOrReplace &&
+                                payment.status === 'confirmed' && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => onReplace(payment)}
+                                    >
+                                        <RefreshCw aria-hidden="true" />
+                                        <span>Replace</span>
+                                    </Button>
+                                )}
 
-                            {canVoidOrReplace && payment.status !== 'voided' && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => onVoid(payment)}
-                                >
-                                    <Ban aria-hidden="true" />
-                                    <span>Void</span>
-                                </Button>
-                            )}
+                            {canVoidOrReplace &&
+                                payment.status !== 'voided' && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => onVoid(payment)}
+                                    >
+                                        <Ban aria-hidden="true" />
+                                        <span>Void</span>
+                                    </Button>
+                                )}
                         </div>
                     </li>
                 );

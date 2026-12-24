@@ -147,8 +147,8 @@ export default function PrintVisitSummary({
 
                         <div className="text-left sm:text-right">
                             <p className="text-sm font-semibold text-slate-900">
-                                {organization.labels.serviceRecord} &amp; Payment
-                                Summary
+                                {organization.labels.serviceRecord} &amp;
+                                Payment Summary
                             </p>
                             <p className="mt-0.5 text-xs text-slate-600 tabular-nums">
                                 Printed {generatedAtFormatted} ({timezone})
@@ -260,7 +260,7 @@ export default function PrintVisitSummary({
                                         <p className="mt-0.5 text-sm font-semibold text-emerald-700 tabular-nums">
                                             {formatMinorAmount(
                                                 serviceRecord.confirmedPaidMinor ??
-                                                    confirmedTotalMinor,
+                                                confirmedTotalMinor,
                                                 displayCurrency,
                                             )}
                                         </p>
@@ -272,7 +272,7 @@ export default function PrintVisitSummary({
                                         <p className="mt-0.5 text-sm font-semibold text-slate-900 tabular-nums">
                                             {formatMinorAmount(
                                                 serviceRecord.balanceDueMinor ??
-                                                    0,
+                                                0,
                                                 displayCurrency,
                                             )}
                                         </p>
@@ -362,11 +362,10 @@ export default function PrintVisitSummary({
                                                                 '—'}
                                                         </td>
                                                         <td
-                                                            className={`py-2.5 text-right align-top font-semibold tabular-nums ${
-                                                                isVoided
+                                                            className={`py-2.5 text-right align-top font-semibold tabular-nums ${isVoided
                                                                     ? 'text-slate-400 line-through'
                                                                     : 'text-slate-900'
-                                                            }`}
+                                                                }`}
                                                         >
                                                             {formatMinorAmount(
                                                                 payment.amountMinor,

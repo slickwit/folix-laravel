@@ -1,0 +1,8 @@
+vendor/
+node_modules/
+public/build/
+bootstrap/ssr/
+storage/
+resources/js/actions/
+resources/js/routes/
+resources/js/wayfinder/

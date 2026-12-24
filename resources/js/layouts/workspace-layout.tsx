@@ -1,10 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    LayoutDashboard,
-    LogOut,
-    Settings,
-    Users,
-} from 'lucide-react';
+import { LayoutDashboard, LogOut, Settings, Users } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { useFlashToast } from '@/hooks/use-flash-toast';

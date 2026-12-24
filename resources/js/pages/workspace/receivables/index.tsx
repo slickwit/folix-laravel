@@ -192,7 +192,7 @@ export default function ReceivablesIndex({
     );
 
     const buildQuery = (overrides: Record<string, string | undefined> = {}) => {
-        const query: Record<string, string> = {};
+        const query: Record<string, string | number> = {};
         const nextStatus = overrides.status ?? statusInput;
         const nextPayer = overrides.payer ?? payerInput;
         const nextAging = overrides.aging ?? agingInput;
@@ -684,7 +684,9 @@ export default function ReceivablesIndex({
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
                                             {permissions.confirmPayments && (
-                                                <th className={`w-10 ${headPaddingClass}`}>
+                                                <th
+                                                    className={`w-10 ${headPaddingClass}`}
+                                                >
                                                     <Checkbox
                                                         aria-label="Select all pending receivables on page"
                                                         checked={
@@ -732,7 +734,11 @@ export default function ReceivablesIndex({
                                                 className="align-middle"
                                             >
                                                 {permissions.confirmPayments && (
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         {item.status ===
                                                             'pending' && (
                                                             <Checkbox

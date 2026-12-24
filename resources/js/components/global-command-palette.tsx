@@ -267,9 +267,9 @@ export function GlobalCommandPalette() {
                 icon: Tags,
                 allowed: Boolean(
                     organization &&
-                        (permissions.manageServiceCatalog ||
-                            permissions.manageServiceRecords ||
-                            permissions.createPayments),
+                    (permissions.manageServiceCatalog ||
+                        permissions.manageServiceRecords ||
+                        permissions.createPayments),
                 ),
                 onSelect: () => navigateTo(serviceCatalogIndex.url()),
             },

@@ -141,9 +141,7 @@ export function FollowUpQueueCard({
                                     >
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <Badge
-                                                    variant={bucket.variant}
-                                                >
+                                                <Badge variant={bucket.variant}>
                                                     {bucket.label}
                                                 </Badge>
                                                 <span className="text-xs font-medium text-muted-foreground tabular-nums">
@@ -172,7 +170,8 @@ export function FollowUpQueueCard({
                                             </div>
 
                                             <p className="mt-0.5 text-xs text-muted-foreground">
-                                                {item.title} ({item.occurredAtLocal})
+                                                {item.title} (
+                                                {item.occurredAtLocal})
                                                 {item.followUpNote
                                                     ? ` — ${item.followUpNote}`
                                                     : ''}

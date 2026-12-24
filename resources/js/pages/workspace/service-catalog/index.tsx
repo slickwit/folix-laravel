@@ -89,14 +89,22 @@ export default function ServiceCatalogIndex({
     );
     const [togglingId, setTogglingId] = useState<string | null>(null);
 
-    const { data, setData, post, patch, processing, errors, reset, clearErrors } =
-        useForm({
-            name: '',
-            category: '',
-            description: '',
-            default_price: '',
-            default_duration_minutes: '',
-        });
+    const {
+        data,
+        setData,
+        post,
+        patch,
+        processing,
+        errors,
+        reset,
+        clearErrors,
+    } = useForm({
+        name: '',
+        category: '',
+        description: '',
+        default_price: '',
+        default_duration_minutes: '',
+    });
 
     useEffect(() => {
         setLayoutProps({
@@ -205,13 +213,17 @@ export default function ServiceCatalogIndex({
             search: string;
         }>,
     ) => {
-        router.get(serviceCatalogIndex.url({ query: buildQuery(overrides) }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            serviceCatalogIndex.url({ query: buildQuery(overrides) }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearFilters = () => {
@@ -428,7 +440,9 @@ export default function ServiceCatalogIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -483,7 +497,11 @@ export default function ServiceCatalogIndex({
                                                     key={item.id}
                                                     className="align-middle"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 item.id,
@@ -500,7 +518,11 @@ export default function ServiceCatalogIndex({
                                                             aria-label={`Select ${item.name}`}
                                                         />
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <span className="font-medium text-foreground">
                                                                 {item.name}

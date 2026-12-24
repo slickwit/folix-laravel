@@ -78,9 +78,7 @@ export function formatPhPhoneInput(value: string): string {
     return sanitized;
 }
 
-export function formatPhPhoneDisplay(
-    value: string | null | undefined,
-): string {
+export function formatPhPhoneDisplay(value: string | null | undefined): string {
     if (!value) {
         return '';
     }

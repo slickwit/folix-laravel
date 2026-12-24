@@ -211,7 +211,10 @@ export function serializeDentalClientMetadata(
         dental.emergency_contact !== null ||
         dental.hmo !== null;
 
-    if (!hasAnyValue && (!existingMetadata || Object.keys(existingMetadata).length === 0)) {
+    if (
+        !hasAnyValue &&
+        (!existingMetadata || Object.keys(existingMetadata).length === 0)
+    ) {
         return null;
     }
 

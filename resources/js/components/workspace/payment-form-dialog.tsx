@@ -177,7 +177,9 @@ export function PaymentFormDialog({
         setData,
     ]);
 
-    const availableServiceRecords = useMemo<PaymentServiceRecordOption[]>(() => {
+    const availableServiceRecords = useMemo<
+        PaymentServiceRecordOption[]
+    >(() => {
         if (fixedClient) {
             return fixedClient.serviceRecords;
         }
@@ -225,7 +227,9 @@ export function PaymentFormDialog({
         const projectedTotalMinor =
             confirmedMinor + pendingMinor + enteredMinor;
         const overageMinor =
-            billedMinor > 0 ? Math.max(0, projectedTotalMinor - billedMinor) : 0;
+            billedMinor > 0
+                ? Math.max(0, projectedTotalMinor - billedMinor)
+                : 0;
         const isOverpayment =
             !isAlreadyPaid &&
             billedMinor > 0 &&
@@ -493,9 +497,7 @@ export function PaymentFormDialog({
                                             )
                                         }
                                     />
-                                    <span>
-                                        Confirm overpayment / extra fee
-                                    </span>
+                                    <span>Confirm overpayment / extra fee</span>
                                 </label>
                             </AlertDescription>
                         </Alert>

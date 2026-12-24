@@ -24,7 +24,10 @@ import type { FinancialReportData } from '@/types';
 
 type ReportPreset = FinancialReportData['filters']['preset'];
 
-const PRESET_OPTIONS: Array<{ key: Exclude<ReportPreset, 'custom'>; label: string }> = [
+const PRESET_OPTIONS: Array<{
+    key: Exclude<ReportPreset, 'custom'>;
+    label: string;
+}> = [
     { key: 'today', label: 'Today (End-of-Day)' },
     { key: 'this_week', label: 'This Week' },
     { key: 'this_month', label: 'This Month' },
@@ -37,7 +40,9 @@ export default function ReportsIndex({
     report: FinancialReportData;
 }) {
     const { labels } = useWorkspaceOrganization();
-    const [dateFromInput, setDateFromInput] = useState(report.filters.date_from);
+    const [dateFromInput, setDateFromInput] = useState(
+        report.filters.date_from,
+    );
     const [dateToInput, setDateToInput] = useState(report.filters.date_to);
 
     useEffect(() => {
@@ -135,7 +140,8 @@ export default function ReportsIndex({
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
                         {PRESET_OPTIONS.map((option) => {
-                            const isActive = report.filters.preset === option.key;
+                            const isActive =
+                                report.filters.preset === option.key;
 
                             return (
                                 <Link

@@ -290,7 +290,8 @@ export default function PrintFinancialReport({
 
                     {/* Subtle Footer */}
                     <footer className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
-                        Internal Collection Summary — Not a BIR Accounting Report
+                        Internal Collection Summary — Not a BIR Accounting
+                        Report
                     </footer>
                 </article>
             </div>

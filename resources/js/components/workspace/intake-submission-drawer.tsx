@@ -289,7 +289,9 @@ export function IntakeSubmissionDrawer({
                                             appointment (optional)
                                         </Label>
                                         <Select
-                                            value={data.appointment_id || 'none'}
+                                            value={
+                                                data.appointment_id || 'none'
+                                            }
                                             onValueChange={(value) => {
                                                 const nextId =
                                                     value === 'none'

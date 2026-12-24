@@ -172,7 +172,10 @@ export function IntakeSignaturePad({
     const commitSignature = () => {
         const canvas = canvasRef.current;
 
-        if (!canvas || strokeDistance(strokesRef.current) < MIN_INK_DISTANCE_PX) {
+        if (
+            !canvas ||
+            strokeDistance(strokesRef.current) < MIN_INK_DISTANCE_PX
+        ) {
             setHasInk(false);
             onChange('');
             return;

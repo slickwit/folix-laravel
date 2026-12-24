@@ -10,6 +10,7 @@
 - The first vertical is the optional `Dental` preset. Dental-specific UI and rules belong in that module and must not become assumptions in the shared core.
 - Use ULIDs or UUIDs for public-facing identifiers such as intake links. Internal numeric keys must not be exposed in public URLs.
 - Use pnpm for JavaScript dependency installation and scripts; commit `pnpm-lock.yaml` and do not add npm or Yarn lockfiles.
+- Before finishing any frontend or full-stack task, always run `pnpm run types:check`, `pnpm run lint`, and `pnpm build` (or `pnpm run check && pnpm build`) alongside `php artisan test`.
 
 ## UI & Layout Conventions
 - Always extend Laravel's built-in `AppLayout` (`AppSidebarLayout`) and existing `resources/js/components/ui/*` shadcn/ui primitives. Do NOT create parallel workspace layouts or duplicate UI primitives when a starter component already exists.

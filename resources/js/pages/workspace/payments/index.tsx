@@ -61,11 +61,7 @@ import { exportMethod as exportPayments } from '@/routes/workspace/payments';
 import type { PaymentItem, PaymentServiceRecordOption } from '@/types';
 
 type PaymentPreset =
-    | 'today'
-    | 'last_7_days'
-    | 'this_month'
-    | 'all_time'
-    | 'custom';
+    'today' | 'last_7_days' | 'this_month' | 'all_time' | 'custom';
 
 type PaymentsIndexProps = {
     filters: {
@@ -235,7 +231,7 @@ export default function PaymentsIndex({
     }, [replacingPayment]);
 
     const exportUrl = useMemo(() => {
-        const query: Record<string, string> = {};
+        const query: Record<string, string | number> = {};
 
         if (filters.preset === 'all_time') {
             query.all_time = '1';
@@ -283,7 +279,7 @@ export default function PaymentsIndex({
     const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
-        const query: Record<string, string> = {};
+        const query: Record<string, string | number> = {};
         if (dateFromInput !== '' || dateToInput !== '') {
             query.preset = 'custom';
             if (dateFromInput !== '') {
@@ -309,13 +305,17 @@ export default function PaymentsIndex({
             query.per_page = nextPerPage;
         }
 
-        router.get(paymentsIndex.url({ query }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            paymentsIndex.url({ query }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const [isFetching, setIsFetching] = useState(false);
@@ -376,13 +376,17 @@ export default function PaymentsIndex({
             query.per_page = nextPerPage;
         }
 
-        router.get(paymentsIndex.url({ query }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            paymentsIndex.url({ query }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearFilters = () => {
@@ -392,13 +396,17 @@ export default function PaymentsIndex({
         setStatusInput('all');
         setMethodInput('all');
 
-        router.get(paymentsIndex.url(), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            paymentsIndex.url(),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const activeFilterChips: ActiveFilterChip[] = [];
@@ -409,8 +417,8 @@ export default function PaymentsIndex({
             value:
                 filters.preset === 'custom'
                     ? `${filters.date_from || '…'} to ${filters.date_to || '…'}`
-                    : DATE_PRESETS.find((p) => p.key === filters.preset)
-                          ?.label ?? filters.preset,
+                    : (DATE_PRESETS.find((p) => p.key === filters.preset)
+                          ?.label ?? filters.preset),
             onRemove: () => {
                 setDateFromInput('');
                 setDateToInput('');
@@ -769,7 +777,9 @@ export default function PaymentsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -822,7 +832,11 @@ export default function PaymentsIndex({
                                                     key={payment.id}
                                                     className="align-top"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 payment.id,
@@ -856,7 +870,11 @@ export default function PaymentsIndex({
                                                             </span>
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <Link
                                                                 href={showClient.url(
@@ -877,7 +895,11 @@ export default function PaymentsIndex({
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-wrap items-center gap-1.5">
                                                             <Badge variant="outline">
                                                                 {

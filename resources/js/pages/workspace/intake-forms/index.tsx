@@ -104,7 +104,9 @@ function slugifyKey(raw: string, fallback: string): string {
         return fallback;
     }
 
-    return /^[a-z]/.test(cleaned) ? cleaned.slice(0, 56) : `${fallback}_${cleaned}`.slice(0, 56);
+    return /^[a-z]/.test(cleaned)
+        ? cleaned.slice(0, 56)
+        : `${fallback}_${cleaned}`.slice(0, 56);
 }
 
 function makeUniqueKey(
@@ -496,7 +498,9 @@ export default function IntakeFormsIndex({
         if (allSectionsExpanded) {
             setExpandedSections(new Set());
         } else {
-            setExpandedSections(new Set(sections.map((section) => section.key)));
+            setExpandedSections(
+                new Set(sections.map((section) => section.key)),
+            );
         }
     };
 
@@ -1297,471 +1301,476 @@ export default function IntakeFormsIndex({
                                             </CardHeader>
 
                                             <CardContent className="flex flex-col gap-3 py-4">
-                                        {section.fields.map(
-                                            (field, fieldIndex) => {
-                                                const isEditing =
-                                                    editingFieldKey ===
-                                                    field.key;
-                                                const nameLocked =
-                                                    isProtectedNameField(field);
-                                                const phoneLocked =
-                                                    isProtectedPhoneField(
-                                                        field,
-                                                    );
-                                                const locked =
-                                                    nameLocked || phoneLocked;
+                                                {section.fields.map(
+                                                    (field, fieldIndex) => {
+                                                        const isEditing =
+                                                            editingFieldKey ===
+                                                            field.key;
+                                                        const nameLocked =
+                                                            isProtectedNameField(
+                                                                field,
+                                                            );
+                                                        const phoneLocked =
+                                                            isProtectedPhoneField(
+                                                                field,
+                                                            );
+                                                        const locked =
+                                                            nameLocked ||
+                                                            phoneLocked;
 
-                                                return (
-                                                    <div
-                                                        key={field.key}
-                                                        className="rounded-xl border bg-background p-3.5"
-                                                    >
-                                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                                                <span className="truncate text-sm font-medium text-foreground">
-                                                                    {field.label ||
-                                                                        'Untitled field'}
-                                                                </span>
-                                                                <Badge variant="outline">
-                                                                    {FIELD_TYPE_LABELS[
-                                                                        field
-                                                                            .type
-                                                                    ] ??
-                                                                        field.type}
-                                                                </Badge>
-                                                                {field.required && (
-                                                                    <Badge variant="warning">
-                                                                        Required
-                                                                    </Badge>
-                                                                )}
-                                                                {nameLocked && (
-                                                                    <Badge variant="info">
-                                                                        <Lock aria-hidden="true" />
-                                                                        <span>
-                                                                            Core:{' '}
-                                                                            {
-                                                                                labels.client
-                                                                            }{' '}
-                                                                            Name
+                                                        return (
+                                                            <div
+                                                                key={field.key}
+                                                                className="rounded-xl border bg-background p-3.5"
+                                                            >
+                                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                                                        <span className="truncate text-sm font-medium text-foreground">
+                                                                            {field.label ||
+                                                                                'Untitled field'}
                                                                         </span>
-                                                                    </Badge>
-                                                                )}
-                                                                {phoneLocked && (
-                                                                    <Badge variant="info">
-                                                                        <Lock aria-hidden="true" />
-                                                                        <span>
-                                                                            Core:{' '}
-                                                                            {
-                                                                                labels.client
-                                                                            }{' '}
-                                                                            Phone
-                                                                        </span>
-                                                                    </Badge>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="flex shrink-0 items-center gap-1">
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    aria-label={`Move ${field.label} up`}
-                                                                    disabled={
-                                                                        fieldIndex ===
-                                                                        0
-                                                                    }
-                                                                    onClick={() =>
-                                                                        updateSection(
-                                                                            sectionIndex,
-                                                                            (
-                                                                                current,
-                                                                            ) => ({
-                                                                                ...current,
-                                                                                fields: moveItem(
-                                                                                    current.fields,
-                                                                                    fieldIndex,
-                                                                                    -1,
-                                                                                ),
-                                                                            }),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <ArrowUp aria-hidden="true" />
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    aria-label={`Move ${field.label} down`}
-                                                                    disabled={
-                                                                        fieldIndex ===
-                                                                        section
-                                                                            .fields
-                                                                            .length -
-                                                                            1
-                                                                    }
-                                                                    onClick={() =>
-                                                                        updateSection(
-                                                                            sectionIndex,
-                                                                            (
-                                                                                current,
-                                                                            ) => ({
-                                                                                ...current,
-                                                                                fields: moveItem(
-                                                                                    current.fields,
-                                                                                    fieldIndex,
-                                                                                    1,
-                                                                                ),
-                                                                            }),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <ArrowDown aria-hidden="true" />
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="outline"
-                                                                    size="sm"
-                                                                    onClick={() =>
-                                                                        setEditingFieldKey(
-                                                                            isEditing
-                                                                                ? null
-                                                                                : field.key,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <span>
-                                                                        {isEditing
-                                                                            ? 'Done'
-                                                                            : 'Edit'}
-                                                                    </span>
-                                                                </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    aria-label={`Remove ${field.label}`}
-                                                                    disabled={
-                                                                        locked ||
-                                                                        section
-                                                                            .fields
-                                                                            .length <=
-                                                                            1
-                                                                    }
-                                                                    title={
-                                                                        locked
-                                                                            ? 'Core linking field cannot be removed'
-                                                                            : undefined
-                                                                    }
-                                                                    onClick={() =>
-                                                                        removeField(
-                                                                            sectionIndex,
-                                                                            fieldIndex,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Trash2 aria-hidden="true" />
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-
-                                                        {isEditing && (
-                                                            <div className="mt-4 grid grid-cols-1 gap-4 border-t border-dashed pt-4 sm:grid-cols-2">
-                                                                <div className="flex flex-col gap-1.5">
-                                                                    <Label
-                                                                        htmlFor={`field-label-${field.key}`}
-                                                                    >
-                                                                        Field
-                                                                        label
-                                                                    </Label>
-                                                                    <Input
-                                                                        id={`field-label-${field.key}`}
-                                                                        value={
-                                                                            field.label
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            updateField(
-                                                                                sectionIndex,
-                                                                                fieldIndex,
-                                                                                (
-                                                                                    current,
-                                                                                ) => ({
-                                                                                    ...current,
-                                                                                    label: event
-                                                                                        .target
-                                                                                        .value,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </div>
-
-                                                                <div className="flex flex-col gap-1.5">
-                                                                    <Label
-                                                                        htmlFor={`field-type-${field.key}`}
-                                                                    >
-                                                                        Field
-                                                                        type
-                                                                    </Label>
-                                                                    <select
-                                                                        id={`field-type-${field.key}`}
-                                                                        disabled={
-                                                                            nameLocked
-                                                                        }
-                                                                        value={
-                                                                            field.type
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            handleFieldTypeChange(
-                                                                                sectionIndex,
-                                                                                fieldIndex,
-                                                                                event
-                                                                                    .target
-                                                                                    .value as IntakeFieldType,
-                                                                            )
-                                                                        }
-                                                                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
-                                                                    >
-                                                                        {FIELD_TYPE_OPTIONS.map(
-                                                                            (
-                                                                                option,
-                                                                            ) => (
-                                                                                <option
-                                                                                    key={
-                                                                                        option.value
-                                                                                    }
-                                                                                    value={
-                                                                                        option.value
-                                                                                    }
-                                                                                >
-                                                                                    {
-                                                                                        option.label
-                                                                                    }
-                                                                                </option>
-                                                                            ),
+                                                                        <Badge variant="outline">
+                                                                            {FIELD_TYPE_LABELS[
+                                                                                field
+                                                                                    .type
+                                                                            ] ??
+                                                                                field.type}
+                                                                        </Badge>
+                                                                        {field.required && (
+                                                                            <Badge variant="warning">
+                                                                                Required
+                                                                            </Badge>
                                                                         )}
-                                                                    </select>
+                                                                        {nameLocked && (
+                                                                            <Badge variant="info">
+                                                                                <Lock aria-hidden="true" />
+                                                                                <span>
+                                                                                    Core:{' '}
+                                                                                    {
+                                                                                        labels.client
+                                                                                    }{' '}
+                                                                                    Name
+                                                                                </span>
+                                                                            </Badge>
+                                                                        )}
+                                                                        {phoneLocked && (
+                                                                            <Badge variant="info">
+                                                                                <Lock aria-hidden="true" />
+                                                                                <span>
+                                                                                    Core:{' '}
+                                                                                    {
+                                                                                        labels.client
+                                                                                    }{' '}
+                                                                                    Phone
+                                                                                </span>
+                                                                            </Badge>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <div className="flex shrink-0 items-center gap-1">
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            aria-label={`Move ${field.label} up`}
+                                                                            disabled={
+                                                                                fieldIndex ===
+                                                                                0
+                                                                            }
+                                                                            onClick={() =>
+                                                                                updateSection(
+                                                                                    sectionIndex,
+                                                                                    (
+                                                                                        current,
+                                                                                    ) => ({
+                                                                                        ...current,
+                                                                                        fields: moveItem(
+                                                                                            current.fields,
+                                                                                            fieldIndex,
+                                                                                            -1,
+                                                                                        ),
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <ArrowUp aria-hidden="true" />
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            aria-label={`Move ${field.label} down`}
+                                                                            disabled={
+                                                                                fieldIndex ===
+                                                                                section
+                                                                                    .fields
+                                                                                    .length -
+                                                                                    1
+                                                                            }
+                                                                            onClick={() =>
+                                                                                updateSection(
+                                                                                    sectionIndex,
+                                                                                    (
+                                                                                        current,
+                                                                                    ) => ({
+                                                                                        ...current,
+                                                                                        fields: moveItem(
+                                                                                            current.fields,
+                                                                                            fieldIndex,
+                                                                                            1,
+                                                                                        ),
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <ArrowDown aria-hidden="true" />
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            onClick={() =>
+                                                                                setEditingFieldKey(
+                                                                                    isEditing
+                                                                                        ? null
+                                                                                        : field.key,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <span>
+                                                                                {isEditing
+                                                                                    ? 'Done'
+                                                                                    : 'Edit'}
+                                                                            </span>
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="icon"
+                                                                            aria-label={`Remove ${field.label}`}
+                                                                            disabled={
+                                                                                locked ||
+                                                                                section
+                                                                                    .fields
+                                                                                    .length <=
+                                                                                    1
+                                                                            }
+                                                                            title={
+                                                                                locked
+                                                                                    ? 'Core linking field cannot be removed'
+                                                                                    : undefined
+                                                                            }
+                                                                            onClick={() =>
+                                                                                removeField(
+                                                                                    sectionIndex,
+                                                                                    fieldIndex,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Trash2 aria-hidden="true" />
+                                                                        </Button>
+                                                                    </div>
                                                                 </div>
 
-                                                                <div className="flex flex-col gap-1.5">
-                                                                    <Label
-                                                                        htmlFor={`field-placeholder-${field.key}`}
-                                                                    >
-                                                                        Placeholder
-                                                                        (optional)
-                                                                    </Label>
-                                                                    <Input
-                                                                        id={`field-placeholder-${field.key}`}
-                                                                        value={
-                                                                            field.placeholder ??
-                                                                            ''
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            updateField(
-                                                                                sectionIndex,
-                                                                                fieldIndex,
-                                                                                (
-                                                                                    current,
-                                                                                ) => ({
-                                                                                    ...current,
-                                                                                    placeholder:
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </div>
-
-                                                                <div className="flex flex-col gap-1.5">
-                                                                    <Label
-                                                                        htmlFor={`field-help-${field.key}`}
-                                                                    >
-                                                                        Helper
-                                                                        text
-                                                                        (optional)
-                                                                    </Label>
-                                                                    <Input
-                                                                        id={`field-help-${field.key}`}
-                                                                        value={
-                                                                            field.help_text ??
-                                                                            ''
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            updateField(
-                                                                                sectionIndex,
-                                                                                fieldIndex,
-                                                                                (
-                                                                                    current,
-                                                                                ) => ({
-                                                                                    ...current,
-                                                                                    help_text:
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </div>
-
-                                                                <div className="flex items-center gap-2 sm:col-span-2">
-                                                                    <Checkbox
-                                                                        id={`field-required-${field.key}`}
-                                                                        checked={
-                                                                            field.required
-                                                                        }
-                                                                        disabled={
-                                                                            nameLocked
-                                                                        }
-                                                                        onCheckedChange={(
-                                                                            checked,
-                                                                        ) =>
-                                                                            updateField(
-                                                                                sectionIndex,
-                                                                                fieldIndex,
-                                                                                (
-                                                                                    current,
-                                                                                ) => ({
-                                                                                    ...current,
-                                                                                    required:
-                                                                                        checked ===
-                                                                                        true,
-                                                                                }),
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                    <Label
-                                                                        htmlFor={`field-required-${field.key}`}
-                                                                        className="text-sm font-normal"
-                                                                    >
-                                                                        Required
-                                                                        field
-                                                                        {nameLocked &&
-                                                                            ` (always required for ${labels.client.toLowerCase()} linking)`}
-                                                                    </Label>
-                                                                </div>
-
-                                                                {hasOptions(
-                                                                    field.type,
-                                                                ) && (
-                                                                    <div className="flex flex-col gap-2 rounded-lg border border-dashed bg-muted/30 p-3 sm:col-span-2">
-                                                                        <div className="flex items-center justify-between gap-2">
-                                                                            <Label className="text-xs font-medium text-muted-foreground">
-                                                                                Choices
+                                                                {isEditing && (
+                                                                    <div className="mt-4 grid grid-cols-1 gap-4 border-t border-dashed pt-4 sm:grid-cols-2">
+                                                                        <div className="flex flex-col gap-1.5">
+                                                                            <Label
+                                                                                htmlFor={`field-label-${field.key}`}
+                                                                            >
+                                                                                Field
+                                                                                label
                                                                             </Label>
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="outline"
-                                                                                size="sm"
-                                                                                onClick={() =>
-                                                                                    addOption(
+                                                                            <Input
+                                                                                id={`field-label-${field.key}`}
+                                                                                value={
+                                                                                    field.label
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateField(
                                                                                         sectionIndex,
                                                                                         fieldIndex,
+                                                                                        (
+                                                                                            current,
+                                                                                        ) => ({
+                                                                                            ...current,
+                                                                                            label: event
+                                                                                                .target
+                                                                                                .value,
+                                                                                        }),
                                                                                     )
                                                                                 }
-                                                                            >
-                                                                                <Plus aria-hidden="true" />
-                                                                                <span>
-                                                                                    Add
-                                                                                    Option
-                                                                                </span>
-                                                                            </Button>
+                                                                            />
                                                                         </div>
 
-                                                                        <div className="flex flex-col gap-2">
-                                                                            {(
-                                                                                field.options ??
-                                                                                []
-                                                                            ).map(
-                                                                                (
-                                                                                    option,
-                                                                                    optionIndex,
-                                                                                ) => (
-                                                                                    <div
-                                                                                        key={
-                                                                                            optionIndex
-                                                                                        }
-                                                                                        className="flex items-center gap-2"
-                                                                                    >
-                                                                                        <Input
+                                                                        <div className="flex flex-col gap-1.5">
+                                                                            <Label
+                                                                                htmlFor={`field-type-${field.key}`}
+                                                                            >
+                                                                                Field
+                                                                                type
+                                                                            </Label>
+                                                                            <select
+                                                                                id={`field-type-${field.key}`}
+                                                                                disabled={
+                                                                                    nameLocked
+                                                                                }
+                                                                                value={
+                                                                                    field.type
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    handleFieldTypeChange(
+                                                                                        sectionIndex,
+                                                                                        fieldIndex,
+                                                                                        event
+                                                                                            .target
+                                                                                            .value as IntakeFieldType,
+                                                                                    )
+                                                                                }
+                                                                                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+                                                                            >
+                                                                                {FIELD_TYPE_OPTIONS.map(
+                                                                                    (
+                                                                                        option,
+                                                                                    ) => (
+                                                                                        <option
+                                                                                            key={
+                                                                                                option.value
+                                                                                            }
                                                                                             value={
-                                                                                                option.label
-                                                                                            }
-                                                                                            placeholder="Option label…"
-                                                                                            onChange={(
-                                                                                                event,
-                                                                                            ) =>
-                                                                                                updateOptionLabel(
-                                                                                                    sectionIndex,
-                                                                                                    fieldIndex,
-                                                                                                    optionIndex,
-                                                                                                    event
-                                                                                                        .target
-                                                                                                        .value,
-                                                                                                )
-                                                                                            }
-                                                                                        />
-                                                                                        <Button
-                                                                                            type="button"
-                                                                                            variant="ghost"
-                                                                                            size="icon"
-                                                                                            aria-label="Remove option"
-                                                                                            disabled={
-                                                                                                (
-                                                                                                    field.options ??
-                                                                                                    []
-                                                                                                )
-                                                                                                    .length <=
-                                                                                                1
-                                                                                            }
-                                                                                            onClick={() =>
-                                                                                                removeOption(
-                                                                                                    sectionIndex,
-                                                                                                    fieldIndex,
-                                                                                                    optionIndex,
-                                                                                                )
+                                                                                                option.value
                                                                                             }
                                                                                         >
-                                                                                            <Trash2 aria-hidden="true" />
-                                                                                        </Button>
-                                                                                    </div>
-                                                                                ),
-                                                                            )}
+                                                                                            {
+                                                                                                option.label
+                                                                                            }
+                                                                                        </option>
+                                                                                    ),
+                                                                                )}
+                                                                            </select>
                                                                         </div>
+
+                                                                        <div className="flex flex-col gap-1.5">
+                                                                            <Label
+                                                                                htmlFor={`field-placeholder-${field.key}`}
+                                                                            >
+                                                                                Placeholder
+                                                                                (optional)
+                                                                            </Label>
+                                                                            <Input
+                                                                                id={`field-placeholder-${field.key}`}
+                                                                                value={
+                                                                                    field.placeholder ??
+                                                                                    ''
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateField(
+                                                                                        sectionIndex,
+                                                                                        fieldIndex,
+                                                                                        (
+                                                                                            current,
+                                                                                        ) => ({
+                                                                                            ...current,
+                                                                                            placeholder:
+                                                                                                event
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        }),
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                        </div>
+
+                                                                        <div className="flex flex-col gap-1.5">
+                                                                            <Label
+                                                                                htmlFor={`field-help-${field.key}`}
+                                                                            >
+                                                                                Helper
+                                                                                text
+                                                                                (optional)
+                                                                            </Label>
+                                                                            <Input
+                                                                                id={`field-help-${field.key}`}
+                                                                                value={
+                                                                                    field.help_text ??
+                                                                                    ''
+                                                                                }
+                                                                                onChange={(
+                                                                                    event,
+                                                                                ) =>
+                                                                                    updateField(
+                                                                                        sectionIndex,
+                                                                                        fieldIndex,
+                                                                                        (
+                                                                                            current,
+                                                                                        ) => ({
+                                                                                            ...current,
+                                                                                            help_text:
+                                                                                                event
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        }),
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                        </div>
+
+                                                                        <div className="flex items-center gap-2 sm:col-span-2">
+                                                                            <Checkbox
+                                                                                id={`field-required-${field.key}`}
+                                                                                checked={
+                                                                                    field.required
+                                                                                }
+                                                                                disabled={
+                                                                                    nameLocked
+                                                                                }
+                                                                                onCheckedChange={(
+                                                                                    checked,
+                                                                                ) =>
+                                                                                    updateField(
+                                                                                        sectionIndex,
+                                                                                        fieldIndex,
+                                                                                        (
+                                                                                            current,
+                                                                                        ) => ({
+                                                                                            ...current,
+                                                                                            required:
+                                                                                                checked ===
+                                                                                                true,
+                                                                                        }),
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <Label
+                                                                                htmlFor={`field-required-${field.key}`}
+                                                                                className="text-sm font-normal"
+                                                                            >
+                                                                                Required
+                                                                                field
+                                                                                {nameLocked &&
+                                                                                    ` (always required for ${labels.client.toLowerCase()} linking)`}
+                                                                            </Label>
+                                                                        </div>
+
+                                                                        {hasOptions(
+                                                                            field.type,
+                                                                        ) && (
+                                                                            <div className="flex flex-col gap-2 rounded-lg border border-dashed bg-muted/30 p-3 sm:col-span-2">
+                                                                                <div className="flex items-center justify-between gap-2">
+                                                                                    <Label className="text-xs font-medium text-muted-foreground">
+                                                                                        Choices
+                                                                                    </Label>
+                                                                                    <Button
+                                                                                        type="button"
+                                                                                        variant="outline"
+                                                                                        size="sm"
+                                                                                        onClick={() =>
+                                                                                            addOption(
+                                                                                                sectionIndex,
+                                                                                                fieldIndex,
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        <Plus aria-hidden="true" />
+                                                                                        <span>
+                                                                                            Add
+                                                                                            Option
+                                                                                        </span>
+                                                                                    </Button>
+                                                                                </div>
+
+                                                                                <div className="flex flex-col gap-2">
+                                                                                    {(
+                                                                                        field.options ??
+                                                                                        []
+                                                                                    ).map(
+                                                                                        (
+                                                                                            option,
+                                                                                            optionIndex,
+                                                                                        ) => (
+                                                                                            <div
+                                                                                                key={
+                                                                                                    optionIndex
+                                                                                                }
+                                                                                                className="flex items-center gap-2"
+                                                                                            >
+                                                                                                <Input
+                                                                                                    value={
+                                                                                                        option.label
+                                                                                                    }
+                                                                                                    placeholder="Option label…"
+                                                                                                    onChange={(
+                                                                                                        event,
+                                                                                                    ) =>
+                                                                                                        updateOptionLabel(
+                                                                                                            sectionIndex,
+                                                                                                            fieldIndex,
+                                                                                                            optionIndex,
+                                                                                                            event
+                                                                                                                .target
+                                                                                                                .value,
+                                                                                                        )
+                                                                                                    }
+                                                                                                />
+                                                                                                <Button
+                                                                                                    type="button"
+                                                                                                    variant="ghost"
+                                                                                                    size="icon"
+                                                                                                    aria-label="Remove option"
+                                                                                                    disabled={
+                                                                                                        (
+                                                                                                            field.options ??
+                                                                                                            []
+                                                                                                        )
+                                                                                                            .length <=
+                                                                                                        1
+                                                                                                    }
+                                                                                                    onClick={() =>
+                                                                                                        removeOption(
+                                                                                                            sectionIndex,
+                                                                                                            fieldIndex,
+                                                                                                            optionIndex,
+                                                                                                        )
+                                                                                                    }
+                                                                                                >
+                                                                                                    <Trash2 aria-hidden="true" />
+                                                                                                </Button>
+                                                                                            </div>
+                                                                                        ),
+                                                                                    )}
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
                                                                     </div>
                                                                 )}
                                                             </div>
-                                                        )}
-                                                    </div>
-                                                );
-                                            },
-                                        )}
+                                                        );
+                                                    },
+                                                )}
 
-                                        <div>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    addField(sectionIndex)
-                                                }
-                                            >
-                                                <Plus aria-hidden="true" />
-                                                <span>Add Field</span>
-                                            </Button>
-                                        </div>
-                                    </CardContent>
-                                    </>
+                                                <div>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            addField(
+                                                                sectionIndex,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Plus aria-hidden="true" />
+                                                        <span>Add Field</span>
+                                                    </Button>
+                                                </div>
+                                            </CardContent>
+                                        </>
                                     )}
                                 </Card>
                             );

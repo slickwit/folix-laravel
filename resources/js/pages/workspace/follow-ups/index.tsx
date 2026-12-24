@@ -42,11 +42,7 @@ import {
 } from '@/routes/workspace/service-records/follow-up';
 
 type FollowUpTab =
-    | 'overdue'
-    | 'due_today'
-    | 'upcoming'
-    | 'all_open'
-    | 'completed';
+    'overdue' | 'due_today' | 'upcoming' | 'all_open' | 'completed';
 
 type FollowUpPageItem = {
     id: string;
@@ -137,8 +133,10 @@ export default function FollowUpsIndex({
         setSearchInput(filters.search);
     }, [filters.search]);
 
-    const buildQuery = (overrides: { tab?: FollowUpTab; search?: string } = {}) => {
-        const merged: Record<string, string> = {};
+    const buildQuery = (
+        overrides: { tab?: FollowUpTab; search?: string } = {},
+    ) => {
+        const merged: Record<string, string | number> = {};
         const nextTab = overrides.tab ?? filters.tab;
         const nextSearch = overrides.search ?? searchInput;
 
@@ -188,13 +186,17 @@ export default function FollowUpsIndex({
             }
         }
 
-        router.get(followUpsIndex.url({ query }), {}, {
-            preserveState: true,
-            preserveScroll: true,
-            replace: true,
-            onStart: () => setIsFetching(true),
-            onFinish: () => setIsFetching(false),
-        });
+        router.get(
+            followUpsIndex.url({ query }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
     };
 
     const clearSearch = () => {
@@ -365,9 +367,7 @@ export default function FollowUpsIndex({
                                 action={
                                     <Button asChild size="sm" variant="outline">
                                         <Link href={clientsIndex()}>
-                                            <span>
-                                                Open {labels.clients}
-                                            </span>
+                                            <span>Open {labels.clients}</span>
                                         </Link>
                                     </Button>
                                 }
@@ -377,7 +377,9 @@ export default function FollowUpsIndex({
                                 <table className="w-full text-left text-sm">
                                     <thead className="border-b bg-muted/40 text-xs font-medium text-muted-foreground">
                                         <tr>
-                                            <th className={`w-10 ${headPaddingClass}`}>
+                                            <th
+                                                className={`w-10 ${headPaddingClass}`}
+                                            >
                                                 <Checkbox
                                                     checked={
                                                         allSelected
@@ -427,7 +429,11 @@ export default function FollowUpsIndex({
                                                     key={item.id}
                                                     className="align-top"
                                                 >
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <Checkbox
                                                             checked={isSelected(
                                                                 item.id,
@@ -444,7 +450,11 @@ export default function FollowUpsIndex({
                                                             aria-label={`Select ${item.clientName}`}
                                                         />
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <Link
                                                                 href={showClient.url(
@@ -470,7 +480,11 @@ export default function FollowUpsIndex({
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className={cellPaddingClass}>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
                                                         <div className="flex flex-col gap-0.5">
                                                             <span className="font-medium text-foreground">
                                                                 {item.title}

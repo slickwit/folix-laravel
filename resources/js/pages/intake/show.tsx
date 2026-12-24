@@ -242,12 +242,18 @@ function UnavailableView({
                 </h1>
 
                 <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
-                    <span translate="no" className="font-medium text-foreground">
+                    <span
+                        translate="no"
+                        className="font-medium text-foreground"
+                    >
                         {form.name}
                     </span>{' '}
                     is no longer accepting new responses online. Please check in
                     directly with the front desk at{' '}
-                    <span translate="no" className="font-medium text-foreground">
+                    <span
+                        translate="no"
+                        className="font-medium text-foreground"
+                    >
                         {organization.name}
                     </span>
                     .
@@ -327,7 +333,10 @@ function CheckedInView({
 
                 <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
                     Your signed intake response has been saved for{' '}
-                    <span translate="no" className="font-medium text-foreground">
+                    <span
+                        translate="no"
+                        className="font-medium text-foreground"
+                    >
                         {organization.name}
                     </span>
                     . Please have a seat and wait for a team member to call your
@@ -405,24 +414,20 @@ export default function Show({
         return null;
     }, [version]);
 
-    const {
-        data,
-        setData,
-        post,
-        processing,
-        errors,
-        reset,
-        clearErrors,
-    } = useForm<IntakeFormState>({
-        form_version_id: version?.id ?? '',
-        answers: buildInitialAnswers(version),
-        consented: false,
-        signature_data: '',
-        signer_name: '',
-        signer_relationship: 'self',
-    });
+    const { data, setData, post, processing, errors, reset, clearErrors } =
+        useForm<IntakeFormState>({
+            form_version_id: version?.id ?? '',
+            answers: buildInitialAnswers(version),
+            consented: false,
+            signature_data: '',
+            signer_name: '',
+            signer_relationship: 'self',
+        });
 
-    const isDirty = useMemo(() => hasAnyUserInput(data, version), [data, version]);
+    const isDirty = useMemo(
+        () => hasAnyUserInput(data, version),
+        [data, version],
+    );
 
     useEffect(() => {
         if (!isDirty || processing || showCheckedIn) {
@@ -1199,10 +1204,7 @@ export default function Show({
                                                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                                                     {(
                                                         [
-                                                            [
-                                                                'self',
-                                                                'Myself',
-                                                            ],
+                                                            ['self', 'Myself'],
                                                             [
                                                                 'representative',
                                                                 'Parent, Guardian, or Representative',
@@ -1270,9 +1272,7 @@ export default function Show({
                                                         autoComplete="off"
                                                         required
                                                         placeholder="Full name of person signing…"
-                                                        value={
-                                                            data.signer_name
-                                                        }
+                                                        value={data.signer_name}
                                                         aria-invalid={
                                                             Boolean(
                                                                 errors.signer_name,
@@ -1349,9 +1349,7 @@ export default function Show({
                                                                     ? 'field-signer_relationship-error'
                                                                     : undefined
                                                             }
-                                                            onChange={(
-                                                                event,
-                                                            ) =>
+                                                            onChange={(event) =>
                                                                 setData(
                                                                     'signer_relationship',
                                                                     event.target
