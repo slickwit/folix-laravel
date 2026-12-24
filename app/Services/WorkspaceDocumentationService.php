@@ -10,7 +10,7 @@ use App\Support\WorkspaceOrganization;
  */
 final class WorkspaceDocumentationService
 {
-    public const DOCS_VERSION = 'v4.0';
+    public const DOCS_VERSION = 'v4.5.2';
 
     public const LAST_UPDATED = 'December 25, 2026';
 
@@ -225,6 +225,7 @@ final class WorkspaceDocumentationService
                     ['label' => 'Revert', 'variant' => 'outline', 'meaning' => 'Available ONLY on safe operational toggles: Service Catalog archive/restore, Follow-Up completion, and non-completed Appointment status changes (when unlinked to a '.$recordLower.').', 'next_action' => 'Click Revert (Owner only) to restore the previous state and log a new audit entry.'],
                     ['label' => 'Reverted', 'variant' => 'secondary', 'meaning' => 'This entry has already been safely reverted once.', 'next_action' => 'No further action needed; check the linked reverted entry for history.'],
                     ['label' => 'via Folix Support', 'variant' => 'secondary', 'meaning' => 'Action was performed by a Folix platform admin during a transparent View As support session.', 'next_action' => 'Hover the badge to see the support admin\'s name.'],
+                    ['label' => 'Tour Sample', 'variant' => 'outline', 'meaning' => 'Temporary read-only walkthrough row used inside Guided Workflows (never saved to the database).', 'next_action' => 'Click Next in the walkthrough or close the tour to make sample rows disappear immediately.'],
                 ],
             ],
             [
@@ -281,6 +282,7 @@ final class WorkspaceDocumentationService
                     'Switch between Day, Week, and From Today views with Prev / Today / Next and a date picker.',
                     'Filter by status, booking type (Scheduled / Walk-In), assigned '.$provider.', and live debounced search.',
                     'Link unlinked walk-ins to an existing '.$clientLower.', a new profile, or a recent intake submission (last 48 hours).',
+                    'A non-blocking amber past-time warning (15-minute grace buffer in your workspace timezone) helps catch accidental AM/PM typos while still allowing legitimate walk-in backfills.',
                 ],
             ],
             [
@@ -418,6 +420,29 @@ final class WorkspaceDocumentationService
         ];
 
         $pages[] = [
+            'name' => 'QR Studio',
+            'path' => 'Operations → QR Studio',
+            'access' => 'View & Print: Owner & Staff · Create/Edit/Delete: Owner only',
+            'summary' => 'Design and print branded A6, A5, or A4 desk standees for your permanent Intake Form, Payment / QRPh, Website / Review Link, Guest Wi-Fi, and Custom QR codes.',
+            'highlights' => [
+                'Permanent auto-synced Intake Form QR card is always ready and cannot be deleted.',
+                'Upload-to-Regenerate QR reads an existing GCash, Maya, BPI, QRPh, or any QR screenshot directly in your browser (the screenshot is never uploaded) and generates a crisp printable standee without altering payment details.',
+                'Customize optional title, badge label, toggleable badge/accent bar/business details, logo placement (Top Center, Top Left, Center Inside QR, Hidden), optional per-card custom logo (PNG/JPG/WebP, max 2 MB), and light-mode print sizes (A6 Desk Standee, A5 Counter Card, A4 Wall Poster).',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Guided Workflows',
+            'path' => 'Sidebar Bottom → Workflows',
+            'access' => 'Owner & Staff',
+            'summary' => 'Role-filtered interactive step-by-step walkthroughs across real workspace screens so owners and new staff learn quickly.',
+            'highlights' => [
+                'Covers Receive a '.$client.', Record & Manage Payments, Create & Print Desk QR Cards, Set Up Service Catalog & Auto-Fill, Daily & Monthly Close-Out, and Workspace Setup, Forms & Team.',
+                'Uses temporary read-only Tour Sample rows (Maria Santos) and a read-only Sample '.$client.' Preview—never modifies real records and disappears immediately when closed.',
+            ],
+        ];
+
+        $pages[] = [
             'name' => 'Table Controls & Quick Search',
             'path' => 'Header & Every Table',
             'access' => 'Owner & Staff',
@@ -442,6 +467,9 @@ final class WorkspaceDocumentationService
             ['capability' => 'Dashboard, Quick Search (Ctrl/Cmd+K), Notification Bell & Inbox', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Appointments (view, create, edit, check in/out, link client)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Intake Queue (review, link/create '.$clients.', print consent)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'QR Studio (view & print desk QR cards)', 'owner' => 'Allowed', 'staff' => 'Allowed'],
+            ['capability' => 'QR Studio (create, edit, upload custom logo, delete cards)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
+            ['capability' => 'Guided Workflows (interactive walkthroughs & sample preview)', 'owner' => 'Allowed', 'staff' => 'Allowed (Staff Workflows)'],
             ['capability' => $clients.' (view, create, edit, archive/restore, CSV import, print)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Private Attachments (upload & view)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Private Attachments (delete)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
@@ -537,6 +565,26 @@ final class WorkspaceDocumentationService
                 'answer' => 'Your '.$clientsLower.', '.$recordLower.' history, payments, and signed intake forms remain completely safe and intact. Workspace screens temporarily show a Trial Expired notice until your Folix administrator extends or activates your plan.',
                 'audience' => 'both',
             ],
+            [
+                'question' => 'How do I turn our blurry GCash, Maya, or QRPh screenshot into a clean counter standee?',
+                'answer' => 'Open Operations → QR Studio, create or edit a Payment / QRPh card, and use Upload Existing QR. Folix reads the exact payment code locally inside your browser without uploading the screenshot and generates a razor-sharp printable standee. Always test-scan the printed card with your banking or e-wallet app before placing it on your counter.',
+                'audience' => 'owner',
+            ],
+            [
+                'question' => 'Why can Staff print QR cards but not edit or delete them?',
+                'answer' => 'Front-desk staff can easily reprint worn standees or open Wi-Fi and Intake QRs anytime, while editing, uploading custom logos, and deleting cards remain locked to Owners so payment QR codes stay protected.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'Do Guided Workflows create fake clients or change our real records?',
+                'answer' => 'No. Sample rows for Maria Santos and the Sample '.$clientLower.' Preview are strictly temporary, read-only training data. They never save to your database and vanish the moment you close or finish the walkthrough.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'Why did I see an amber warning when saving an appointment?',
+                'answer' => 'Whenever an appointment start time is more than 15 minutes in the past (in your workspace timezone), Folix shows a non-blocking amber warning to help catch accidental AM/PM typos. You can still save immediately if you are logging a legitimate earlier walk-in or past visit.',
+                'audience' => 'both',
+            ],
         ];
 
         if ($acceptsPayers) {
@@ -578,7 +626,8 @@ final class WorkspaceDocumentationService
             'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP, max 2 MB), slogan visibility toggles, business address, and contact email.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
-            'Review and publish your public Intake Form, then print and place the permanent QR code at your front desk.',
+            'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',
+            'Use Guided Workflows in the sidebar bottom to train new front-desk staff in minutes with safe read-only sample rows.',
             'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
             'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
                 .($acceptsPayers ? " in {$receivables}" : '').', print/save PDF, and spot-check the Activity Log.',

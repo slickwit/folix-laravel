@@ -75,6 +75,7 @@ class HelpDocumentationTest extends TestCase
             $response = $this->actingAs($user)->get('/workspace/help/guidelines/staff.pdf');
             $response->assertOk();
             $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
+            $this->assertStringContainsString('folix-staff-guidelines-v4.5.2.pdf', (string) $response->headers->get('Content-Disposition'));
             $this->assertStringStartsWith('%PDF', (string) $response->getContent());
         }
 
@@ -82,6 +83,7 @@ class HelpDocumentationTest extends TestCase
         $ownerResponse = $this->actingAs($owner)->get('/workspace/help/guidelines/owner.pdf');
         $ownerResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $ownerResponse->headers->get('Content-Type'));
+        $this->assertStringContainsString('folix-owner-guidelines-v4.5.2.pdf', (string) $ownerResponse->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF', (string) $ownerResponse->getContent());
 
         // Staff gets 403 on Owner Guidelines PDF
@@ -134,15 +136,27 @@ class HelpDocumentationTest extends TestCase
 
         $this->assertContains('Patients', $dentalPageNames);
         $this->assertContains('HMO & Receivables', $dentalPageNames);
+        $this->assertContains('QR Studio', $dentalPageNames);
+        $this->assertContains('Guided Workflows', $dentalPageNames);
 
         $this->assertContains('Clients', $salonPageNames);
         $this->assertNotContains('Payer Receivables', $salonPageNames);
+        $this->assertContains('QR Studio', $salonPageNames);
+        $this->assertContains('Guided Workflows', $salonPageNames);
 
-        // Verify polished user-facing copy (no HTTP status codes, raw paths, or auto-capitalize FAQ).
+        // Verify v4.5.2 content and polished user-facing copy (no HTTP codes, raw paths, or dev jargon).
+        $this->assertSame('v4.5.2', $dentalDocs['docs_version']);
         $encoded = (string) json_encode($dentalDocs);
+        $this->assertStringContainsString('Tour Sample', $encoded);
+        $this->assertStringContainsString('Upload-to-Regenerate QR', $encoded);
+        $this->assertStringContainsString('Owner Only', $encoded);
         $this->assertStringNotContainsString('Blocked (403)', $encoded);
+        $this->assertStringNotContainsString('403', $encoded);
         $this->assertStringNotContainsString('/workspace/', $encoded);
         $this->assertStringNotContainsString('auto-capitalize', strtolower($encoded));
-        $this->assertStringContainsString('Owner Only', $encoded);
+        $this->assertStringNotContainsString('zxing-wasm', strtolower($encoded));
+        $this->assertStringNotContainsString('zustand', strtolower($encoded));
+        $this->assertStringNotContainsString('inertia', strtolower($encoded));
+        $this->assertStringNotContainsString('spatie', strtolower($encoded));
     }
 }
