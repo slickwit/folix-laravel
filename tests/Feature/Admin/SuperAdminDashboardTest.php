@@ -155,6 +155,22 @@ class SuperAdminDashboardTest extends TestCase
         $this->assertNotNull($org->trial_ends_at);
         $this->assertSame(21, $org->trialDaysRemaining());
 
+        // Weak passwords must be rejected even outside production.
+        $this->actingAs($owner)
+            ->post(route('setup.store'), [
+                'preset' => 'general',
+                'name' => 'Trial Clinic Final',
+                'timezone' => 'Asia/Manila',
+                'phone' => '',
+                'new_password' => 'weak1234',
+                'new_password_confirmation' => 'weak1234',
+                'seed_catalog' => false,
+                'create_intake_form' => false,
+            ])
+            ->assertSessionHasErrors('new_password');
+
+        $this->assertTrue($owner->fresh()->must_change_password);
+
         $this->actingAs($owner)
             ->post(route('setup.store'), [
                 'preset' => 'general',

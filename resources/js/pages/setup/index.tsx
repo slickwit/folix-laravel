@@ -241,10 +241,19 @@ export default function SetupIndex({
 
     const onSubmit = (values: SetupFormValues) => {
         if (mustChangePassword) {
-            if (values.new_password.length < 8) {
+            const password = values.new_password;
+            const meetsStrength =
+                password.length >= 12 &&
+                /[a-z]/.test(password) &&
+                /[A-Z]/.test(password) &&
+                /\d/.test(password) &&
+                /[^A-Za-z0-9]/.test(password);
+
+            if (!meetsStrength) {
                 form.setError('new_password', {
                     type: 'manual',
-                    message: 'New password must be at least 8 characters.',
+                    message:
+                        'Password must be at least 12 characters and include uppercase, lowercase, a number, and a symbol.',
                 });
                 setStep(3);
                 return;
@@ -1074,7 +1083,13 @@ export default function SetupIndex({
                                                                 temporary login
                                                                 password before
                                                                 entering the
-                                                                workspace.
+                                                                workspace. Use
+                                                                at least 12
+                                                                characters with
+                                                                uppercase,
+                                                                lowercase, a
+                                                                number, and a
+                                                                symbol.
                                                             </p>
                                                         </div>
                                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1101,7 +1116,7 @@ export default function SetupIndex({
                                                                             <Input
                                                                                 type="password"
                                                                                 autoComplete="new-password"
-                                                                                placeholder="Min. 8 characters"
+                                                                                placeholder="Min. 12 characters"
                                                                                 className="h-10"
                                                                                 {...field}
                                                                             />

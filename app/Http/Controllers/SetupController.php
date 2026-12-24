@@ -150,7 +150,17 @@ class SetupController extends Controller
             && ! app(ImpersonationService::class)->isImpersonating();
 
         if ($mustChangePassword) {
-            $rules['new_password'] = ['required', 'string', 'confirmed', Password::defaults()];
+            $passwordRule = Password::min(12)
+                ->mixedCase()
+                ->letters()
+                ->numbers()
+                ->symbols();
+
+            if (app()->isProduction()) {
+                $passwordRule->uncompromised();
+            }
+
+            $rules['new_password'] = ['required', 'string', 'confirmed', $passwordRule];
         }
 
         $validated = $request->validate($rules);
