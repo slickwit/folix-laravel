@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { SharedNotificationsProp } from '@/types/notifications';
 import type { WorkspaceOrganizationProp } from '@/types/workspace';
 
 declare module 'react' {
@@ -15,6 +16,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             canRegister?: boolean;
             workspaceOrganization?: WorkspaceOrganizationProp | null;
+            notifications?: SharedNotificationsProp | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

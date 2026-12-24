@@ -28,6 +28,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $email_verified_at
  * @property bool $is_super_admin
  * @property bool $must_change_password
+ * @property array<string, bool>|null $notification_preferences
  * @property string $password
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -44,6 +45,65 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     protected string $guard_name = 'web';
+
+    /**
+     * @var array<string, bool>
+     */
+    public const DEFAULT_NOTIFICATION_PREFERENCES = [
+        'email_monthly_report' => true,
+        'email_trial_reminders' => true,
+        'email_aged_receivables' => true,
+        'in_app_intake_submissions' => true,
+        'in_app_follow_up_digest' => true,
+        'in_app_team_invites' => true,
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const OWNER_NOTIFICATION_PREFERENCE_KEYS = [
+        'email_monthly_report',
+        'email_trial_reminders',
+        'email_aged_receivables',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const STAFF_NOTIFICATION_PREFERENCE_KEYS = [
+        'in_app_intake_submissions',
+        'in_app_follow_up_digest',
+        'in_app_team_invites',
+    ];
+
+    /**
+     * @return array{email_monthly_report: bool, email_trial_reminders: bool, email_aged_receivables: bool, in_app_intake_submissions: bool, in_app_follow_up_digest: bool, in_app_team_invites: bool}
+     */
+    public function resolvedNotificationPreferences(): array
+    {
+        $raw = is_array($this->notification_preferences) ? $this->notification_preferences : [];
+
+        return [
+            'email_monthly_report' => array_key_exists('email_monthly_report', $raw)
+                ? (bool) $raw['email_monthly_report']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['email_monthly_report'],
+            'email_trial_reminders' => array_key_exists('email_trial_reminders', $raw)
+                ? (bool) $raw['email_trial_reminders']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['email_trial_reminders'],
+            'email_aged_receivables' => array_key_exists('email_aged_receivables', $raw)
+                ? (bool) $raw['email_aged_receivables']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['email_aged_receivables'],
+            'in_app_intake_submissions' => array_key_exists('in_app_intake_submissions', $raw)
+                ? (bool) $raw['in_app_intake_submissions']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['in_app_intake_submissions'],
+            'in_app_follow_up_digest' => array_key_exists('in_app_follow_up_digest', $raw)
+                ? (bool) $raw['in_app_follow_up_digest']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['in_app_follow_up_digest'],
+            'in_app_team_invites' => array_key_exists('in_app_team_invites', $raw)
+                ? (bool) $raw['in_app_team_invites']
+                : self::DEFAULT_NOTIFICATION_PREFERENCES['in_app_team_invites'],
+        ];
+    }
 
     /**
      * @return BelongsToMany<Organization, $this>
@@ -154,6 +214,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'is_super_admin' => 'boolean',
             'must_change_password' => 'boolean',
+            'notification_preferences' => 'array',
             'password' => 'hashed',
             /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',

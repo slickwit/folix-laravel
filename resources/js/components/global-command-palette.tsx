@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import {
     BarChart3,
+    Bell,
     Building2,
     CalendarClock,
     CalendarDays,
@@ -61,7 +62,9 @@ import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editOrganization } from '@/routes/organization';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { edit as editNotifications } from '@/routes/settings/notifications';
 import { index as teamIndex } from '@/routes/team';
+import { index as notificationsIndex } from '@/routes/workspace/notifications';
 
 export const OPEN_COMMAND_PALETTE_EVENT = 'folix:open-command-palette';
 
@@ -323,6 +326,24 @@ export function GlobalCommandPalette() {
                 icon: Shield,
                 allowed: true,
                 onSelect: () => navigateTo(editSecurity.url()),
+            },
+            {
+                id: 'page-notifications',
+                group: 'pages',
+                title: 'Notifications',
+                subtitle: 'Alerts inbox & workspace updates',
+                icon: Bell,
+                allowed: Boolean(organization),
+                onSelect: () => navigateTo(notificationsIndex.url()),
+            },
+            {
+                id: 'page-settings-notifications',
+                group: 'pages',
+                title: 'Settings: Notifications',
+                subtitle: 'In-app bell & email alert preferences',
+                icon: Bell,
+                allowed: Boolean(organization),
+                onSelect: () => navigateTo(editNotifications.url()),
             },
             {
                 id: 'page-settings-appearance',

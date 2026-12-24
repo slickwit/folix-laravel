@@ -19,6 +19,7 @@ use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
+use App\Http\Controllers\Workspace\NotificationController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
@@ -194,6 +195,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
             Route::get('activity-log/print', [ActivityLogController::class, 'print'])->name('activity-log.print');
             Route::post('activity-log/{activity}/revert', [ActivityLogController::class, 'revert'])->name('activity-log.revert');
+
+            Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+            Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+            Route::delete('notifications/read', [NotificationController::class, 'clearRead'])->name('notifications.clear-read');
+            Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
         });
 });
 

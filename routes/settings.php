@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\NotificationSettingsController;
 use App\Http\Controllers\Settings\OrganizationSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -32,6 +33,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 
     Route::middleware('organization.active')->group(function () {
+        Route::get('settings/notifications', [NotificationSettingsController::class, 'edit'])->name('settings.notifications.edit');
+        Route::patch('settings/notifications', [NotificationSettingsController::class, 'update'])->name('settings.notifications.update');
+        Route::post('settings/notifications/test', [NotificationSettingsController::class, 'sendTest'])
+            ->middleware('throttle:5,1')
+            ->name('settings.notifications.test');
+
         Route::get('settings/organization', [OrganizationSettingsController::class, 'edit'])->name('organization.edit');
         Route::patch('settings/organization', [OrganizationSettingsController::class, 'update'])->name('organization.update');
 

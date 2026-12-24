@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\WorkspaceNotificationService;
+use App\Support\OrganizationContext;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -46,7 +48,33 @@ class HandleInertiaRequests extends Middleware
             'canRegister' => fn (): bool => Features::enabled(Features::registration())
                 && (bool) config('folix.allow_registration', true),
             'workspaceOrganization' => fn (): ?array => app(WorkspaceOrganization::class)->toInertiaProp($request->user()),
+            'notifications' => fn (): ?array => $this->resolveNotificationsProp($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * @return ?array{unread_count: int, recent: list<array<string, mixed>>}
+     */
+    private function resolveNotificationsProp(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if ($user === null || $request->is('intake/*', 'admin', 'admin/*')) {
+            return null;
+        }
+
+        $organizationId = app(OrganizationContext::class)->id();
+
+        if (! is_string($organizationId) || $organizationId === '') {
+            return null;
+        }
+
+        $service = app(WorkspaceNotificationService::class);
+
+        return [
+            'unread_count' => $service->unreadCountForUser($user, $organizationId),
+            'recent' => $service->recentForUser($user, $organizationId, 8),
         ];
     }
 }
