@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     AlertTriangle,
+    CheckCircle2,
     CreditCard,
     FileText,
     Link2,
@@ -11,9 +12,10 @@ import {
     Printer,
     QrCode,
     Trash2,
+    Upload,
     Wifi,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -28,6 +30,7 @@ import {
     type QrCardBranding,
     type QrCardType,
     type QrLogoPosition,
+    type QrLogoSource,
     type QrPrintSize,
 } from '@/components/qr-card-preview';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -69,13 +72,17 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { decodeQrImage } from '@/lib/decode-qr-image';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { cn } from '@/lib/utils';
 
 type QrCardItem = {
     id: string;
     type: QrCardType;
-    title: string;
+    title: string | null;
+    badge_label: string | null;
+    show_badge: boolean;
+    show_accent_bar: boolean;
     subtitle: string | null;
     footer_note: string | null;
     payload: string | null;
@@ -83,6 +90,8 @@ type QrCardItem = {
     wifi_password: string | null;
     wifi_security: 'WPA' | 'WEP' | 'nopass';
     logo_position: QrLogoPosition;
+    logo_source: QrLogoSource;
+    custom_logo_url: string | null;
     accent_color: string;
     print_size: QrPrintSize;
     show_org_name: boolean;
@@ -135,11 +144,15 @@ const TYPE_META: Record<
     },
     link: { label: 'Website / Link', icon: Link2, badgeVariant: 'secondary' },
     wifi: { label: 'Guest Wi-Fi', icon: Wifi, badgeVariant: 'outline' },
+    custom: { label: 'Custom QR', icon: QrCode, badgeVariant: 'secondary' },
 };
 
 const cardSchema = z.object({
-    type: z.enum(['intake', 'payment', 'link', 'wifi']),
-    title: z.string().trim().min(1, 'Title is required.').max(120),
+    type: z.enum(['intake', 'payment', 'link', 'wifi', 'custom']),
+    title: z.string().max(120),
+    badge_label: z.string().max(40),
+    show_badge: z.boolean(),
+    show_accent_bar: z.boolean(),
     subtitle: z.string().max(255),
     footer_note: z.string().max(255),
     payload: z.string().max(4096),
@@ -147,6 +160,7 @@ const cardSchema = z.object({
     wifi_password: z.string().max(120),
     wifi_security: z.enum(['WPA', 'WEP', 'nopass']),
     logo_position: z.enum(['top_center', 'top_left', 'center_qr', 'hidden']),
+    logo_source: z.enum(['organization', 'custom']),
     accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a valid color.'),
     print_size: z.enum(['a6', 'a5', 'a4']),
     show_org_name: z.boolean(),
@@ -156,11 +170,18 @@ const cardSchema = z.object({
 
 type CardFormValues = z.infer<typeof cardSchema>;
 
+function displayLabelForCard(card: QrCardItem): string {
+    return card.title?.trim() || card.badge_label?.trim() || 'Untitled QR Card';
+}
+
 function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
     if (!card) {
         return {
             type: 'payment',
             title: 'Scan to Pay',
+            badge_label: '',
+            show_badge: true,
+            show_accent_bar: true,
             subtitle: 'Open GCash, Maya, or your banking app and scan to pay.',
             footer_note: 'Please show receipt at the front desk.',
             payload: '',
@@ -168,6 +189,7 @@ function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
             wifi_password: '',
             wifi_security: 'WPA',
             logo_position: 'top_center',
+            logo_source: 'organization',
             accent_color: '#0f766e',
             print_size: 'a6',
             show_org_name: true,
@@ -178,7 +200,10 @@ function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
 
     return {
         type: card.type,
-        title: card.title,
+        title: card.title ?? '',
+        badge_label: card.badge_label ?? '',
+        show_badge: card.show_badge,
+        show_accent_bar: card.show_accent_bar,
         subtitle: card.subtitle ?? '',
         footer_note: card.footer_note ?? '',
         payload: card.payload ?? '',
@@ -186,6 +211,7 @@ function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
         wifi_password: card.wifi_password ?? '',
         wifi_security: card.wifi_security ?? 'WPA',
         logo_position: card.logo_position,
+        logo_source: card.logo_source ?? 'organization',
         accent_color: card.accent_color,
         print_size: card.print_size,
         show_org_name: card.show_org_name,
@@ -218,6 +244,22 @@ export default function QrStudioIndex({
     const [deleteTarget, setDeleteTarget] = useState<QrCardItem | null>(null);
     const [deleting, setDeleting] = useState(false);
 
+    // Client-side QR image decoder state
+    const qrFileInputRef = useRef<HTMLInputElement | null>(null);
+    const [decodingQr, setDecodingQr] = useState(false);
+    const [decodeError, setDecodeError] = useState<string | null>(null);
+    const [decodeSuccess, setDecodeSuccess] = useState<{
+        isEmvQrPh: boolean;
+    } | null>(null);
+
+    // Per-card custom logo state
+    const logoFileInputRef = useRef<HTMLInputElement | null>(null);
+    const [customLogoFile, setCustomLogoFile] = useState<File | null>(null);
+    const [customLogoPreviewUrl, setCustomLogoPreviewUrl] = useState<
+        string | null
+    >(null);
+    const [removeCustomLogo, setRemoveCustomLogo] = useState(false);
+
     const activeCard = creatingNew
         ? null
         : (cards.find((c) => c.id === selectedCardId) ?? cards[0] ?? null);
@@ -229,23 +271,94 @@ export default function QrStudioIndex({
 
     const watchedValues = useWatch({ control: form.control });
 
+    const resetTransientStates = () => {
+        setDecodeError(null);
+        setDecodeSuccess(null);
+        setCustomLogoFile(null);
+        if (customLogoPreviewUrl) {
+            URL.revokeObjectURL(customLogoPreviewUrl);
+        }
+        setCustomLogoPreviewUrl(null);
+        setRemoveCustomLogo(false);
+    };
+
     const selectCard = (card: QrCardItem) => {
         setCreatingNew(false);
         setSelectedCardId(card.id);
+        resetTransientStates();
         form.reset(defaultValuesForCard(card));
     };
 
     const startNewCard = () => {
         setCreatingNew(true);
+        resetTransientStates();
         form.reset(defaultValuesForCard(null));
+    };
+
+    const handleQrImageSelected = async (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+
+        setDecodingQr(true);
+        setDecodeError(null);
+        setDecodeSuccess(null);
+
+        try {
+            const decoded = await decodeQrImage(file);
+            // Set exact untouched string to preserve EMVCo / QRPh CRC16 checksums.
+            form.setValue('payload', decoded.text, { shouldDirty: true });
+            setDecodeSuccess({ isEmvQrPh: decoded.isEmvQrPh });
+        } catch (error) {
+            setDecodeError(
+                error instanceof Error
+                    ? error.message
+                    : 'Could not read a QR code from this image.',
+            );
+        } finally {
+            setDecodingQr(false);
+            if (qrFileInputRef.current) {
+                qrFileInputRef.current.value = '';
+            }
+        }
+    };
+
+    const handleCustomLogoChange = (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+
+        if (customLogoPreviewUrl) {
+            URL.revokeObjectURL(customLogoPreviewUrl);
+        }
+
+        setCustomLogoFile(file);
+        setCustomLogoPreviewUrl(URL.createObjectURL(file));
+        setRemoveCustomLogo(false);
+        form.setValue('logo_source', 'custom', { shouldDirty: true });
+    };
+
+    const handleRemoveCustomLogo = () => {
+        if (customLogoPreviewUrl) {
+            URL.revokeObjectURL(customLogoPreviewUrl);
+        }
+        setCustomLogoFile(null);
+        setCustomLogoPreviewUrl(null);
+        setRemoveCustomLogo(true);
+        if (logoFileInputRef.current) {
+            logoFileInputRef.current.value = '';
+        }
     };
 
     const handleSubmit = (values: CardFormValues) => {
         setSaving(true);
-        const payload = {
+        const basePayload = {
             ...values,
+            title: values.title.trim() || null,
+            badge_label: values.badge_label.trim() || null,
             subtitle: values.subtitle.trim() || null,
             footer_note: values.footer_note.trim() || null,
+            // Never trim payment/custom/link payload strings (preserves EMVCo CRC16).
             payload: values.type === 'intake' ? null : values.payload,
             wifi_ssid: values.type === 'wifi' ? values.wifi_ssid.trim() : null,
             wifi_password:
@@ -253,22 +366,38 @@ export default function QrStudioIndex({
                     ? values.wifi_password
                     : null,
             wifi_security: values.type === 'wifi' ? values.wifi_security : null,
+            remove_custom_logo: removeCustomLogo,
+            ...(customLogoFile ? { custom_logo: customLogoFile } : {}),
         };
 
         if (activeCard && !creatingNew) {
-            router.patch(updateQrCard.url(activeCard.id), payload, {
-                preserveScroll: true,
-                onError: (errors) =>
-                    applyInertiaFormErrors(errors, form.setError),
-                onFinish: () => setSaving(false),
-            });
+            router.post(
+                updateQrCard.url(activeCard.id),
+                {
+                    _method: 'PATCH',
+                    ...basePayload,
+                },
+                {
+                    forceFormData: true,
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        setCustomLogoFile(null);
+                        setRemoveCustomLogo(false);
+                    },
+                    onError: (errors) =>
+                        applyInertiaFormErrors(errors, form.setError),
+                    onFinish: () => setSaving(false),
+                },
+            );
             return;
         }
 
-        router.post(storeQrCard.url(), payload, {
+        router.post(storeQrCard.url(), basePayload, {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 setCreatingNew(false);
+                resetTransientStates();
             },
             onError: (errors) => applyInertiaFormErrors(errors, form.setError),
             onFinish: () => setSaving(false),
@@ -304,6 +433,18 @@ export default function QrStudioIndex({
     const previewType = (watchedValues.type ??
         activeCard?.type ??
         'intake') as QrCardType;
+    const activePayloadLength = (
+        watchedValues.payload ??
+        activeCard?.payload ??
+        ''
+    ).length;
+    const supportsImageUpload =
+        previewType === 'payment' ||
+        previewType === 'link' ||
+        previewType === 'custom';
+    const resolvedCustomLogoPreview = removeCustomLogo
+        ? null
+        : customLogoPreviewUrl || activeCard?.custom_logo_url || null;
 
     return (
         <>
@@ -317,8 +458,8 @@ export default function QrStudioIndex({
                             QR Studio
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">
-                            Create, customize, and print branded desk QR
-                            standees for your front desk.
+                            Upload any existing QR screenshot or create custom
+                            branded standees for your front desk.
                         </p>
                     </div>
 
@@ -353,7 +494,8 @@ export default function QrStudioIndex({
                                         <div className="flex items-center gap-1.5">
                                             <Icon className="size-4 text-muted-foreground" />
                                             <Badge variant={meta.badgeVariant}>
-                                                {meta.label}
+                                                {card.badge_label?.trim() ||
+                                                    meta.label}
                                             </Badge>
                                         </div>
                                         <Badge
@@ -365,7 +507,7 @@ export default function QrStudioIndex({
                                     </div>
 
                                     <p className="truncate text-sm font-semibold text-foreground">
-                                        {card.title}
+                                        {displayLabelForCard(card)}
                                     </p>
 
                                     <div
@@ -411,7 +553,7 @@ export default function QrStudioIndex({
                                                     type="button"
                                                     size="icon"
                                                     variant="ghost"
-                                                    aria-label={`Delete ${card.title}`}
+                                                    aria-label={`Delete ${displayLabelForCard(card)}`}
                                                     className="size-7 text-destructive hover:text-destructive"
                                                     onClick={() =>
                                                         setDeleteTarget(card)
@@ -435,11 +577,12 @@ export default function QrStudioIndex({
                                 <CardTitle className="text-base">
                                     {creatingNew
                                         ? 'New QR Card'
-                                        : `Edit: ${activeCard?.title ?? 'QR Card'}`}
+                                        : `Edit: ${activeCard ? displayLabelForCard(activeCard) : 'QR Card'}`}
                                 </CardTitle>
                                 <CardDescription className="text-xs">
-                                    Customize wording, layout, logo placement,
-                                    and print size.
+                                    Customize wording, layout, logos, and print
+                                    size. All uploaded QR images are decoded
+                                    locally in your browser.
                                 </CardDescription>
                             </CardHeader>
 
@@ -463,9 +606,19 @@ export default function QrStudioIndex({
                                                         </FormLabel>
                                                         <Select
                                                             value={field.value}
-                                                            onValueChange={
-                                                                field.onChange
-                                                            }
+                                                            onValueChange={(
+                                                                val,
+                                                            ) => {
+                                                                field.onChange(
+                                                                    val,
+                                                                );
+                                                                setDecodeError(
+                                                                    null,
+                                                                );
+                                                                setDecodeSuccess(
+                                                                    null,
+                                                                );
+                                                            }}
                                                             disabled={Boolean(
                                                                 !creatingNew &&
                                                                 activeCard?.is_default_intake,
@@ -494,6 +647,9 @@ export default function QrStudioIndex({
                                                                 </SelectItem>
                                                                 <SelectItem value="wifi">
                                                                     Guest Wi-Fi
+                                                                </SelectItem>
+                                                                <SelectItem value="custom">
+                                                                    Custom QR
                                                                 </SelectItem>
                                                             </SelectContent>
                                                         </Select>
@@ -545,23 +701,48 @@ export default function QrStudioIndex({
                                             />
                                         </div>
 
-                                        <FormField
-                                            control={form.control}
-                                            name="title"
-                                            render={({ field }) => (
-                                                <FormItem className="gap-1.5">
-                                                    <FormLabel>Title</FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            maxLength={120}
-                                                            placeholder="e.g. Scan to Pay (GCash / QRPh)"
-                                                            {...field}
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                            <FormField
+                                                control={form.control}
+                                                name="title"
+                                                render={({ field }) => (
+                                                    <FormItem className="gap-1.5">
+                                                        <FormLabel>
+                                                            Title (optional)
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <Input
+                                                                maxLength={120}
+                                                                placeholder="Leave blank for minimal QR card"
+                                                                {...field}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+
+                                            <FormField
+                                                control={form.control}
+                                                name="badge_label"
+                                                render={({ field }) => (
+                                                    <FormItem className="gap-1.5">
+                                                        <FormLabel>
+                                                            Badge Label
+                                                            (optional)
+                                                        </FormLabel>
+                                                        <FormControl>
+                                                            <Input
+                                                                maxLength={40}
+                                                                placeholder="e.g. GCASH, QRPH, FOLLOW US"
+                                                                {...field}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </div>
 
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <FormField
@@ -606,6 +787,93 @@ export default function QrStudioIndex({
                                             />
                                         </div>
 
+                                        {/* Client-Side Upload Existing QR Image */}
+                                        {supportsImageUpload && (
+                                            <div className="space-y-2 rounded-xl border border-dashed border-border bg-muted/20 p-3.5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="min-w-0 space-y-0.5">
+                                                        <p className="text-xs font-semibold text-foreground">
+                                                            Upload Existing QR
+                                                            Image
+                                                        </p>
+                                                        <p className="text-[11px] text-muted-foreground">
+                                                            Upload a GCash,
+                                                            Maya, BPI, QRPh, or
+                                                            any QR screenshot —
+                                                            decoded locally with
+                                                            zero server upload.
+                                                        </p>
+                                                    </div>
+
+                                                    <input
+                                                        ref={qrFileInputRef}
+                                                        type="file"
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                        className="hidden"
+                                                        onChange={(e) => {
+                                                            void handleQrImageSelected(
+                                                                e.target
+                                                                    .files?.[0],
+                                                            );
+                                                        }}
+                                                    />
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={decodingQr}
+                                                        onClick={() =>
+                                                            qrFileInputRef.current?.click()
+                                                        }
+                                                    >
+                                                        {decodingQr ? (
+                                                            <Loader2
+                                                                aria-hidden="true"
+                                                                className="size-3.5 animate-spin"
+                                                            />
+                                                        ) : (
+                                                            <Upload
+                                                                aria-hidden="true"
+                                                                className="size-3.5"
+                                                            />
+                                                        )}
+                                                        <span>
+                                                            {decodingQr
+                                                                ? 'Decoding…'
+                                                                : 'Choose QR Image'}
+                                                        </span>
+                                                    </Button>
+                                                </div>
+
+                                                {decodeSuccess && (
+                                                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                                                        <Badge variant="success">
+                                                            <CheckCircle2
+                                                                aria-hidden="true"
+                                                                className="mr-1 size-3"
+                                                            />
+                                                            QR decoded cleanly
+                                                            (exact payload
+                                                            preserved)
+                                                        </Badge>
+                                                        {decodeSuccess.isEmvQrPh && (
+                                                            <Badge variant="info">
+                                                                Verified QRPh /
+                                                                EMVCo format
+                                                                detected
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {decodeError && (
+                                                    <p className="text-xs text-destructive">
+                                                        {decodeError}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
+
                                         {/* Type-specific Payload Fields */}
                                         {previewType === 'link' && (
                                             <FormField
@@ -629,7 +897,8 @@ export default function QrStudioIndex({
                                             />
                                         )}
 
-                                        {previewType === 'payment' && (
+                                        {(previewType === 'payment' ||
+                                            previewType === 'custom') && (
                                             <div className="space-y-2">
                                                 <FormField
                                                     control={form.control}
@@ -637,13 +906,20 @@ export default function QrStudioIndex({
                                                     render={({ field }) => (
                                                         <FormItem className="gap-1.5">
                                                             <FormLabel>
-                                                                Payment QR
-                                                                Payload / URL
+                                                                {previewType ===
+                                                                'payment'
+                                                                    ? 'Payment QR Content / Payload'
+                                                                    : 'QR Content / Payload'}
                                                             </FormLabel>
                                                             <FormControl>
                                                                 <textarea
                                                                     rows={3}
-                                                                    placeholder="Paste your GCash, Maya, QRPh, or payment link payload…"
+                                                                    placeholder={
+                                                                        previewType ===
+                                                                        'payment'
+                                                                            ? 'Upload a QR screenshot above or paste your GCash, Maya, or QRPh payload…'
+                                                                            : 'Upload a QR screenshot above or paste any text, URL, or vCard payload…'
+                                                                    }
                                                                     className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                                                     {...field}
                                                                 />
@@ -652,18 +928,18 @@ export default function QrStudioIndex({
                                                         </FormItem>
                                                     )}
                                                 />
-                                                <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
-                                                    <AlertTriangle aria-hidden="true" />
-                                                    <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
-                                                        Upload-from-screenshot
-                                                        QR scanning will be
-                                                        added next. Always
-                                                        test-scan your printed
-                                                        card with your phone
-                                                        before placing it on the
-                                                        counter.
-                                                    </AlertDescription>
-                                                </Alert>
+                                                {previewType === 'payment' && (
+                                                    <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+                                                        <AlertTriangle aria-hidden="true" />
+                                                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-300">
+                                                            Always test-scan the
+                                                            regenerated QR with
+                                                            your
+                                                            banking/e-wallet app
+                                                            before printing.
+                                                        </AlertDescription>
+                                                    </Alert>
+                                                )}
                                             </div>
                                         )}
 
@@ -755,7 +1031,7 @@ export default function QrStudioIndex({
 
                                         <Separator />
 
-                                        {/* Logo Position & Accent Color */}
+                                        {/* Logo Position & Source */}
                                         <div className="space-y-2">
                                             <Label>Logo Position</Label>
                                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -785,7 +1061,143 @@ export default function QrStudioIndex({
                                                     );
                                                 })}
                                             </div>
+
+                                            {watchedValues.logo_position ===
+                                                'center_qr' &&
+                                                activePayloadLength > 120 && (
+                                                    <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                                                        Dense payment payloads
+                                                        scan fastest on older
+                                                        phones when the logo is
+                                                        set to{' '}
+                                                        <strong>
+                                                            Top Center
+                                                        </strong>{' '}
+                                                        or{' '}
+                                                        <strong>
+                                                            Top Left
+                                                        </strong>
+                                                        .
+                                                    </p>
+                                                )}
                                         </div>
+
+                                        {watchedValues.logo_position !==
+                                            'hidden' && (
+                                            <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <Label className="text-xs">
+                                                        Logo Source
+                                                    </Label>
+                                                    <div className="inline-flex rounded-md border bg-card p-0.5 text-xs">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                form.setValue(
+                                                                    'logo_source',
+                                                                    'organization',
+                                                                )
+                                                            }
+                                                            className={cn(
+                                                                'cursor-pointer rounded px-2.5 py-1 font-medium transition-colors',
+                                                                watchedValues.logo_source !==
+                                                                    'custom'
+                                                                    ? 'bg-primary text-primary-foreground'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            Business Logo
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                form.setValue(
+                                                                    'logo_source',
+                                                                    'custom',
+                                                                )
+                                                            }
+                                                            className={cn(
+                                                                'cursor-pointer rounded px-2.5 py-1 font-medium transition-colors',
+                                                                watchedValues.logo_source ===
+                                                                    'custom'
+                                                                    ? 'bg-primary text-primary-foreground'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            Custom Card Logo
+                                                        </button>
+                                                    </div>
+                                                </div>
+
+                                                {watchedValues.logo_source ===
+                                                    'custom' && (
+                                                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                                                        {resolvedCustomLogoPreview ? (
+                                                            <img
+                                                                src={
+                                                                    resolvedCustomLogoPreview
+                                                                }
+                                                                alt="Custom logo preview"
+                                                                className="size-11 rounded-md border bg-white object-contain p-1"
+                                                            />
+                                                        ) : (
+                                                            <div className="flex size-11 items-center justify-center rounded-md border border-dashed bg-white text-[10px] text-slate-400">
+                                                                None
+                                                            </div>
+                                                        )}
+
+                                                        <input
+                                                            ref={
+                                                                logoFileInputRef
+                                                            }
+                                                            type="file"
+                                                            accept="image/png,image/jpeg,image/webp"
+                                                            className="hidden"
+                                                            onChange={(e) =>
+                                                                handleCustomLogoChange(
+                                                                    e.target
+                                                                        .files?.[0],
+                                                                )
+                                                            }
+                                                        />
+
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() =>
+                                                                    logoFileInputRef.current?.click()
+                                                                }
+                                                            >
+                                                                <Upload className="size-3.5" />
+                                                                <span>
+                                                                    {resolvedCustomLogoPreview
+                                                                        ? 'Replace Logo'
+                                                                        : 'Upload Logo'}
+                                                                </span>
+                                                            </Button>
+                                                            {resolvedCustomLogoPreview && (
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    onClick={
+                                                                        handleRemoveCustomLogo
+                                                                    }
+                                                                >
+                                                                    Remove
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                        <span className="text-[11px] text-muted-foreground">
+                                                            PNG, JPG, or WebP ·
+                                                            max 2 MB
+                                                        </span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
 
                                         <div className="space-y-2">
                                             <Label>Accent Color</Label>
@@ -827,7 +1239,53 @@ export default function QrStudioIndex({
                                             </div>
                                         </div>
 
-                                        <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
+                                        <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+                                            <FormField
+                                                control={form.control}
+                                                name="show_badge"
+                                                render={({ field }) => (
+                                                    <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                                                        <Label
+                                                            htmlFor="qr-show-badge"
+                                                            className="text-xs"
+                                                        >
+                                                            Show Badge
+                                                        </Label>
+                                                        <Switch
+                                                            id="qr-show-badge"
+                                                            checked={
+                                                                field.value
+                                                            }
+                                                            onCheckedChange={
+                                                                field.onChange
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+                                            />
+                                            <FormField
+                                                control={form.control}
+                                                name="show_accent_bar"
+                                                render={({ field }) => (
+                                                    <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                                                        <Label
+                                                            htmlFor="qr-show-accent"
+                                                            className="text-xs"
+                                                        >
+                                                            Accent Bar
+                                                        </Label>
+                                                        <Switch
+                                                            id="qr-show-accent"
+                                                            checked={
+                                                                field.value
+                                                            }
+                                                            onCheckedChange={
+                                                                field.onChange
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+                                            />
                                             <FormField
                                                 control={form.control}
                                                 name="show_org_name"
@@ -956,6 +1414,20 @@ export default function QrStudioIndex({
                             title={
                                 watchedValues.title ?? activeCard?.title ?? ''
                             }
+                            badgeLabel={
+                                watchedValues.badge_label ??
+                                activeCard?.badge_label
+                            }
+                            showBadge={
+                                watchedValues.show_badge ??
+                                activeCard?.show_badge ??
+                                true
+                            }
+                            showAccentBar={
+                                watchedValues.show_accent_bar ??
+                                activeCard?.show_accent_bar ??
+                                true
+                            }
                             subtitle={
                                 watchedValues.subtitle ?? activeCard?.subtitle
                             }
@@ -968,6 +1440,12 @@ export default function QrStudioIndex({
                                     activeCard?.logo_position ??
                                     'top_center') as QrLogoPosition
                             }
+                            logoSource={
+                                (watchedValues.logo_source ??
+                                    activeCard?.logo_source ??
+                                    'organization') as QrLogoSource
+                            }
+                            customLogoUrl={resolvedCustomLogoPreview}
                             accentColor={
                                 watchedValues.accent_color ??
                                 activeCard?.accent_color ??
@@ -1035,7 +1513,11 @@ export default function QrStudioIndex({
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            Delete &ldquo;{deleteTarget?.title}&rdquo;?
+                            Delete &ldquo;
+                            {deleteTarget
+                                ? displayLabelForCard(deleteTarget)
+                                : ''}
+                            &rdquo;?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             This QR card will be removed from QR Studio. Any

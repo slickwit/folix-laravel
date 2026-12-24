@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Services\QrCardService;
 use App\Support\OrganizationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -93,6 +95,9 @@ class QrStudioTest extends TestCase
                 'wifi_password' => 'SuperSecretWifiPass99',
                 'wifi_security' => 'WPA',
                 'logo_position' => 'center_qr',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#059669',
                 'print_size' => 'a5',
                 'show_org_name' => true,
@@ -130,6 +135,9 @@ class QrStudioTest extends TestCase
                 'footer_note' => 'Show receipt at desk',
                 'payload' => $rawEmvPayload,
                 'logo_position' => 'top_center',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#0f766e',
                 'print_size' => 'a6',
                 'show_org_name' => true,
@@ -159,6 +167,9 @@ class QrStudioTest extends TestCase
                 'footer_note' => 'Updated footer',
                 'payload' => $rawEmvPayload,
                 'logo_position' => 'top_left',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#1d4ed8',
                 'print_size' => 'a4',
                 'show_org_name' => true,
@@ -205,6 +216,9 @@ class QrStudioTest extends TestCase
                 'title' => 'Review Us',
                 'payload' => 'https://example.com',
                 'logo_position' => 'top_center',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#0f766e',
                 'print_size' => 'a6',
                 'show_org_name' => true,
@@ -218,6 +232,9 @@ class QrStudioTest extends TestCase
                 'type' => 'intake',
                 'title' => 'Hacked',
                 'logo_position' => 'top_center',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#0f766e',
                 'print_size' => 'a6',
                 'show_org_name' => true,
@@ -245,6 +262,9 @@ class QrStudioTest extends TestCase
                 'type' => 'intake',
                 'title' => 'Cross Org',
                 'logo_position' => 'top_center',
+                'logo_source' => 'organization',
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'accent_color' => '#0f766e',
                 'print_size' => 'a6',
                 'show_org_name' => true,
@@ -256,5 +276,115 @@ class QrStudioTest extends TestCase
         $this->actingAs($ownerB)
             ->get('/workspace/qr-studio')
             ->assertOk();
+    }
+
+    public function test_custom_qr_card_minimal_layout_and_custom_logo_upload_remove(): void
+    {
+        Storage::fake((string) config('folix.logos_disk', 'public'));
+
+        [$org, $owner, $staff] = $this->createOrgWithOwnerAndStaff();
+        $exactPayload = '00020101021127830012com.p2pqrpay0111GXCHPHM2XXX5204601653036085802PH6304ABCD';
+
+        $this->actingAs($owner)
+            ->post('/workspace/qr-studio', [
+                'type' => 'custom',
+                'title' => null,
+                'badge_label' => 'GCASH',
+                'show_badge' => false,
+                'show_accent_bar' => false,
+                'payload' => $exactPayload,
+                'logo_position' => 'center_qr',
+                'logo_source' => 'custom',
+                'custom_logo' => UploadedFile::fake()->image('gcash-badge.png', 200, 200),
+                'accent_color' => '#1d4ed8',
+                'print_size' => 'a6',
+                'show_org_name' => false,
+                'show_slogan' => false,
+                'show_phone' => false,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $card = app(OrganizationContext::class)->run(
+            $org->id,
+            static fn (): QrCard => QrCard::query()->with('media')->where('type', QrCard::TYPE_CUSTOM)->firstOrFail(),
+        );
+
+        $this->assertNull($card->title);
+        $this->assertSame('GCASH', $card->badge_label);
+        $this->assertFalse($card->show_badge);
+        $this->assertFalse($card->show_accent_bar);
+        $this->assertSame($exactPayload, $card->payload);
+        $this->assertNotNull($card->customLogoUrl());
+
+        // Verify media conversions stay nonQueued
+        $card->registerMediaConversions();
+        $conversions = (new \ReflectionProperty($card, 'mediaConversions'))->getValue($card);
+        $this->assertIsArray($conversions);
+        foreach ($conversions as $conversion) {
+            $this->assertFalse($conversion->shouldBeQueued());
+        }
+
+        // Invalid logo mime returns validation error
+        $this->actingAs($owner)
+            ->post('/workspace/qr-studio', [
+                'type' => 'custom',
+                'payload' => 'hello',
+                'logo_position' => 'top_center',
+                'logo_source' => 'custom',
+                'custom_logo' => UploadedFile::fake()->create('evil.svg', 10, 'image/svg+xml'),
+                'show_badge' => true,
+                'show_accent_bar' => true,
+                'accent_color' => '#0f766e',
+                'print_size' => 'a6',
+                'show_org_name' => true,
+                'show_slogan' => true,
+                'show_phone' => true,
+            ])
+            ->assertSessionHasErrors(['custom_logo']);
+
+        // Staff cannot upload custom logos
+        $this->actingAs($staff)
+            ->patch("/workspace/qr-studio/{$card->id}", [
+                'type' => 'custom',
+                'payload' => $exactPayload,
+                'logo_position' => 'top_center',
+                'logo_source' => 'custom',
+                'show_badge' => false,
+                'show_accent_bar' => false,
+                'accent_color' => '#1d4ed8',
+                'print_size' => 'a6',
+                'show_org_name' => false,
+                'show_slogan' => false,
+                'show_phone' => false,
+            ])
+            ->assertForbidden();
+
+        // Owner can remove custom logo
+        $this->actingAs($owner)
+            ->patch("/workspace/qr-studio/{$card->id}", [
+                'type' => 'custom',
+                'title' => null,
+                'badge_label' => 'GCASH',
+                'show_badge' => false,
+                'show_accent_bar' => false,
+                'payload' => $exactPayload,
+                'logo_position' => 'top_center',
+                'logo_source' => 'custom',
+                'remove_custom_logo' => true,
+                'accent_color' => '#1d4ed8',
+                'print_size' => 'a6',
+                'show_org_name' => false,
+                'show_slogan' => false,
+                'show_phone' => false,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $freshCard = app(OrganizationContext::class)->run(
+            $org->id,
+            static fn (): QrCard => QrCard::query()->with('media')->findOrFail($card->id),
+        );
+        $this->assertNull($freshCard->customLogoUrl());
     }
 }

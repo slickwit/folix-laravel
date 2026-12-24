@@ -2,8 +2,9 @@ import { QrCode, Wifi } from 'lucide-react';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 
-export type QrCardType = 'intake' | 'payment' | 'link' | 'wifi';
+export type QrCardType = 'intake' | 'payment' | 'link' | 'wifi' | 'custom';
 export type QrLogoPosition = 'top_center' | 'top_left' | 'center_qr' | 'hidden';
+export type QrLogoSource = 'organization' | 'custom';
 export type QrPrintSize = 'a6' | 'a5' | 'a4';
 
 export type QrCardBranding = {
@@ -23,10 +24,15 @@ export type QrCardBranding = {
 
 export type QrCardPreviewProps = {
     type: QrCardType;
-    title: string;
+    title?: string | null;
+    badgeLabel?: string | null;
+    showBadge?: boolean;
+    showAccentBar?: boolean;
     subtitle?: string | null;
     footerNote?: string | null;
     logoPosition: QrLogoPosition;
+    logoSource?: QrLogoSource;
+    customLogoUrl?: string | null;
     accentColor: string;
     printSize: QrPrintSize;
     showOrgName: boolean;
@@ -47,6 +53,7 @@ const TYPE_LABELS: Record<QrCardType, string> = {
     payment: 'Scan to Pay',
     link: 'Quick Link',
     wifi: 'Guest Wi-Fi',
+    custom: 'Scan Me',
 };
 
 const PRINT_SIZE_CLASS: Record<QrPrintSize, string> = {
@@ -58,9 +65,14 @@ const PRINT_SIZE_CLASS: Record<QrPrintSize, string> = {
 export function QrCardPreview({
     type,
     title,
+    badgeLabel,
+    showBadge = true,
+    showAccentBar = true,
     subtitle,
     footerNote,
     logoPosition,
+    logoSource = 'organization',
+    customLogoUrl,
     accentColor,
     printSize,
     showOrgName,
@@ -78,16 +90,39 @@ export function QrCardPreview({
     const safeColor = /^#[0-9a-fA-F]{6}$/.test(accentColor)
         ? accentColor
         : '#0f766e';
-    const hasLogo = Boolean(branding.logo_url);
-    const activeLogoPosition: QrLogoPosition = hasLogo
+
+    const resolvedLogoUrl =
+        logoSource === 'custom' && customLogoUrl
+            ? customLogoUrl
+            : branding.logo_url;
+    const activeLogoPosition: QrLogoPosition = resolvedLogoUrl
         ? logoPosition
         : 'hidden';
+
     const sloganText =
         showSlogan && branding.slogan?.trim() ? branding.slogan.trim() : null;
     const phoneText =
         showPhone && branding.phone?.trim()
             ? formatPhPhoneDisplay(branding.phone.trim())
             : null;
+    const titleText = title?.trim() || null;
+    const subtitleText = subtitle?.trim() || null;
+    const footerText = footerNote?.trim() || null;
+    const badgeText = showBadge
+        ? badgeLabel?.trim() || TYPE_LABELS[type]
+        : null;
+
+    const hasHeader =
+        (activeLogoPosition !== 'hidden' &&
+            activeLogoPosition !== 'center_qr') ||
+        showOrgName ||
+        Boolean(sloganText) ||
+        Boolean(badgeText) ||
+        Boolean(titleText) ||
+        Boolean(subtitleText);
+
+    const hasFooter = Boolean(footerText) || Boolean(phoneText);
+
     const svgToRender =
         activeLogoPosition === 'center_qr'
             ? qrSvgHigh || qrSvg || ''
@@ -101,79 +136,105 @@ export function QrCardPreview({
                 printMode && 'rounded-none border-slate-300 shadow-none',
                 className,
             )}
-            style={{ minHeight: printMode ? '100%' : '460px' }}
+            style={{
+                minHeight: printMode
+                    ? '100%'
+                    : hasHeader || hasFooter
+                      ? '440px'
+                      : '320px',
+            }}
         >
-            {/* Top accent bar */}
+            {/* Optional top accent bar */}
+            {showAccentBar && (
+                <div
+                    className="h-2.5 w-full shrink-0"
+                    style={{ backgroundColor: safeColor }}
+                />
+            )}
+
             <div
-                className="h-2.5 w-full shrink-0"
-                style={{ backgroundColor: safeColor }}
-            />
+                className={cn(
+                    'flex flex-1 flex-col items-center px-6 py-6 text-center',
+                    hasHeader || hasFooter
+                        ? 'justify-between gap-4'
+                        : 'justify-center',
+                )}
+            >
+                {/* Header / Branding (collapses cleanly when empty) */}
+                {hasHeader && (
+                    <div className="flex w-full flex-col items-center gap-2.5">
+                        {activeLogoPosition === 'top_center' &&
+                            resolvedLogoUrl && (
+                                <img
+                                    src={resolvedLogoUrl}
+                                    alt={branding.name}
+                                    className="h-14 w-auto max-w-[180px] object-contain"
+                                />
+                            )}
 
-            <div className="flex flex-1 flex-col items-center justify-between gap-4 px-6 py-6 text-center">
-                {/* Header / Branding */}
-                <div className="flex w-full flex-col items-center gap-2.5">
-                    {activeLogoPosition === 'top_center' &&
-                        branding.logo_url && (
-                            <img
-                                src={branding.logo_url}
-                                alt={branding.name}
-                                className="h-14 w-auto max-w-[180px] object-contain"
-                            />
-                        )}
-
-                    {activeLogoPosition === 'top_left' && branding.logo_url ? (
-                        <div className="flex w-full items-center gap-3 text-left">
-                            <img
-                                src={branding.logo_url}
-                                alt={branding.name}
-                                className="h-12 w-auto max-w-[110px] shrink-0 object-contain"
-                            />
-                            <div className="min-w-0 flex-1">
+                        {activeLogoPosition === 'top_left' &&
+                        resolvedLogoUrl ? (
+                            <div className="flex w-full items-center gap-3 text-left">
+                                <img
+                                    src={resolvedLogoUrl}
+                                    alt={branding.name}
+                                    className="h-12 w-auto max-w-[110px] shrink-0 object-contain"
+                                />
+                                {(showOrgName || sloganText) && (
+                                    <div className="min-w-0 flex-1">
+                                        {showOrgName && (
+                                            <p className="truncate text-sm font-bold text-slate-900">
+                                                {branding.name}
+                                            </p>
+                                        )}
+                                        {sloganText && (
+                                            <p className="truncate text-xs text-slate-500 italic">
+                                                {sloganText}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <>
                                 {showOrgName && (
-                                    <p className="truncate text-sm font-bold text-slate-900">
+                                    <p className="text-sm font-bold tracking-tight text-slate-900">
                                         {branding.name}
                                     </p>
                                 )}
                                 {sloganText && (
-                                    <p className="truncate text-xs text-slate-500 italic">
+                                    <p className="-mt-1.5 text-xs text-slate-500 italic">
                                         {sloganText}
                                     </p>
                                 )}
+                            </>
+                        )}
+
+                        {badgeText && (
+                            <span
+                                className="inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase"
+                                style={{ backgroundColor: safeColor }}
+                            >
+                                {badgeText}
+                            </span>
+                        )}
+
+                        {(titleText || subtitleText) && (
+                            <div className="space-y-1">
+                                {titleText && (
+                                    <h2 className="text-xl leading-tight font-bold text-slate-900">
+                                        {titleText}
+                                    </h2>
+                                )}
+                                {subtitleText && (
+                                    <p className="mx-auto max-w-[260px] text-xs leading-relaxed text-slate-600">
+                                        {subtitleText}
+                                    </p>
+                                )}
                             </div>
-                        </div>
-                    ) : (
-                        <>
-                            {showOrgName && (
-                                <p className="text-sm font-bold tracking-tight text-slate-900">
-                                    {branding.name}
-                                </p>
-                            )}
-                            {sloganText && (
-                                <p className="-mt-1.5 text-xs text-slate-500 italic">
-                                    {sloganText}
-                                </p>
-                            )}
-                        </>
-                    )}
-
-                    <span
-                        className="inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase"
-                        style={{ backgroundColor: safeColor }}
-                    >
-                        {TYPE_LABELS[type]}
-                    </span>
-
-                    <div className="space-y-1">
-                        <h2 className="text-xl leading-tight font-bold text-slate-900">
-                            {title.trim() || 'Untitled QR Card'}
-                        </h2>
-                        {subtitle?.trim() && (
-                            <p className="mx-auto max-w-[260px] text-xs leading-relaxed text-slate-600">
-                                {subtitle.trim()}
-                            </p>
                         )}
                     </div>
-                </div>
+                )}
 
                 {/* QR Block */}
                 <div className="relative flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-white p-3.5 shadow-xs">
@@ -192,11 +253,11 @@ export function QrCardPreview({
                     )}
 
                     {activeLogoPosition === 'center_qr' &&
-                        branding.logo_url &&
+                        resolvedLogoUrl &&
                         svgToRender && (
-                            <div className="pointer-events-none absolute flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-xs">
+                            <div className="pointer-events-none absolute flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-xs">
                                 <img
-                                    src={branding.logo_url}
+                                    src={resolvedLogoUrl}
                                     alt=""
                                     className="h-full w-full object-contain"
                                 />
@@ -219,19 +280,21 @@ export function QrCardPreview({
                     </div>
                 )}
 
-                {/* Footer */}
-                <div className="flex w-full flex-col items-center gap-1 border-t border-slate-100 pt-3">
-                    {footerNote?.trim() && (
-                        <p className="text-xs font-medium text-slate-700">
-                            {footerNote.trim()}
-                        </p>
-                    )}
-                    {phoneText && (
-                        <p className="text-[11px] text-slate-500 tabular-nums">
-                            {phoneText}
-                        </p>
-                    )}
-                </div>
+                {/* Footer (collapses cleanly when empty) */}
+                {hasFooter && (
+                    <div className="flex w-full flex-col items-center gap-1 border-t border-slate-100 pt-3">
+                        {footerText && (
+                            <p className="text-xs font-medium text-slate-700">
+                                {footerText}
+                            </p>
+                        )}
+                        {phoneText && (
+                            <p className="text-[11px] text-slate-500 tabular-nums">
+                                {phoneText}
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

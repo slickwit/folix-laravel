@@ -28,6 +28,7 @@ class QrCardController extends Controller
         $qrCards->ensureDefaultIntakeCard($organization);
 
         $cards = QrCard::query()
+            ->with('media')
             ->orderByDesc('is_default_intake')
             ->orderBy('sort_order')
             ->orderBy('created_at')
@@ -71,7 +72,10 @@ class QrCardController extends Controller
 
         $card = QrCard::query()->create([
             'type' => $validated['type'],
-            'title' => $validated['title'],
+            'title' => isset($validated['title']) && trim((string) $validated['title']) !== '' ? trim((string) $validated['title']) : null,
+            'badge_label' => isset($validated['badge_label']) && trim((string) $validated['badge_label']) !== '' ? trim((string) $validated['badge_label']) : null,
+            'show_badge' => (bool) $validated['show_badge'],
+            'show_accent_bar' => (bool) $validated['show_accent_bar'],
             'subtitle' => $validated['subtitle'] ?? null,
             'footer_note' => $validated['footer_note'] ?? null,
             'payload' => $validated['type'] === QrCard::TYPE_INTAKE ? null : ($validated['payload'] ?? null),
@@ -81,6 +85,7 @@ class QrCardController extends Controller
                 : null,
             'wifi_security' => $validated['type'] === QrCard::TYPE_WIFI ? ($validated['wifi_security'] ?? 'WPA') : null,
             'logo_position' => $validated['logo_position'],
+            'logo_source' => $validated['logo_source'],
             'accent_color' => $validated['accent_color'],
             'print_size' => $validated['print_size'],
             'show_org_name' => (bool) $validated['show_org_name'],
@@ -89,6 +94,12 @@ class QrCardController extends Controller
             'is_default_intake' => false,
             'sort_order' => $nextOrder,
         ]);
+
+        if ($request->hasFile('custom_logo')) {
+            $card
+                ->addMediaFromRequest('custom_logo')
+                ->toMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO, (string) config('folix.logos_disk', 'public'));
+        }
 
         $qrCards->logEvent('created', $card, $user);
 
@@ -115,7 +126,10 @@ class QrCardController extends Controller
 
         $qrCard->forceFill([
             'type' => $type,
-            'title' => $validated['title'],
+            'title' => isset($validated['title']) && trim((string) $validated['title']) !== '' ? trim((string) $validated['title']) : null,
+            'badge_label' => isset($validated['badge_label']) && trim((string) $validated['badge_label']) !== '' ? trim((string) $validated['badge_label']) : null,
+            'show_badge' => (bool) $validated['show_badge'],
+            'show_accent_bar' => (bool) $validated['show_accent_bar'],
             'subtitle' => $validated['subtitle'] ?? null,
             'footer_note' => $validated['footer_note'] ?? null,
             'payload' => $type === QrCard::TYPE_INTAKE ? null : ($validated['payload'] ?? null),
@@ -125,12 +139,21 @@ class QrCardController extends Controller
                 : null,
             'wifi_security' => $type === QrCard::TYPE_WIFI ? ($validated['wifi_security'] ?? 'WPA') : null,
             'logo_position' => $validated['logo_position'],
+            'logo_source' => $validated['logo_source'],
             'accent_color' => $validated['accent_color'],
             'print_size' => $validated['print_size'],
             'show_org_name' => (bool) $validated['show_org_name'],
             'show_slogan' => (bool) $validated['show_slogan'],
             'show_phone' => (bool) $validated['show_phone'],
         ])->save();
+
+        if ($request->hasFile('custom_logo')) {
+            $qrCard
+                ->addMediaFromRequest('custom_logo')
+                ->toMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO, (string) config('folix.logos_disk', 'public'));
+        } elseif ($request->boolean('remove_custom_logo')) {
+            $qrCard->clearMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO);
+        }
 
         $qrCards->logEvent('updated', $qrCard, $user);
 
@@ -173,6 +196,7 @@ class QrCardController extends Controller
         QrCardService $qrCards,
     ): Response {
         $organization = $workspace->requireModel();
+        $qrCard->loadMissing('media');
 
         return Inertia::render('workspace/qr-studio/print', [
             'card' => $qrCards->serializeCard($qrCard, $organization),
@@ -191,10 +215,16 @@ class QrCardController extends Controller
 
         $rules = [
             'type' => ['required', 'string', Rule::in(QrCard::TYPES)],
-            'title' => ['required', 'string', 'max:120'],
+            'title' => ['nullable', 'string', 'max:120'],
+            'badge_label' => ['nullable', 'string', 'max:40'],
+            'show_badge' => ['required', 'boolean'],
+            'show_accent_bar' => ['required', 'boolean'],
             'subtitle' => ['nullable', 'string', 'max:255'],
             'footer_note' => ['nullable', 'string', 'max:255'],
             'logo_position' => ['required', 'string', Rule::in(QrCard::LOGO_POSITIONS)],
+            'logo_source' => ['required', 'string', Rule::in(QrCard::LOGO_SOURCES)],
+            'custom_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.QrCard::MAX_LOGO_KB],
+            'remove_custom_logo' => ['nullable', 'boolean'],
             'accent_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'print_size' => ['required', 'string', Rule::in(QrCard::PRINT_SIZES)],
             'show_org_name' => ['required', 'boolean'],
@@ -204,7 +234,7 @@ class QrCardController extends Controller
 
         if ($type === QrCard::TYPE_LINK) {
             $rules['payload'] = ['required', 'string', 'url:http,https', 'max:2048'];
-        } elseif ($type === QrCard::TYPE_PAYMENT) {
+        } elseif ($type === QrCard::TYPE_PAYMENT || $type === QrCard::TYPE_CUSTOM) {
             $rules['payload'] = ['required', 'string', 'max:4096'];
         } else {
             $rules['payload'] = ['nullable', 'string', 'max:4096'];

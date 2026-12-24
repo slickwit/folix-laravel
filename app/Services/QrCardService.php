@@ -39,10 +39,14 @@ final class QrCardService
             return QrCard::query()->create([
                 'type' => QrCard::TYPE_INTAKE,
                 'title' => "{$labels['client']} Intake Form",
+                'badge_label' => null,
+                'show_badge' => true,
+                'show_accent_bar' => true,
                 'subtitle' => 'Scan with your phone camera to check in and sign before your visit.',
                 'footer_note' => 'Please approach the front desk once submitted.',
                 'payload' => null,
                 'logo_position' => QrCard::LOGO_TOP_CENTER,
+                'logo_source' => QrCard::LOGO_SOURCE_ORGANIZATION,
                 'accent_color' => '#0f766e',
                 'print_size' => QrCard::PRINT_SIZE_A6,
                 'show_org_name' => true,
@@ -126,6 +130,9 @@ final class QrCardService
             'id' => $card->id,
             'type' => $card->type,
             'title' => $card->title,
+            'badge_label' => $card->badge_label,
+            'show_badge' => (bool) $card->show_badge,
+            'show_accent_bar' => (bool) $card->show_accent_bar,
             'subtitle' => $card->subtitle,
             'footer_note' => $card->footer_note,
             'payload' => $card->payload,
@@ -133,6 +140,8 @@ final class QrCardService
             'wifi_password' => $card->wifi_password,
             'wifi_security' => $card->wifi_security ?: 'WPA',
             'logo_position' => $card->logo_position,
+            'logo_source' => $card->logo_source ?: QrCard::LOGO_SOURCE_ORGANIZATION,
+            'custom_logo_url' => $card->customLogoUrl(),
             'accent_color' => $card->accent_color,
             'print_size' => $card->print_size,
             'show_org_name' => (bool) $card->show_org_name,
@@ -149,22 +158,27 @@ final class QrCardService
 
     public function logEvent(string $event, QrCard $card, ?User $actor = null): void
     {
+        $displayTitle = is_string($card->title) && trim($card->title) !== ''
+            ? $card->title
+            : (is_string($card->badge_label) && trim($card->badge_label) !== '' ? $card->badge_label : 'Untitled QR Card');
+
         AuditLog::record(
             'organization',
             "qr_card_{$event}",
             match ($event) {
-                'created' => "Created QR Studio card: {$card->title}.",
-                'updated' => "Updated QR Studio card: {$card->title}.",
-                default => "Deleted QR Studio card: {$card->title}.",
+                'created' => "Created QR Studio card: {$displayTitle}.",
+                'updated' => "Updated QR Studio card: {$displayTitle}.",
+                default => "Deleted QR Studio card: {$displayTitle}.",
             },
             $card,
             [
                 // Metadata only — never log wifi_password or raw payment payloads.
                 'qr_card_id' => $card->id,
                 'type' => $card->type,
-                'title' => $card->title,
+                'title' => $displayTitle,
                 'print_size' => $card->print_size,
                 'logo_position' => $card->logo_position,
+                'logo_source' => $card->logo_source,
             ],
             causer: $actor,
         );

@@ -130,6 +130,11 @@ export function AppSidebar() {
                                     },
                                 ]
                               : []),
+                          {
+                              title: 'QR Studio',
+                              href: qrStudioIndex(),
+                              icon: QrCode,
+                          },
                       ],
                   },
               ]
@@ -192,7 +197,8 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(organization
+        ...(organization &&
+        (permissions.manageIntakeForms || permissions.viewActivityLog)
             ? [
                   {
                       label: 'Administration',
@@ -206,11 +212,6 @@ export function AppSidebar() {
                                     },
                                 ]
                               : []),
-                          {
-                              title: 'QR Studio',
-                              href: qrStudioIndex(),
-                              icon: QrCode,
-                          },
                           ...(permissions.viewActivityLog
                               ? [
                                     {

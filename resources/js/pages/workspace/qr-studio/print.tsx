@@ -5,6 +5,7 @@ import {
     type QrCardBranding,
     type QrCardType,
     type QrLogoPosition,
+    type QrLogoSource,
     type QrPrintSize,
 } from '@/components/qr-card-preview';
 import { Button } from '@/components/ui/button';
@@ -13,13 +14,18 @@ type PrintQrCardProps = {
     card: {
         id: string;
         type: QrCardType;
-        title: string;
+        title: string | null;
+        badge_label: string | null;
+        show_badge: boolean;
+        show_accent_bar: boolean;
         subtitle: string | null;
         footer_note: string | null;
         wifi_ssid: string | null;
         wifi_password: string | null;
         wifi_security: string | null;
         logo_position: QrLogoPosition;
+        logo_source: QrLogoSource;
+        custom_logo_url: string | null;
         accent_color: string;
         print_size: QrPrintSize;
         show_org_name: boolean;
@@ -45,10 +51,12 @@ const SIZE_LABELS: Record<QrPrintSize, string> = {
 
 export default function QrStudioPrint({ card, branding }: PrintQrCardProps) {
     const dims = SIZE_MM[card.print_size] ?? SIZE_MM.a6;
+    const displayTitle =
+        card.title?.trim() || card.badge_label?.trim() || 'QR Standee';
 
     return (
         <div className="min-h-dvh bg-slate-100 text-slate-900 print:bg-white">
-            <Head title={`Print — ${card.title}`} />
+            <Head title={`Print — ${displayTitle}`} />
 
             <style>{`
                 @page {
@@ -112,9 +120,14 @@ export default function QrStudioPrint({ card, branding }: PrintQrCardProps) {
                     <QrCardPreview
                         type={card.type}
                         title={card.title}
+                        badgeLabel={card.badge_label}
+                        showBadge={card.show_badge}
+                        showAccentBar={card.show_accent_bar}
                         subtitle={card.subtitle}
                         footerNote={card.footer_note}
                         logoPosition={card.logo_position}
+                        logoSource={card.logo_source}
+                        customLogoUrl={card.custom_logo_url}
                         accentColor={card.accent_color}
                         printSize={card.print_size}
                         showOrgName={card.show_org_name}
