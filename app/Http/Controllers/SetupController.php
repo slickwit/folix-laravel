@@ -74,7 +74,14 @@ class SetupController extends Controller
             'create_intake_form' => ['required', 'boolean'],
         ]);
 
-        $onboarding->complete($organization, $validated, $actor);
+        $onboarding->complete($organization, [
+            'preset' => (string) $validated['preset'],
+            'name' => (string) $validated['name'],
+            'timezone' => (string) $validated['timezone'],
+            'phone' => isset($validated['phone']) ? (string) $validated['phone'] : null,
+            'seed_catalog' => (bool) $validated['seed_catalog'],
+            'create_intake_form' => (bool) $validated['create_intake_form'],
+        ], $actor);
 
         Inertia::flash('toast', [
             'type' => 'success',

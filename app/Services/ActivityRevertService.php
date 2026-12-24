@@ -116,13 +116,7 @@ class ActivityRevertService
         return match ($activity->event) {
             'catalog_archived', 'catalog_activated' => $this->evaluateCatalogToggle($activity, $properties, $target),
             'follow_up_completed' => $this->evaluateFollowUpCompleted($properties, $target),
-            'appointment_status_changed', 'appointment_cancelled' => $this->evaluateAppointmentStatus($properties, $target),
-            default => [
-                'can_revert' => false,
-                'is_reverted' => false,
-                'revert_summary' => null,
-                'reason' => 'This activity type cannot be reverted.',
-            ],
+            default => $this->evaluateAppointmentStatus($properties, $target),
         };
     }
 

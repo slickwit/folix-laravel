@@ -84,7 +84,7 @@ final class OrganizationOnboardingService
                 ->firstOrFail();
 
             $metadata = is_array($lockedOrg->metadata) ? $lockedOrg->metadata : [];
-            $phone = isset($input['phone']) && is_string($input['phone']) && trim($input['phone']) !== ''
+            $phone = isset($input['phone']) && trim($input['phone']) !== ''
                 ? trim($input['phone'])
                 : null;
 
