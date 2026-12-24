@@ -71,7 +71,7 @@ type IntakeFormSummary = {
     name: string;
     publicToken: string;
     isOpen: boolean;
-    unavailableReason: 'closed' | 'expired' | null;
+    unavailableReason: 'closed' | 'expired' | 'subscription_inactive' | null;
 };
 
 type CheckedInPayload = {
@@ -227,6 +227,8 @@ function UnavailableView({
     form: IntakeFormSummary;
 }) {
     const isExpired = form.unavailableReason === 'expired';
+    const isSubscriptionInactive =
+        form.unavailableReason === 'subscription_inactive';
 
     return (
         <div className="flex flex-col gap-5 p-6 sm:p-9">
@@ -236,27 +238,45 @@ function UnavailableView({
 
             <div className="flex flex-col gap-2">
                 <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">
-                    {isExpired
-                        ? 'This Intake Link Has Expired'
-                        : 'This Form Is Currently Closed'}
+                    {isSubscriptionInactive
+                        ? 'Online Check-In Is Temporarily Unavailable'
+                        : isExpired
+                          ? 'This Intake Link Has Expired'
+                          : 'This Form Is Currently Closed'}
                 </h1>
 
                 <p className="max-w-[60ch] text-base leading-relaxed text-muted-foreground">
-                    <span
-                        translate="no"
-                        className="font-medium text-foreground"
-                    >
-                        {form.name}
-                    </span>{' '}
-                    is no longer accepting new responses online. Please check in
-                    directly with the front desk at{' '}
-                    <span
-                        translate="no"
-                        className="font-medium text-foreground"
-                    >
-                        {organization.name}
-                    </span>
-                    .
+                    {isSubscriptionInactive ? (
+                        <>
+                            Online check-in for{' '}
+                            <span
+                                translate="no"
+                                className="font-medium text-foreground"
+                            >
+                                {organization.name}
+                            </span>{' '}
+                            is temporarily paused. Please check in directly with
+                            the front desk when you arrive.
+                        </>
+                    ) : (
+                        <>
+                            <span
+                                translate="no"
+                                className="font-medium text-foreground"
+                            >
+                                {form.name}
+                            </span>{' '}
+                            is no longer accepting new responses online. Please
+                            check in directly with the front desk at{' '}
+                            <span
+                                translate="no"
+                                className="font-medium text-foreground"
+                            >
+                                {organization.name}
+                            </span>
+                            .
+                        </>
+                    )}
                 </p>
             </div>
 

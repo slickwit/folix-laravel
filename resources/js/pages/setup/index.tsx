@@ -13,8 +13,10 @@ import {
     Sparkles,
     Stethoscope,
     Tags,
+    Trash2,
+    Upload,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import {
@@ -69,6 +71,8 @@ type SetupPageProps = {
     organization: {
         id: string;
         name: string;
+        slogan: string;
+        logoUrl: string | null;
         timezone: string;
         phone: string;
         presetKey: string;
@@ -87,6 +91,7 @@ const setupSchema = z.object({
         .trim()
         .min(1, 'Organization name is required.')
         .max(255, 'Organization name must not exceed 255 characters.'),
+    slogan: z.string().max(160, 'Slogan must not exceed 160 characters.'),
     timezone: z.string().min(1, 'Select a timezone.'),
     phone: z.string().max(40),
     new_password: z.string(),
@@ -115,12 +120,20 @@ export default function SetupIndex({
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [processing, setProcessing] = useState(false);
     const [startingTrial, setStartingTrial] = useState(false);
+    const logoInputRef = useRef<HTMLInputElement>(null);
+    const [logoFile, setLogoFile] = useState<File | null>(null);
+    const [logoPreview, setLogoPreview] = useState<string | null>(
+        organization.logoUrl,
+    );
+    const [removeLogo, setRemoveLogo] = useState(false);
+    const [logoError, setLogoError] = useState<string | null>(null);
 
     const form = useForm<SetupFormValues>({
         resolver: zodResolver(setupSchema),
         defaultValues: {
             preset: organization.presetKey || 'dental',
             name: organization.name,
+            slogan: organization.slogan ?? '',
             timezone: organization.timezone || 'Asia/Manila',
             phone: formatPhPhoneDisplay(organization.phone),
             new_password: '',
@@ -129,6 +142,35 @@ export default function SetupIndex({
             create_intake_form: true,
         },
     });
+
+    const handleLogoSelected = (file: File | undefined) => {
+        if (!file) {
+            return;
+        }
+        setLogoError(null);
+        const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+        if (!allowed.includes(file.type)) {
+            setLogoError('Logo must be a PNG, JPG, or WebP image.');
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            setLogoError('Logo must not exceed 2 MB.');
+            return;
+        }
+        setLogoFile(file);
+        setRemoveLogo(false);
+        setLogoPreview(URL.createObjectURL(file));
+    };
+
+    const handleRemoveLogo = () => {
+        setLogoFile(null);
+        setLogoPreview(null);
+        setRemoveLogo(true);
+        setLogoError(null);
+        if (logoInputRef.current) {
+            logoInputRef.current.value = '';
+        }
+    };
 
     const handleStartTrial = () => {
         setStartingTrial(true);
@@ -157,7 +199,12 @@ export default function SetupIndex({
     };
 
     const goToStep3 = async () => {
-        const valid = await form.trigger(['name', 'timezone', 'phone']);
+        const valid = await form.trigger([
+            'name',
+            'slogan',
+            'timezone',
+            'phone',
+        ]);
         if (valid) {
             setStep(3);
         }
@@ -185,13 +232,28 @@ export default function SetupIndex({
 
         setProcessing(true);
 
-        router.post(storeSetup.url(), values, {
+        const payload = {
+            ...values,
+            ...(logoFile ? { logo: logoFile } : {}),
+            ...(removeLogo ? { remove_logo: true } : {}),
+        };
+
+        router.post(storeSetup.url(), payload, {
             preserveScroll: true,
+            forceFormData: true,
             onError: (errors: Record<string, string>) => {
                 applyInertiaFormErrors(errors, form.setError);
-                if (errors.preset) {
+                if (errors.logo) {
+                    setLogoError(errors.logo);
+                    setStep(2);
+                } else if (errors.preset) {
                     setStep(1);
-                } else if (errors.name || errors.timezone || errors.phone) {
+                } else if (
+                    errors.name ||
+                    errors.slogan ||
+                    errors.timezone ||
+                    errors.phone
+                ) {
                     setStep(2);
                 } else if (
                     errors.new_password ||
@@ -211,8 +273,11 @@ export default function SetupIndex({
             <div className="flex min-h-dvh flex-col bg-background px-4 py-8 sm:px-6 lg:px-8">
                 <header className="mx-auto flex w-full max-w-3xl items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
-                            <AppLogoIcon className="size-5 fill-current" />
+                        <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 shadow-xs dark:bg-slate-800">
+                            <AppLogoIcon
+                                className="size-5"
+                                aria-hidden="true"
+                            />
                         </div>
                         <span className="text-lg font-semibold tracking-tight text-foreground">
                             Folix
@@ -630,6 +695,106 @@ export default function SetupIndex({
                                                             </FormItem>
                                                         )}
                                                     />
+                                                </div>
+
+                                                <FormField
+                                                    control={form.control}
+                                                    name="slogan"
+                                                    render={({ field }) => (
+                                                        <FormItem className="gap-1.5">
+                                                            <FormLabel>
+                                                                Slogan / Tagline
+                                                                (optional)
+                                                            </FormLabel>
+                                                            <FormControl>
+                                                                <Input
+                                                                    maxLength={
+                                                                        160
+                                                                    }
+                                                                    placeholder="e.g. Gentle care for every smile"
+                                                                    className="h-10"
+                                                                    {...field}
+                                                                />
+                                                            </FormControl>
+                                                            <FormMessage />
+                                                        </FormItem>
+                                                    )}
+                                                />
+
+                                                <div className="space-y-2">
+                                                    <p className="text-sm font-medium text-foreground">
+                                                        Business Logo (optional)
+                                                    </p>
+                                                    <div className="flex flex-wrap items-center gap-4">
+                                                        <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted/40">
+                                                            {logoPreview ? (
+                                                                <img
+                                                                    src={
+                                                                        logoPreview
+                                                                    }
+                                                                    alt="Logo preview"
+                                                                    className="size-full object-contain p-1"
+                                                                />
+                                                            ) : (
+                                                                <Building2 className="size-6 text-muted-foreground" />
+                                                            )}
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={() =>
+                                                                        logoInputRef.current?.click()
+                                                                    }
+                                                                >
+                                                                    <Upload className="size-3.5" />
+                                                                    <span>
+                                                                        {logoPreview
+                                                                            ? 'Change Logo'
+                                                                            : 'Upload Logo'}
+                                                                    </span>
+                                                                </Button>
+                                                                {logoPreview && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        onClick={
+                                                                            handleRemoveLogo
+                                                                        }
+                                                                    >
+                                                                        <Trash2 className="size-3.5" />
+                                                                        <span>
+                                                                            Remove
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
+                                                            </div>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                PNG, JPG, WebP —
+                                                                max 2 MB
+                                                            </p>
+                                                            {logoError && (
+                                                                <p className="text-xs text-destructive">
+                                                                    {logoError}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                        <input
+                                                            ref={logoInputRef}
+                                                            type="file"
+                                                            accept="image/png,image/jpeg,image/webp"
+                                                            className="sr-only"
+                                                            onChange={(event) =>
+                                                                handleLogoSelected(
+                                                                    event.target
+                                                                        .files?.[0],
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
                                                 </div>
                                             </CardContent>
 

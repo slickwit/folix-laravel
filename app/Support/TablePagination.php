@@ -62,10 +62,13 @@ class TablePagination
     ): array {
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $metadata = $organization->metadata ?? [];
+        $organization->loadMissing('media');
 
         return [
             'organization' => [
                 'name' => $organization->name,
+                'slogan' => $organization->slogan,
+                'logoUrl' => $organization->logoUrl(),
                 'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
             ],

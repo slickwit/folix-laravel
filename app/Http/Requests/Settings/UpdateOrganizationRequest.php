@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Models\Organization;
 use App\Support\WorkspaceOrganization;
 use DateTimeZone;
 use Illuminate\Foundation\Http\FormRequest;
@@ -26,7 +27,10 @@ class UpdateOrganizationRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:160'],
+            'slogan' => ['nullable', 'string', 'max:160'],
             'timezone' => ['required', 'string', 'max:64', Rule::in(DateTimeZone::listIdentifiers())],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
+            'remove_logo' => ['nullable', 'boolean'],
         ];
     }
 
@@ -38,6 +42,8 @@ class UpdateOrganizationRequest extends FormRequest
         return [
             'name.required' => 'Enter an organization name.',
             'timezone.in' => 'Select a valid IANA timezone.',
+            'logo.mimes' => 'Logo must be a PNG, JPG, or WebP image (SVG is not allowed).',
+            'logo.max' => 'Logo must not be larger than 2 MB.',
         ];
     }
 }

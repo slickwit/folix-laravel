@@ -66,6 +66,8 @@ export type WorkspaceSubscription = {
 export type WorkspaceOrganizationProp = {
     id: string;
     name: string;
+    slogan?: string | null;
+    logoUrl?: string | null;
     slug: string;
     timezone: string;
     defaultCurrency: string | null;
@@ -536,6 +538,8 @@ export type IntakeFormDetail = {
 export type OrganizationSettingsDetail = {
     id: string;
     name: string;
+    slogan?: string | null;
+    logoUrl?: string | null;
     slug: string;
     timezone: string;
     defaultCurrency: string;

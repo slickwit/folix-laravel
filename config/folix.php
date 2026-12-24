@@ -26,6 +26,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Public Organization Logo Disk
+    |--------------------------------------------------------------------------
+    |
+    | Public filesystem disk used for organization logos rendered on public
+    | intake forms, QR sheets, and printed summaries. Keep separate from the
+    | private signatures/attachments disk.
+    |
+    */
+    'logos_disk' => env('FOLIX_LOGOS_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public Registration
     |--------------------------------------------------------------------------
     |

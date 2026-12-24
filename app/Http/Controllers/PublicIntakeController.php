@@ -24,7 +24,7 @@ class PublicIntakeController extends Controller
 
     public function show(Request $request, IntakeForm $intakeForm): Response
     {
-        $organization = Organization::query()->findOrFail($intakeForm->organization_id);
+        $organization = Organization::query()->with('media')->findOrFail($intakeForm->organization_id);
         $publishedVersion = $intakeForm->publishedVersion()->first();
         $isExpired = $intakeForm->expires_at !== null && ! $intakeForm->expires_at->isFuture();
         $subscriptionInactive = ! $organization->hasActiveAccess();
@@ -58,7 +58,7 @@ class PublicIntakeController extends Controller
 
     public function store(SubmitPublicIntakeRequest $request, IntakeForm $intakeForm): RedirectResponse
     {
-        $organization = Organization::query()->findOrFail($intakeForm->organization_id);
+        $organization = Organization::query()->with('media')->findOrFail($intakeForm->organization_id);
 
         if (! $organization->hasActiveAccess()) {
             abort(403, 'This form is temporarily unavailable.');
@@ -157,7 +157,7 @@ class PublicIntakeController extends Controller
     }
 
     /**
-     * @return array{name: string, address: ?string, phone: ?string, labels: array{organization: string, client: string}}
+     * @return array{name: string, slogan: ?string, logoUrl: ?string, address: ?string, phone: ?string, labels: array{organization: string, client: string}}
      */
     private function serializeOrganization(Organization $organization): array
     {
@@ -166,6 +166,8 @@ class PublicIntakeController extends Controller
 
         return [
             'name' => $organization->name,
+            'slogan' => $organization->slogan,
+            'logoUrl' => $organization->logoUrl(),
             'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
             'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
             'labels' => [

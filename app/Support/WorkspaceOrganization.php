@@ -29,7 +29,7 @@ final class WorkspaceOrganization
             return null;
         }
 
-        return Organization::query()->find($organizationId);
+        return Organization::query()->with('media')->find($organizationId);
     }
 
     public function requireModel(): Organization
@@ -165,6 +165,8 @@ final class WorkspaceOrganization
         return [
             'id' => $organization->id,
             'name' => $organization->name,
+            'slogan' => $organization->slogan,
+            'logoUrl' => $organization->logoUrl(),
             'slug' => $organization->slug,
             'timezone' => $organization->timezone,
             'defaultCurrency' => $organization->default_currency,

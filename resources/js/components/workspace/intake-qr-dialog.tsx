@@ -39,6 +39,8 @@ export function IntakeQrDialog({
     const [copied, setCopied] = useState(false);
 
     const orgName = organization?.name ?? 'Folix';
+    const orgSlogan = organization?.slogan?.trim() || null;
+    const orgLogoUrl = organization?.logoUrl || null;
     const fileSlug = organization?.slug ?? 'folix';
     const displayFormName = formName ?? 'Intake Form';
 
@@ -72,8 +74,10 @@ export function IntakeQrDialog({
         }
 
         const safeOrgName = escapeHtml(orgName);
+        const safeOrgSlogan = orgSlogan ? escapeHtml(orgSlogan) : null;
         const safeFormName = escapeHtml(displayFormName);
         const safeUrl = escapeHtml(url);
+        const safeOrgLogoUrl = orgLogoUrl ? escapeHtml(orgLogoUrl) : null;
         const logoUrl = escapeHtml(
             `${window.location.origin}/images/folix-logo.png`,
         );
@@ -106,7 +110,17 @@ export function IntakeQrDialog({
       padding: 40px 32px 28px;
       text-align: center;
     }
-    h1 { margin: 0 0 8px; font-size: 24px; font-weight: 700; }
+    .org-logo {
+      width: 56px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 14px;
+      margin: 0 auto 14px;
+      display: block;
+      border: 1px solid #e5e7eb;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; }
+    .slogan { margin: 0 0 8px; font-size: 13px; color: #475569; font-style: italic; }
     .subtitle { margin: 0 0 24px; font-size: 14px; color: #637381; }
     .qr {
       display: inline-flex;
@@ -138,7 +152,9 @@ export function IntakeQrDialog({
 </head>
 <body>
   <div class="standee">
+    ${safeOrgLogoUrl ? `<img class="org-logo" src="${safeOrgLogoUrl}" alt="${safeOrgName} logo" />` : ''}
     <h1>${safeOrgName}</h1>
+    ${safeOrgSlogan ? `<p class="slogan">${safeOrgSlogan}</p>` : ''}
     <p class="subtitle">${safeFormName}</p>
     <div class="qr">${qrSvg}</div>
     <p class="scan-label">Scan to Check In</p>
@@ -171,6 +187,28 @@ export function IntakeQrDialog({
                 </DialogHeader>
 
                 <div className="flex flex-col items-center gap-4">
+                    {(orgLogoUrl || orgSlogan) && (
+                        <div className="flex flex-col items-center gap-2 text-center">
+                            {orgLogoUrl && (
+                                <img
+                                    src={orgLogoUrl}
+                                    alt={`${orgName} logo`}
+                                    className="size-12 rounded-xl border border-border/70 bg-white object-cover shadow-xs"
+                                />
+                            )}
+                            <div className="space-y-0.5">
+                                <p className="text-sm font-semibold text-foreground">
+                                    {orgName}
+                                </p>
+                                {orgSlogan && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {orgSlogan}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     <div
                         className="rounded-xl border bg-white p-4 shadow-xs [&_svg]:size-60"
                         aria-label={`QR code for ${displayFormName}`}

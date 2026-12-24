@@ -56,6 +56,8 @@ class ReportController extends Controller
         return Inertia::render('workspace/print/financial-report', [
             'organization' => [
                 'name' => $organization->name,
+                'slogan' => $organization->slogan,
+                'logoUrl' => $organization->logoUrl(),
                 'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
                 'labels' => WorkspaceOrganization::labelsFor($organization),

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateOrganizationRequest;
+use App\Models\Organization;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +39,7 @@ class OrganizationSettingsController extends Controller
     {
         $organization = $workspace->requireModel();
         Gate::authorize('manageSettings', $organization);
+        $organization->loadMissing('media');
 
         $presetKey = WorkspaceOrganization::presetKeyFor($organization);
         $presetLabel = $presetKey !== null
@@ -48,6 +50,8 @@ class OrganizationSettingsController extends Controller
             'organizationSettings' => [
                 'id' => $organization->id,
                 'name' => $organization->name,
+                'slogan' => $organization->slogan,
+                'logoUrl' => $organization->logoUrl(),
                 'slug' => $organization->slug,
                 'timezone' => $organization->timezone,
                 'defaultCurrency' => $organization->default_currency ?? 'PHP',
@@ -65,13 +69,33 @@ class OrganizationSettingsController extends Controller
 
         $before = [
             'name' => $organization->name,
+            'slogan' => $organization->slogan,
             'timezone' => $organization->timezone,
         ];
 
+        $rawSlogan = $request->validated('slogan');
+        $slogan = is_string($rawSlogan) && trim($rawSlogan) !== ''
+            ? trim($rawSlogan)
+            : null;
+
         $organization->update([
             'name' => trim((string) $request->validated('name')),
+            'slogan' => $slogan,
             'timezone' => (string) $request->validated('timezone'),
         ]);
+
+        $logoUpdated = false;
+        if ($request->hasFile('logo')) {
+            $organization
+                ->addMediaFromRequest('logo')
+                ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, (string) config('folix.logos_disk', 'public'));
+            $logoUpdated = true;
+        } elseif ($request->boolean('remove_logo')) {
+            $organization->clearMediaCollection(Organization::MEDIA_COLLECTION_LOGO);
+            $logoUpdated = true;
+        }
+
+        $organization->load('media');
 
         AuditLog::record(
             'organization',
@@ -82,8 +106,12 @@ class OrganizationSettingsController extends Controller
                 'before' => $before,
                 'after' => [
                     'name' => $organization->name,
+                    'slogan' => $organization->slogan,
                     'timezone' => $organization->timezone,
                 ],
+                'has_logo' => $organization->logoUrl() !== null,
+                'logo_updated' => $logoUpdated,
+                'slogan_updated' => $before['slogan'] !== $organization->slogan,
             ],
         );
 

@@ -3,6 +3,8 @@ import AppLogoIcon from '@/components/app-logo-icon';
 
 export type IntakeOrganizationSummary = {
     name: string;
+    slogan?: string | null;
+    logoUrl?: string | null;
     address: string | null;
     phone: string | null;
     labels: {
@@ -53,13 +55,23 @@ export default function IntakeLayout({
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 sm:gap-5">
                 <header className="flex items-start gap-3.5 px-1 sm:px-0">
                     {organization ? (
-                        <div
-                            aria-hidden="true"
-                            translate="no"
-                            className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-xs"
-                        >
-                            {monogram}
-                        </div>
+                        organization.logoUrl ? (
+                            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-white shadow-xs">
+                                <img
+                                    src={organization.logoUrl}
+                                    alt={`${orgName} logo`}
+                                    className="size-full object-cover"
+                                />
+                            </div>
+                        ) : (
+                            <div
+                                aria-hidden="true"
+                                translate="no"
+                                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold tracking-tight text-primary-foreground shadow-xs"
+                            >
+                                {monogram}
+                            </div>
+                        )
                     ) : (
                         <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 shadow-xs dark:bg-slate-800">
                             <AppLogoIcon
@@ -77,8 +89,14 @@ export default function IntakeLayout({
                             {orgName}
                         </p>
 
+                        {organization?.slogan && (
+                            <p className="mt-0.5 line-clamp-2 text-xs font-medium text-muted-foreground sm:text-sm">
+                                {organization.slogan}
+                            </p>
+                        )}
+
                         {(organization?.address || subtitle) && (
-                            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                            <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                                 {organization?.address ?? subtitle}
                             </p>
                         )}

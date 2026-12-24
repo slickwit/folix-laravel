@@ -63,6 +63,8 @@ class ServiceRecordPrintController extends Controller
             'documentTitle' => $serviceRecord->title,
             'organization' => [
                 'name' => $organization->name,
+                'slogan' => $organization->slogan,
+                'logoUrl' => $organization->logoUrl(),
                 'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
                 'labels' => WorkspaceOrganization::labelsFor($organization),

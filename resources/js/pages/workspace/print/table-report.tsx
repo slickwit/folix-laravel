@@ -17,6 +17,8 @@ type TableReportFilter = {
 type TableReportProps = {
     organization: {
         name: string;
+        slogan?: string | null;
+        logoUrl?: string | null;
         address: string | null;
         phone: string | null;
     };
@@ -90,21 +92,35 @@ export default function PrintTableReport({
                 <article className="mx-auto max-w-5xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
                     <header className="border-b border-slate-200 pb-4">
                         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                            <div>
-                                <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                                    {organization.name}
-                                </h1>
-                                {(organization.address ||
-                                    organization.phone) && (
-                                    <p className="mt-0.5 text-xs text-slate-600">
-                                        {[
-                                            organization.address,
-                                            organization.phone,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </p>
+                            <div className="flex items-start gap-3">
+                                {organization.logoUrl && (
+                                    <img
+                                        src={organization.logoUrl}
+                                        alt={`${organization.name} logo`}
+                                        className="size-11 shrink-0 rounded-lg border border-slate-200 bg-white object-cover"
+                                    />
                                 )}
+                                <div>
+                                    <h1 className="text-xl font-bold tracking-tight text-slate-900">
+                                        {organization.name}
+                                    </h1>
+                                    {organization.slogan && (
+                                        <p className="mt-0.5 text-xs text-slate-600 italic">
+                                            {organization.slogan}
+                                        </p>
+                                    )}
+                                    {(organization.address ||
+                                        organization.phone) && (
+                                        <p className="mt-0.5 text-xs text-slate-600">
+                                            {[
+                                                organization.address,
+                                                organization.phone,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="sm:text-right">

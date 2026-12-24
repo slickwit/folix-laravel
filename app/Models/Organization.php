@@ -8,11 +8,26 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Organization extends Model
+class Organization extends Model implements HasMedia
 {
     /** @use HasFactory<OrganizationFactory> */
-    use HasFactory, HasUlids;
+    use HasFactory, HasUlids, InteractsWithMedia;
+
+    public const MEDIA_COLLECTION_LOGO = 'logo';
+
+    /**
+     * @var list<string>
+     */
+    public const ALLOWED_LOGO_MIMES = [
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+    ];
+
+    public const MAX_LOGO_KB = 2048;
 
     public const PLAN_FREE_TRIAL = 'free_trial';
 
@@ -52,6 +67,7 @@ class Organization extends Model
 
     protected $fillable = [
         'name',
+        'slogan',
         'slug',
         'timezone',
         'default_currency',
@@ -78,6 +94,21 @@ class Organization extends Model
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
         ];
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::MEDIA_COLLECTION_LOGO)
+            ->singleFile()
+            ->useDisk((string) config('folix.logos_disk', 'public'))
+            ->acceptsMimeTypes(self::ALLOWED_LOGO_MIMES);
+    }
+
+    public function logoUrl(): ?string
+    {
+        $media = $this->getFirstMedia(self::MEDIA_COLLECTION_LOGO);
+
+        return $media?->getUrl();
     }
 
     public function isOnboarded(): bool

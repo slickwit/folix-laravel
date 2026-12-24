@@ -9,8 +9,16 @@ export default function AppLogo() {
 
     return (
         <>
-            <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 shadow-xs dark:bg-slate-800">
-                <AppLogoIcon className="size-5" aria-hidden="true" />
+            <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 shadow-xs dark:bg-slate-800">
+                {organization?.logoUrl ? (
+                    <img
+                        src={organization.logoUrl}
+                        alt=""
+                        className="size-full object-cover"
+                    />
+                ) : (
+                    <AppLogoIcon className="size-5" aria-hidden="true" />
+                )}
             </div>
             <div className="ml-1 grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold text-foreground">

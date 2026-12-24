@@ -31,6 +31,7 @@ class SetupController extends Controller
             && $actor->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization);
 
         $metadata = is_array($organization->metadata) ? $organization->metadata : [];
+        $organization->loadMissing('media');
         $needsTrialStart = $organization->subscription_status === Organization::SUBSCRIPTION_PENDING_TRIAL
             || $organization->trial_started_at === null;
 
@@ -41,6 +42,8 @@ class SetupController extends Controller
             'organization' => [
                 'id' => $organization->id,
                 'name' => $organization->name,
+                'slogan' => $organization->slogan ?? '',
+                'logoUrl' => $organization->logoUrl(),
                 'timezone' => $organization->timezone ?: 'Asia/Manila',
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : '',
                 'presetKey' => WorkspaceOrganization::presetKeyFor($organization) ?? OrganizationOnboardingService::PRESET_DENTAL,
@@ -123,8 +126,11 @@ class SetupController extends Controller
         $rules = [
             'preset' => ['required', 'string', Rule::in(OrganizationOnboardingService::PRESET_KEYS)],
             'name' => ['required', 'string', 'max:255'],
+            'slogan' => ['nullable', 'string', 'max:160'],
             'timezone' => ['required', 'string', 'timezone'],
             'phone' => ['nullable', 'string', 'max:40'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
+            'remove_logo' => ['nullable', 'boolean'],
             'seed_catalog' => ['required', 'boolean'],
             'create_intake_form' => ['required', 'boolean'],
         ];
@@ -140,6 +146,19 @@ class SetupController extends Controller
                 'password' => Hash::make((string) $validated['new_password']),
                 'must_change_password' => false,
             ])->save();
+        }
+
+        $rawSlogan = $validated['slogan'] ?? null;
+        $organization->forceFill([
+            'slogan' => is_string($rawSlogan) && trim($rawSlogan) !== '' ? trim($rawSlogan) : null,
+        ])->save();
+
+        if ($request->hasFile('logo')) {
+            $organization
+                ->addMediaFromRequest('logo')
+                ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, (string) config('folix.logos_disk', 'public'));
+        } elseif ($request->boolean('remove_logo')) {
+            $organization->clearMediaCollection(Organization::MEDIA_COLLECTION_LOGO);
         }
 
         $onboarding->complete($organization, [

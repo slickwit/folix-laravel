@@ -9,6 +9,8 @@ type PrintVisitSummaryProps = {
     documentTitle: string;
     organization: {
         name: string;
+        slogan?: string | null;
+        logoUrl?: string | null;
         address: string | null;
         phone: string | null;
         labels: WorkspaceLabels;
@@ -130,20 +132,38 @@ export default function PrintVisitSummary({
 
                 <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xs sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
                     <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-start">
-                        <div>
-                            <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                                {organization.labels.organization}
-                            </p>
-                            <h1 className="mt-1 text-xl font-bold text-slate-900">
-                                {organization.name}
-                            </h1>
-                            {(organization.address || organization.phone) && (
-                                <p className="mt-1 text-xs text-slate-600">
-                                    {[organization.address, organization.phone]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
+                        <div className="flex items-start gap-3">
+                            {organization.logoUrl && (
+                                <img
+                                    src={organization.logoUrl}
+                                    alt={`${organization.name} logo`}
+                                    className="size-11 shrink-0 rounded-lg border border-slate-200 bg-white object-cover"
+                                />
                             )}
+                            <div>
+                                <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                                    {organization.labels.organization}
+                                </p>
+                                <h1 className="mt-1 text-xl font-bold text-slate-900">
+                                    {organization.name}
+                                </h1>
+                                {organization.slogan && (
+                                    <p className="mt-0.5 text-xs text-slate-600 italic">
+                                        {organization.slogan}
+                                    </p>
+                                )}
+                                {(organization.address ||
+                                    organization.phone) && (
+                                    <p className="mt-1 text-xs text-slate-600">
+                                        {[
+                                            organization.address,
+                                            organization.phone,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </p>
+                                )}
+                            </div>
                         </div>
 
                         <div className="text-left sm:text-right">
