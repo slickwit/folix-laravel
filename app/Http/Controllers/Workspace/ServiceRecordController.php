@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
+use App\Models\User;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -32,12 +33,14 @@ class ServiceRecordController extends Controller
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
             'follow_up' => ['nullable', Rule::in(self::FOLLOW_UP_FILTERS)],
+            'provider' => ['nullable', 'string', 'max:36'],
         ]);
 
         $search = trim((string) ($validated['search'] ?? ''));
         $dateFrom = is_string($validated['date_from'] ?? null) ? $validated['date_from'] : '';
         $dateTo = is_string($validated['date_to'] ?? null) ? $validated['date_to'] : '';
         $followUp = is_string($validated['follow_up'] ?? null) ? $validated['follow_up'] : 'all';
+        $provider = is_string($validated['provider'] ?? null) && $validated['provider'] !== '' ? $validated['provider'] : 'all';
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $perPage = TablePagination::resolvePerPage($request, 10);
         $todayLocal = CarbonImmutable::now($timezone)->format('Y-m-d');
@@ -66,6 +69,7 @@ class ServiceRecordController extends Controller
             ->with([
                 'client:id,display_name,phone',
                 'recordedBy:id,name',
+                'assignedUser:id,name',
                 'payments:id,service_record_id,amount_minor,currency,status',
             ]);
 
@@ -75,6 +79,12 @@ class ServiceRecordController extends Controller
             'none' => $query->whereNull('next_follow_up_at'),
             default => null,
         };
+
+        if ($provider === 'unassigned') {
+            $query->whereNull('assigned_user_id');
+        } elseif ($provider !== 'all' && ctype_digit($provider)) {
+            $query->where('assigned_user_id', (int) $provider);
+        }
 
         if ($dateFrom !== '') {
             $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFrom, $timezone);
@@ -100,14 +110,26 @@ class ServiceRecordController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
+        $providers = $organization->users()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name'])
+            ->map(static fn (User $member): array => [
+                'id' => (string) $member->id,
+                'name' => $member->name,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('workspace/service-records/index', [
             'filters' => [
                 'search' => $search,
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
                 'follow_up' => $followUp,
+                'provider' => $provider,
                 'perPage' => $perPage,
             ],
+            'providers' => $providers,
             'counts' => $counts,
             'timezone' => $timezone,
             'records' => [
@@ -156,6 +178,8 @@ class ServiceRecordController extends Controller
                             'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('M j, Y, g:i A'),
                             'metadata' => $record->metadata,
                             'recordedByName' => $record->recordedBy?->name,
+                            'assignedUserId' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
+                            'assignedUserName' => $record->assignedUser?->name,
                             'nextFollowUpAt' => $followUpDate,
                             'followUpCompletedAt' => $record->follow_up_completed_at?->toIso8601String(),
                             'followUpBucket' => $followUpBucket,
@@ -224,12 +248,14 @@ class ServiceRecordController extends Controller
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
             'follow_up' => ['nullable', Rule::in(self::FOLLOW_UP_FILTERS)],
+            'provider' => ['nullable', 'string', 'max:36'],
         ]);
 
         $search = trim((string) ($validated['search'] ?? ''));
         $dateFrom = is_string($validated['date_from'] ?? null) ? $validated['date_from'] : '';
         $dateTo = is_string($validated['date_to'] ?? null) ? $validated['date_to'] : '';
         $followUp = is_string($validated['follow_up'] ?? null) ? $validated['follow_up'] : 'all';
+        $provider = is_string($validated['provider'] ?? null) && $validated['provider'] !== '' ? $validated['provider'] : 'all';
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $currency = $organization->default_currency ?? 'PHP';
         $ids = TablePagination::parseSelectedIds($request);
@@ -255,6 +281,12 @@ class ServiceRecordController extends Controller
                 'none' => $query->whereNull('next_follow_up_at'),
                 default => null,
             };
+
+            if ($provider === 'unassigned') {
+                $query->whereNull('assigned_user_id');
+            } elseif ($provider !== 'all' && ctype_digit($provider)) {
+                $query->where('assigned_user_id', (int) $provider);
+            }
 
             if ($dateFrom !== '') {
                 $startLocal = CarbonImmutable::createFromFormat('Y-m-d', $dateFrom, $timezone);
@@ -291,6 +323,7 @@ class ServiceRecordController extends Controller
                 'title' => $record->title,
                 'billed' => $record->billed_amount_minor !== null ? $currency.' '.number_format($record->billed_amount_minor / 100, 2) : '—',
                 'paid' => $confirmedMinor > 0 ? $currency.' '.number_format($confirmedMinor / 100, 2) : '—',
+                'provider' => $record->relationLoaded('assignedUser') && $record->assignedUser !== null ? $record->assignedUser->name : 'Unassigned',
                 'recordedBy' => $record->relationLoaded('recordedBy') && $record->recordedBy !== null ? $record->recordedBy->name : '—',
             ];
         })->values()->all();
@@ -319,6 +352,7 @@ class ServiceRecordController extends Controller
                 ['key' => 'title', 'label' => $labels['serviceRecord']],
                 ['key' => 'billed', 'label' => 'Billed', 'align' => 'right'],
                 ['key' => 'paid', 'label' => 'Paid', 'align' => 'right'],
+                ['key' => 'provider', 'label' => $labels['provider']],
                 ['key' => 'recordedBy', 'label' => 'Recorded By'],
             ],
             rows: $rows,

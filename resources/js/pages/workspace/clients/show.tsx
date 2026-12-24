@@ -1,4 +1,11 @@
-import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
+import {
+    Head,
+    Link,
+    router,
+    setLayoutProps,
+    useForm,
+    usePage,
+} from '@inertiajs/react';
 import {
     AlertTriangle,
     Archive,
@@ -56,6 +63,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { ClientAttachmentsCard } from '@/components/workspace/client-attachments-card';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
@@ -77,6 +91,7 @@ import type {
     MetadataMap,
     PaymentItem,
     PaymentServiceRecordOption,
+    ProviderOption,
     ServiceCatalogItem,
     ServiceRecordItem,
 } from '@/types';
@@ -88,6 +103,7 @@ type ClientShowProps = {
     publicIntakeFormName?: string | null;
     serviceRecords: ServiceRecordItem[];
     serviceCatalogItems: ServiceCatalogItem[];
+    providers: ProviderOption[];
     balanceSummary?: {
         totalBilledMinor: number;
         totalConfirmedPaidMinor: number;
@@ -107,12 +123,14 @@ type ClientShowProps = {
 type PrefillAppointment = {
     id: string;
     serviceCatalogItemId: string | null;
+    assignedUserId?: string | null;
     title: string;
 };
 
 type ServiceRecordFormValues = {
     appointment_id: string;
     service_catalog_item_id: string;
+    assigned_user_id: string;
     billed_amount: string;
     title: string;
     occurred_at: string;
@@ -129,6 +147,9 @@ function ServiceRecordComposer({
     existingRecord,
     prefillAppointment,
     serviceCatalogItems,
+    providers,
+    providerLabel,
+    defaultProviderId,
     currency,
     isDental,
     verticalConfig,
@@ -140,6 +161,9 @@ function ServiceRecordComposer({
     existingRecord?: ServiceRecordItem;
     prefillAppointment?: PrefillAppointment | null;
     serviceCatalogItems: ServiceCatalogItem[];
+    providers: ProviderOption[];
+    providerLabel: string;
+    defaultProviderId: string;
     currency: string;
     isDental: boolean;
     verticalConfig: Record<string, unknown> | null;
@@ -171,6 +195,10 @@ function ServiceRecordComposer({
                 existingRecord?.serviceCatalogItemId ??
                 prefillAppointment?.serviceCatalogItemId ??
                 '',
+            assigned_user_id:
+                existingRecord !== undefined
+                    ? (existingRecord.assignedUserId ?? '')
+                    : (prefillAppointment?.assignedUserId ?? defaultProviderId),
             billed_amount:
                 existingRecord?.billedAmountFormatted ??
                 (prefillCatalogItem
@@ -348,6 +376,48 @@ function ServiceRecordComposer({
                             )}
                         </div>
                     )}
+
+                    <div className="flex flex-col gap-1.5">
+                        <Label
+                            htmlFor={`sr-provider-${existingRecord?.id ?? 'new'}`}
+                        >
+                            Assigned {providerLabel} (optional)
+                        </Label>
+                        <Select
+                            value={data.assigned_user_id || 'unassigned'}
+                            onValueChange={(value) =>
+                                setData(
+                                    'assigned_user_id',
+                                    value === 'unassigned' ? '' : value,
+                                )
+                            }
+                        >
+                            <SelectTrigger
+                                id={`sr-provider-${existingRecord?.id ?? 'new'}`}
+                                className="h-10 w-full"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="unassigned">
+                                    Unassigned
+                                </SelectItem>
+                                {providers.map((member) => (
+                                    <SelectItem
+                                        key={member.id}
+                                        value={member.id}
+                                    >
+                                        {member.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {errors.assigned_user_id && (
+                            <p className="text-xs text-destructive">
+                                {errors.assigned_user_id}
+                            </p>
+                        )}
+                    </div>
 
                     {isDental && (
                         <DentalServiceRecordFields
@@ -602,6 +672,9 @@ function ServiceRecordCard({
     record,
     isClientArchived,
     serviceCatalogItems,
+    providers,
+    providerLabel,
+    defaultProviderId,
     currency,
     isDental,
     verticalConfig,
@@ -614,6 +687,9 @@ function ServiceRecordCard({
     record: ServiceRecordItem;
     isClientArchived: boolean;
     serviceCatalogItems: ServiceCatalogItem[];
+    providers: ProviderOption[];
+    providerLabel: string;
+    defaultProviderId: string;
     currency: string;
     isDental: boolean;
     verticalConfig: Record<string, unknown> | null;
@@ -634,6 +710,9 @@ function ServiceRecordCard({
                 defaultOccurredAtLocal={defaultOccurredAtLocal}
                 existingRecord={record}
                 serviceCatalogItems={serviceCatalogItems}
+                providers={providers}
+                providerLabel={providerLabel}
+                defaultProviderId={defaultProviderId}
                 currency={currency}
                 isDental={isDental}
                 verticalConfig={verticalConfig}
@@ -677,6 +756,9 @@ function ServiceRecordCard({
                                 iso={record.occurredAt}
                                 className="font-medium tabular-nums"
                             />
+                            {record.assignedUserName
+                                ? ` — ${providerLabel}: ${record.assignedUserName}`
+                                : ''}
                             {record.recordedByName
                                 ? ` — Recorded by ${record.recordedByName}`
                                 : ''}
@@ -1005,6 +1087,7 @@ export default function ClientShow({
     client,
     serviceRecords,
     serviceCatalogItems,
+    providers,
     balanceSummary,
     payments,
     attachments,
@@ -1019,6 +1102,14 @@ export default function ClientShow({
     publicIntakeFormName = null,
 }: ClientShowProps) {
     const { organization, permissions, labels } = useWorkspaceOrganization();
+    const providerLabel = labels.provider ?? 'Provider';
+    const { auth } = usePage<{ auth?: { user?: { id?: number | string } } }>()
+        .props;
+    const currentUserId =
+        auth?.user?.id !== undefined ? String(auth.user.id) : '';
+    const defaultProviderId = providers.some((p) => p.id === currentUserId)
+        ? currentUserId
+        : '';
     const isDental = organization?.presetKey === 'dental';
     const [qrOpen, setQrOpen] = useState(false);
     const verticalConfig = organization?.verticalConfig ?? null;
@@ -1378,6 +1469,9 @@ export default function ClientShow({
                                     }
                                     prefillAppointment={prefillAppointment}
                                     serviceCatalogItems={serviceCatalogItems}
+                                    providers={providers}
+                                    providerLabel={providerLabel}
+                                    defaultProviderId={defaultProviderId}
                                     currency={currency}
                                     isDental={isDental}
                                     verticalConfig={verticalConfig}
@@ -1411,6 +1505,11 @@ export default function ClientShow({
                                             isClientArchived={client.isArchived}
                                             serviceCatalogItems={
                                                 serviceCatalogItems
+                                            }
+                                            providers={providers}
+                                            providerLabel={providerLabel}
+                                            defaultProviderId={
+                                                defaultProviderId
                                             }
                                             currency={currency}
                                             isDental={isDental}

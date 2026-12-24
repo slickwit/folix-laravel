@@ -48,6 +48,13 @@ class UpsertAppointmentRequest extends FormRequest
                     ? Rule::exists('service_catalog_items', 'id')->where('organization_id', $organization->id)
                     : 'prohibited',
             ],
+            'assigned_user_id' => [
+                'nullable',
+                'integer',
+                $organization !== null
+                    ? Rule::exists('organization_user', 'user_id')->where('organization_id', $organization->id)
+                    : 'prohibited',
+            ],
             'client_name' => ['required_without:client_id', 'nullable', 'string', 'max:255'],
             'client_phone' => ['nullable', 'string', 'max:40'],
             'title' => ['required_without:service_catalog_item_id', 'nullable', 'string', 'max:255'],
@@ -134,10 +141,12 @@ class UpsertAppointmentRequest extends FormRequest
         }
 
         $notes = $this->validated('notes');
+        $assignedUserId = $this->validated('assigned_user_id');
 
         return [
             'client_id' => $client?->id,
             'service_catalog_item_id' => $catalogItem?->id,
+            'assigned_user_id' => is_numeric($assignedUserId) ? (int) $assignedUserId : null,
             'client_name' => $clientName,
             'client_phone' => $clientPhone,
             'title' => $title,

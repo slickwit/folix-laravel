@@ -38,6 +38,7 @@ final class DentalPreset
             'intake_form' => 'Patient information form',
             'intake_submission' => 'Patient intake',
             'receivables' => 'HMO & Receivables',
+            'provider' => 'Dentist / Provider',
         ];
     }
 

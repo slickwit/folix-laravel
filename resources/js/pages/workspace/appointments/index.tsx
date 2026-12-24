@@ -75,7 +75,7 @@ import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { cn } from '@/lib/utils';
-import type { ServiceCatalogItem } from '@/types';
+import type { ProviderOption, ServiceCatalogItem } from '@/types';
 
 type AppointmentStatus =
     | 'scheduled'
@@ -91,6 +91,8 @@ type AppointmentItem = {
     clientHasSignedIntake: boolean;
     serviceCatalogItemId: string | null;
     serviceRecordId: string | null;
+    assignedUserId?: string | null;
+    assignedUserName?: string | null;
     clientName: string;
     clientPhone: string | null;
     title: string;
@@ -123,8 +125,10 @@ type AppointmentsIndexProps = {
         date: string;
         status: string;
         booking_type: string;
+        provider: string;
         search: string;
     };
+    providers: ProviderOption[];
     navigation: {
         periodLabel: string;
         prevDate: string;
@@ -175,6 +179,7 @@ function addMinutesToLocalDatetime(
 
 export default function AppointmentsIndex({
     filters,
+    providers,
     navigation,
     timezone,
     currency,
@@ -184,10 +189,14 @@ export default function AppointmentsIndex({
     recentUnlinkedCheckIns,
 }: AppointmentsIndexProps) {
     const { labels } = useWorkspaceOrganization();
+    const providerLabel = labels.provider ?? 'Provider';
     const [searchInput, setSearchInput] = useState(filters.search);
     const [statusInput, setStatusInput] = useState(filters.status);
     const [bookingTypeInput, setBookingTypeInput] = useState(
         filters.booking_type,
+    );
+    const [providerInput, setProviderInput] = useState(
+        filters.provider || 'all',
     );
 
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -218,6 +227,7 @@ export default function AppointmentsIndex({
         .object({
             client_id: z.string(),
             service_catalog_item_id: z.string(),
+            assigned_user_id: z.string(),
             client_name: z.string(),
             client_phone: z.string(),
             title: z.string(),
@@ -263,6 +273,7 @@ export default function AppointmentsIndex({
         defaultValues: {
             client_id: '',
             service_catalog_item_id: '',
+            assigned_user_id: '',
             client_name: '',
             client_phone: '',
             title: '',
@@ -297,7 +308,13 @@ export default function AppointmentsIndex({
         setSearchInput(filters.search);
         setStatusInput(filters.status);
         setBookingTypeInput(filters.booking_type);
-    }, [filters.search, filters.status, filters.booking_type]);
+        setProviderInput(filters.provider || 'all');
+    }, [
+        filters.search,
+        filters.status,
+        filters.booking_type,
+        filters.provider,
+    ]);
 
     const buildQuery = (overrides: Record<string, string | undefined> = {}) => {
         const query: Record<string, string> = {};
@@ -305,6 +322,7 @@ export default function AppointmentsIndex({
         const nextDate = overrides.date ?? filters.date;
         const nextStatus = overrides.status ?? statusInput;
         const nextBookingType = overrides.booking_type ?? bookingTypeInput;
+        const nextProvider = overrides.provider ?? providerInput;
         const nextSearch = overrides.search ?? searchInput;
 
         if (nextView && nextView !== 'day') {
@@ -318,6 +336,9 @@ export default function AppointmentsIndex({
         }
         if (nextBookingType && nextBookingType !== 'all') {
             query.booking_type = nextBookingType;
+        }
+        if (nextProvider && nextProvider !== 'all') {
+            query.provider = nextProvider;
         }
         if (nextSearch.trim() !== '') {
             query.search = nextSearch.trim();
@@ -342,6 +363,7 @@ export default function AppointmentsIndex({
     const visitWithFilters = (overrides?: {
         status?: string;
         booking_type?: string;
+        provider?: string;
         search?: string;
     }) => {
         router.get(
@@ -361,6 +383,7 @@ export default function AppointmentsIndex({
         setSearchInput('');
         setStatusInput('all');
         setBookingTypeInput('all');
+        setProviderInput('all');
         router.get(
             appointmentsIndex.url({
                 query: {
@@ -415,6 +438,21 @@ export default function AppointmentsIndex({
             },
         });
     }
+    if (filters.provider && filters.provider !== 'all') {
+        activeFilterChips.push({
+            key: 'provider',
+            label: providerLabel,
+            value:
+                filters.provider === 'unassigned'
+                    ? 'Unassigned'
+                    : (providers.find((p) => p.id === filters.provider)?.name ??
+                      filters.provider),
+            onRemove: () => {
+                setProviderInput('all');
+                visitWithFilters({ provider: 'all' });
+            },
+        });
+    }
 
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printAppointments.url({
@@ -432,6 +470,7 @@ export default function AppointmentsIndex({
         appointmentForm.reset({
             client_id: '',
             service_catalog_item_id: '',
+            assigned_user_id: '',
             client_name: '',
             client_phone: '',
             title: '',
@@ -457,6 +496,7 @@ export default function AppointmentsIndex({
         appointmentForm.reset({
             client_id: item.clientId ?? '',
             service_catalog_item_id: item.serviceCatalogItemId ?? '',
+            assigned_user_id: item.assignedUserId ?? '',
             client_name: item.clientName,
             client_phone: item.clientPhone ?? '',
             title: item.title,
@@ -799,6 +839,37 @@ export default function AppointmentsIndex({
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
+
+                                <Select
+                                    value={providerInput}
+                                    onValueChange={(value) => {
+                                        setProviderInput(value);
+                                        visitWithFilters({ provider: value });
+                                    }}
+                                >
+                                    <SelectTrigger
+                                        id="appt-provider-filter"
+                                        className="h-9 w-[170px]"
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">
+                                            All {providerLabel.toLowerCase()}s
+                                        </SelectItem>
+                                        <SelectItem value="unassigned">
+                                            Unassigned
+                                        </SelectItem>
+                                        {providers.map((member) => (
+                                            <SelectItem
+                                                key={member.id}
+                                                value={member.id}
+                                            >
+                                                {member.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                             </TableFilterBar>
 
                             <TableActiveFilters
@@ -995,6 +1066,17 @@ export default function AppointmentsIndex({
                                                             <span className="font-medium text-foreground">
                                                                 {item.title}
                                                             </span>
+                                                            {item.assignedUserName && (
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        providerLabel
+                                                                    }
+                                                                    :{' '}
+                                                                    {
+                                                                        item.assignedUserName
+                                                                    }
+                                                                </span>
+                                                            )}
                                                             {item.notes && (
                                                                 <span className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
                                                                     {item.notes}
@@ -1457,6 +1539,48 @@ export default function AppointmentsIndex({
                                     )}
                                 />
                             )}
+
+                            <FormField
+                                control={appointmentForm.control}
+                                name="assigned_user_id"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Assigned {providerLabel} (optional)
+                                        </FormLabel>
+                                        <Select
+                                            value={field.value || 'unassigned'}
+                                            onValueChange={(value) =>
+                                                field.onChange(
+                                                    value === 'unassigned'
+                                                        ? ''
+                                                        : value,
+                                                )
+                                            }
+                                        >
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 w-full">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="unassigned">
+                                                    Unassigned
+                                                </SelectItem>
+                                                {providers.map((member) => (
+                                                    <SelectItem
+                                                        key={member.id}
+                                                        value={member.id}
+                                                    >
+                                                        {member.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
 
                             <FormField
                                 control={appointmentForm.control}

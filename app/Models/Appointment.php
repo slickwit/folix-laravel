@@ -58,6 +58,7 @@ class Appointment extends Model
         'client_id',
         'service_catalog_item_id',
         'service_record_id',
+        'assigned_user_id',
         'client_name',
         'client_phone',
         'title',
@@ -101,5 +102,13 @@ class Appointment extends Model
     public function serviceRecord(): BelongsTo
     {
         return $this->belongsTo(ServiceRecord::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id');
     }
 }

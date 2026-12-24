@@ -41,6 +41,7 @@ class AppointmentController extends Controller
             'date' => ['nullable', 'date_format:Y-m-d'],
             'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
             'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
+            'provider' => ['nullable', 'string', 'max:36'],
             'search' => ['nullable', 'string', 'max:120'],
         ]);
 
@@ -76,6 +77,7 @@ class AppointmentController extends Controller
 
         $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
         $bookingType = is_string($validated['booking_type'] ?? null) ? $validated['booking_type'] : 'all';
+        $provider = is_string($validated['provider'] ?? null) && $validated['provider'] !== '' ? $validated['provider'] : 'all';
         $search = trim((string) ($validated['search'] ?? ''));
 
         $query = Appointment::query();
@@ -94,6 +96,12 @@ class AppointmentController extends Controller
             $query->where('booking_type', $bookingType);
         }
 
+        if ($provider === 'unassigned') {
+            $query->whereNull('assigned_user_id');
+        } elseif ($provider !== 'all' && ctype_digit($provider)) {
+            $query->where('assigned_user_id', (int) $provider);
+        }
+
         if ($search !== '') {
             $escaped = addcslashes($search, '%_\\');
             $like = '%'.$escaped.'%';
@@ -110,6 +118,7 @@ class AppointmentController extends Controller
                 'client' => static fn ($clientQuery) => $clientQuery
                     ->select(['id', 'display_name'])
                     ->withExists(['intakeSubmissions as has_signed_intake']),
+                'assignedUser:id,name',
             ])
             ->orderBy('scheduled_start_at')
             ->orderBy('id')
@@ -126,6 +135,8 @@ class AppointmentController extends Controller
                         : false,
                     'serviceCatalogItemId' => $appointment->service_catalog_item_id,
                     'serviceRecordId' => $appointment->service_record_id,
+                    'assignedUserId' => $appointment->assigned_user_id !== null ? (string) $appointment->assigned_user_id : null,
+                    'assignedUserName' => $appointment->relationLoaded('assignedUser') ? $appointment->assignedUser?->name : null,
                     'clientName' => $appointment->client_name,
                     'clientPhone' => $appointment->client_phone,
                     'title' => $appointment->title,
@@ -192,6 +203,16 @@ class AppointmentController extends Controller
             ->values()
             ->all();
 
+        $providers = $organization->users()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name'])
+            ->map(static fn (User $member): array => [
+                'id' => (string) $member->id,
+                'name' => $member->name,
+            ])
+            ->values()
+            ->all();
+
         $defaultStartLocal = $anchorLocal->setTime($nowLocal->addHour()->hour, 0);
 
         return Inertia::render('workspace/appointments/index', [
@@ -200,8 +221,10 @@ class AppointmentController extends Controller
                 'date' => $anchorLocal->format('Y-m-d'),
                 'status' => $status,
                 'booking_type' => $bookingType,
+                'provider' => $provider,
                 'search' => $search,
             ],
+            'providers' => $providers,
             'navigation' => [
                 'periodLabel' => $periodLabel,
                 'prevDate' => $prevDate,
@@ -236,6 +259,7 @@ class AppointmentController extends Controller
                 'booking_type' => $appointment->booking_type,
                 'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
                 'status' => $appointment->status,
+                'assigned_user_id' => $appointment->assigned_user_id,
             ],
         );
 
@@ -259,6 +283,7 @@ class AppointmentController extends Controller
             'title' => $appointment->title,
             'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
             'scheduled_end_at' => $appointment->scheduled_end_at->toIso8601String(),
+            'assigned_user_id' => $appointment->assigned_user_id,
         ];
 
         $appointment->fill($request->appointmentAttributes($organization))->save();
@@ -274,6 +299,7 @@ class AppointmentController extends Controller
                     'title' => $appointment->title,
                     'scheduled_start_at' => $appointment->scheduled_start_at->toIso8601String(),
                     'scheduled_end_at' => $appointment->scheduled_end_at->toIso8601String(),
+                    'assigned_user_id' => $appointment->assigned_user_id,
                 ],
             ],
         );
@@ -503,6 +529,7 @@ class AppointmentController extends Controller
             'date' => ['nullable', 'date_format:Y-m-d'],
             'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
             'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
+            'provider' => ['nullable', 'string', 'max:36'],
             'search' => ['nullable', 'string', 'max:120'],
         ]);
 
@@ -546,6 +573,13 @@ class AppointmentController extends Controller
                 $query->where('booking_type', $bookingType);
             }
 
+            $printProvider = is_string($validated['provider'] ?? null) && $validated['provider'] !== '' ? $validated['provider'] : 'all';
+            if ($printProvider === 'unassigned') {
+                $query->whereNull('assigned_user_id');
+            } elseif ($printProvider !== 'all' && ctype_digit($printProvider)) {
+                $query->where('assigned_user_id', (int) $printProvider);
+            }
+
             if ($search !== '') {
                 $escaped = addcslashes($search, '%_\\');
                 $like = '%'.$escaped.'%';
@@ -558,6 +592,7 @@ class AppointmentController extends Controller
         }
 
         $items = $query
+            ->with('assignedUser:id,name')
             ->orderBy('scheduled_start_at')
             ->orderBy('id')
             ->limit(TablePagination::PRINT_CAP + 1)
@@ -573,6 +608,9 @@ class AppointmentController extends Controller
                 'client' => $appointment->client_name,
                 'phone' => $appointment->client_phone,
                 'title' => $appointment->title,
+                'provider' => $appointment->relationLoaded('assignedUser') && $appointment->assignedUser !== null
+                    ? $appointment->assignedUser->name
+                    : 'Unassigned',
                 'type' => $appointment->booking_type === Appointment::BOOKING_WALK_IN ? 'Walk-In' : 'Scheduled',
                 'status' => ucfirst(str_replace('_', ' ', $appointment->status)),
             ];
@@ -602,6 +640,7 @@ class AppointmentController extends Controller
                 ['key' => 'client', 'label' => $labels['client']],
                 ['key' => 'phone', 'label' => 'Phone'],
                 ['key' => 'title', 'label' => 'Service / Title'],
+                ['key' => 'provider', 'label' => $labels['provider']],
                 ['key' => 'type', 'label' => 'Type'],
                 ['key' => 'status', 'label' => 'Status'],
             ],

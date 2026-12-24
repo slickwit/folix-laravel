@@ -17,7 +17,7 @@ class ServiceRecord extends Model
     /** @use HasFactory<ServiceRecordFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
-    private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'billed_amount_minor', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
+    private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'assigned_user_id', 'billed_amount_minor', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
 
     protected bool $correcting = false;
 
@@ -28,6 +28,7 @@ class ServiceRecord extends Model
         'service_catalog_item_id',
         'billed_amount_minor',
         'recorded_by',
+        'assigned_user_id',
         'title',
         'summary',
         'notes',
@@ -184,6 +185,14 @@ class ServiceRecord extends Model
     public function recordedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'recorded_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id');
     }
 
     /**

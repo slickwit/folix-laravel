@@ -73,6 +73,7 @@ class ClientServiceRecordController extends Controller
             array_filter([
                 'client_id' => $client->id,
                 'billed_amount_minor' => $record->billed_amount_minor,
+                'assigned_user_id' => $record->assigned_user_id,
             ], static fn (mixed $value): bool => $value !== null),
             causer: $actor,
         );
@@ -100,6 +101,7 @@ class ClientServiceRecordController extends Controller
         }
 
         $previousBilledMinor = $serviceRecord->billed_amount_minor;
+        $previousAssignedUserId = $serviceRecord->assigned_user_id;
         $serviceRecord->correct($request->serviceRecordAttributes($organization), $actor);
 
         AuditLog::record(
@@ -111,6 +113,8 @@ class ClientServiceRecordController extends Controller
                 'client_id' => $client->id,
                 'previous_billed_amount_minor' => $previousBilledMinor !== $serviceRecord->billed_amount_minor ? $previousBilledMinor : null,
                 'billed_amount_minor' => $previousBilledMinor !== $serviceRecord->billed_amount_minor ? $serviceRecord->billed_amount_minor : null,
+                'previous_assigned_user_id' => $previousAssignedUserId !== $serviceRecord->assigned_user_id ? $previousAssignedUserId : null,
+                'assigned_user_id' => $previousAssignedUserId !== $serviceRecord->assigned_user_id ? $serviceRecord->assigned_user_id : null,
             ], static fn (mixed $value): bool => $value !== null),
             causer: $actor,
         );

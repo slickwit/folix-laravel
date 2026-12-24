@@ -54,7 +54,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string}
+     * @return array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}
      */
     public static function labelsFor(Organization $organization): array
     {
@@ -74,6 +74,7 @@ final class WorkspaceOrganization
             'intakeForm' => $pick('intake_form', 'Intake Form'),
             'intakeSubmission' => $pick('intake_submission', 'Intake Submission'),
             'receivables' => $pick('receivables', 'Payer Receivables'),
+            'provider' => $pick('provider', 'Provider'),
         ];
     }
 
@@ -106,7 +107,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {

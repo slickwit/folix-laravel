@@ -25,6 +25,7 @@ class ServiceRecordPrintController extends Controller
         $serviceRecord->load([
             'client:id,display_name,phone,email',
             'recordedBy:id,name',
+            'assignedUser:id,name',
             'payments' => static fn ($query) => $query
                 ->orderByRaw('coalesce(paid_at, created_at) desc')
                 ->orderByDesc('id'),
@@ -84,6 +85,7 @@ class ServiceRecordPrintController extends Controller
                 'notes' => $serviceRecord->notes,
                 'occurredAtFormatted' => $serviceRecord->occurred_at->setTimezone($timezone)->format('M j, Y, g:i A'),
                 'recordedByName' => $recordedBy instanceof User ? $recordedBy->name : null,
+                'assignedUserName' => $serviceRecord->relationLoaded('assignedUser') ? $serviceRecord->assignedUser?->name : null,
                 'metadata' => $serviceRecord->metadata,
                 ...$balance,
             ],

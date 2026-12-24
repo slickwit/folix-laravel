@@ -46,6 +46,13 @@ class UpsertServiceRecordRequest extends FormRequest
                     ? Rule::exists('service_catalog_items', 'id')->where('organization_id', $organization->id)
                     : 'prohibited',
             ],
+            'assigned_user_id' => [
+                'nullable',
+                'integer',
+                $organization !== null
+                    ? Rule::exists('organization_user', 'user_id')->where('organization_id', $organization->id)
+                    : 'prohibited',
+            ],
             'billed_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'title' => ['required', 'string', 'max:255'],
             'occurred_at' => ['required', 'date'],
@@ -128,6 +135,7 @@ class UpsertServiceRecordRequest extends FormRequest
     public function serviceRecordAttributes(Organization $organization): array
     {
         $catalogItemId = $this->validated('service_catalog_item_id');
+        $assignedUserId = $this->validated('assigned_user_id');
         $rawBilled = $this->validated('billed_amount');
         $summary = $this->validated('summary');
         $notes = $this->validated('notes');
@@ -136,6 +144,7 @@ class UpsertServiceRecordRequest extends FormRequest
 
         $attributes = [
             'service_catalog_item_id' => is_string($catalogItemId) && trim($catalogItemId) !== '' ? trim($catalogItemId) : null,
+            'assigned_user_id' => is_numeric($assignedUserId) ? (int) $assignedUserId : null,
             'billed_amount_minor' => ($rawBilled !== null && $rawBilled !== '')
                 ? PaymentPresenter::parseAmountMinor((string) $rawBilled)
                 : null,

@@ -181,13 +181,14 @@ class ClientController extends Controller
                 $prefillAppointment = [
                     'id' => $appointment->id,
                     'serviceCatalogItemId' => $appointment->service_catalog_item_id,
+                    'assignedUserId' => $appointment->assigned_user_id !== null ? (string) $appointment->assigned_user_id : null,
                     'title' => $appointment->title,
                 ];
             }
         }
 
         $serviceRecords = $client->serviceRecords()
-            ->with(['recordedBy:id,name', 'catalogItem:id,default_price_minor', 'revisions'])
+            ->with(['recordedBy:id,name', 'assignedUser:id,name', 'catalogItem:id,default_price_minor', 'revisions'])
             ->withSum(['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
             ->withSum(['payments as pending_amount_minor' => static fn ($q) => $q->where('status', Payment::STATUS_PENDING)], 'amount_minor')
             ->orderByDesc('occurred_at')
@@ -307,7 +308,18 @@ class ClientController extends Controller
             ? route('intake.show', $publishedForm)
             : null;
 
+        $providers = $organization->users()
+            ->orderBy('name')
+            ->get(['users.id', 'users.name'])
+            ->map(static fn (User $member): array => [
+                'id' => (string) $member->id,
+                'name' => $member->name,
+            ])
+            ->values()
+            ->all();
+
         return Inertia::render('workspace/clients/show', [
+            'providers' => $providers,
             'client' => [
                 'id' => $client->id,
                 'displayName' => $client->display_name,
@@ -668,6 +680,8 @@ class ClientController extends Controller
             'followUpCompletedAt' => $record->follow_up_completed_at?->toIso8601String(),
             'metadata' => $record->metadata,
             'recordedByName' => $record->relationLoaded('recordedBy') ? $record->recordedBy?->name : null,
+            'assignedUserId' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
+            'assignedUserName' => $record->relationLoaded('assignedUser') ? $record->assignedUser?->name : null,
             'revisions' => $record->relationLoaded('revisions')
                 ? $record->revisions->map(static fn (ServiceRecordRevision $revision): array => [
                     'id' => $revision->id,

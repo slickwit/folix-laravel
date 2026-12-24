@@ -16,6 +16,7 @@ export type WorkspaceLabels = {
     intakeForm: string;
     intakeSubmission: string;
     receivables: string;
+    provider?: string;
 };
 
 export type OrganizationRoleValue = 'owner' | 'staff';
@@ -136,6 +137,11 @@ export type ServiceRecordRevisionItem = {
     changedAt: string;
 };
 
+export type ProviderOption = {
+    id: string;
+    name: string;
+};
+
 export type ServiceRecordItem = {
     id: string;
     serviceCatalogItemId: string | null;
@@ -157,6 +163,8 @@ export type ServiceRecordItem = {
     followUpCompletedAt: string | null;
     metadata: MetadataMap | null;
     recordedByName: string | null;
+    assignedUserId?: string | null;
+    assignedUserName?: string | null;
     revisions: ServiceRecordRevisionItem[];
 };
 

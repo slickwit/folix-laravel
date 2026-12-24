@@ -28,6 +28,7 @@ type PrintVisitSummaryProps = {
         notes: string | null;
         occurredAtFormatted: string;
         recordedByName: string | null;
+        assignedUserName?: string | null;
         metadata: MetadataMap | null;
         billedAmountMinor?: number | null;
         confirmedPaidMinor?: number;
@@ -194,6 +195,13 @@ export default function PrintVisitSummary({
                                     <p className="font-medium text-slate-900 tabular-nums">
                                         {serviceRecord.occurredAtFormatted}
                                     </p>
+                                    {serviceRecord.assignedUserName && (
+                                        <p className="font-medium text-slate-700">
+                                            {organization.labels.provider ??
+                                                'Provider'}
+                                            : {serviceRecord.assignedUserName}
+                                        </p>
+                                    )}
                                     {serviceRecord.recordedByName && (
                                         <p>
                                             Recorded by{' '}

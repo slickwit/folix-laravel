@@ -25,13 +25,20 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
-import type { MetadataMap } from '@/types';
+import type { MetadataMap, ProviderOption } from '@/types';
 
 type FollowUpFilter = 'all' | 'open' | 'completed' | 'none';
 
@@ -46,6 +53,8 @@ type ServiceRecordListItem = {
     occurredAtLocal: string;
     metadata: MetadataMap | null;
     recordedByName: string | null;
+    assignedUserId?: string | null;
+    assignedUserName?: string | null;
     nextFollowUpAt: string | null;
     followUpCompletedAt: string | null;
     followUpBucket: 'overdue' | 'due_today' | 'upcoming' | 'completed' | 'none';
@@ -64,8 +73,10 @@ type ServiceRecordsIndexProps = {
         date_from: string;
         date_to: string;
         follow_up: FollowUpFilter;
+        provider: string;
         perPage?: number;
     };
+    providers: ProviderOption[];
     counts: {
         all: number;
         open: number;
@@ -98,15 +109,20 @@ const FOLLOW_UP_META: Record<
 
 export default function ServiceRecordsIndex({
     filters,
+    providers,
     counts,
     timezone,
     records,
 }: ServiceRecordsIndexProps) {
     const { organization, labels } = useWorkspaceOrganization();
+    const providerLabel = labels.provider ?? 'Provider';
     const isDental = organization?.presetKey === 'dental';
     const [searchInput, setSearchInput] = useState(filters.search);
     const [dateFromInput, setDateFromInput] = useState(filters.date_from);
     const [dateToInput, setDateToInput] = useState(filters.date_to);
+    const [providerInput, setProviderInput] = useState(
+        filters.provider || 'all',
+    );
 
     useEffect(() => {
         setLayoutProps({
@@ -123,7 +139,8 @@ export default function ServiceRecordsIndex({
         setSearchInput(filters.search);
         setDateFromInput(filters.date_from);
         setDateToInput(filters.date_to);
-    }, [filters.search, filters.date_from, filters.date_to]);
+        setProviderInput(filters.provider || 'all');
+    }, [filters.search, filters.date_from, filters.date_to, filters.provider]);
 
     const buildQuery = (overrides: Record<string, string | undefined> = {}) => {
         const query: Record<string, string | number> = {};
@@ -131,9 +148,13 @@ export default function ServiceRecordsIndex({
         const nextSearch = overrides.search ?? searchInput;
         const nextDateFrom = overrides.date_from ?? dateFromInput;
         const nextDateTo = overrides.date_to ?? dateToInput;
+        const nextProvider = overrides.provider ?? providerInput;
 
         if (nextFollowUp && nextFollowUp !== 'all') {
             query.follow_up = nextFollowUp;
+        }
+        if (nextProvider && nextProvider !== 'all') {
+            query.provider = nextProvider;
         }
         if (nextSearch.trim() !== '') {
             query.search = nextSearch.trim();
@@ -171,6 +192,7 @@ export default function ServiceRecordsIndex({
             search: string;
             date_from: string;
             date_to: string;
+            provider: string;
             per_page: number;
         }>,
     ) => {
@@ -179,6 +201,7 @@ export default function ServiceRecordsIndex({
             search: overrides?.search,
             date_from: overrides?.date_from,
             date_to: overrides?.date_to,
+            provider: overrides?.provider,
         });
         if (overrides?.per_page !== undefined) {
             if (overrides.per_page !== 10) {
@@ -205,6 +228,7 @@ export default function ServiceRecordsIndex({
         setSearchInput('');
         setDateFromInput('');
         setDateToInput('');
+        setProviderInput('all');
         router.get(
             serviceRecordsIndex.url(),
             {},
@@ -240,6 +264,21 @@ export default function ServiceRecordsIndex({
             onRemove: () => {
                 setSearchInput('');
                 visitWithFilters({ search: '' });
+            },
+        });
+    }
+    if (filters.provider && filters.provider !== 'all') {
+        activeFilterChips.push({
+            key: 'provider',
+            label: providerLabel,
+            value:
+                filters.provider === 'unassigned'
+                    ? 'Unassigned'
+                    : (providers.find((p) => p.id === filters.provider)?.name ??
+                      filters.provider),
+            onRemove: () => {
+                setProviderInput('all');
+                visitWithFilters({ provider: 'all' });
             },
         });
     }
@@ -378,6 +417,37 @@ export default function ServiceRecordsIndex({
                                 }}
                                 className="h-9 w-[150px]"
                             />
+
+                            <Select
+                                value={providerInput}
+                                onValueChange={(value) => {
+                                    setProviderInput(value);
+                                    visitWithFilters({ provider: value });
+                                }}
+                            >
+                                <SelectTrigger
+                                    id="sr-provider-filter"
+                                    className="h-9 w-[170px]"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All {providerLabel.toLowerCase()}s
+                                    </SelectItem>
+                                    <SelectItem value="unassigned">
+                                        Unassigned
+                                    </SelectItem>
+                                    {providers.map((member) => (
+                                        <SelectItem
+                                            key={member.id}
+                                            value={member.id}
+                                        >
+                                            {member.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </TableFilterBar>
 
                         <TableActiveFilters
@@ -495,12 +565,20 @@ export default function ServiceRecordsIndex({
                                                                     record.occurredAt
                                                                 }
                                                             />
-                                                            {record.recordedByName && (
-                                                                <span className="text-[11px]">
+                                                            {record.assignedUserName ? (
+                                                                <span className="text-[11px] font-medium text-foreground">
                                                                     {
-                                                                        record.recordedByName
+                                                                        record.assignedUserName
                                                                     }
                                                                 </span>
+                                                            ) : (
+                                                                record.recordedByName && (
+                                                                    <span className="text-[11px]">
+                                                                        {
+                                                                            record.recordedByName
+                                                                        }
+                                                                    </span>
+                                                                )
                                                             )}
                                                         </div>
                                                     </td>
