@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\ActivityRevertService;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -28,8 +30,11 @@ class ActivityLogController extends Controller
         'organization',
     ];
 
-    public function index(Request $request, WorkspaceOrganization $workspace): Response
-    {
+    public function index(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        ActivityRevertService $revertService,
+    ): Response {
         $organization = $workspace->requireModel();
         Gate::authorize('viewActivityLog', $organization);
 
@@ -73,6 +78,8 @@ class ActivityLogController extends Controller
             ->values()
             ->all();
 
+        $targets = $revertService->preloadTargets($paginator->getCollection());
+
         return Inertia::render('workspace/activity-log/index', [
             'filters' => [
                 'category' => $category,
@@ -83,16 +90,23 @@ class ActivityLogController extends Controller
             'timezone' => $timezone,
             'activities' => [
                 'data' => $paginator->getCollection()->map(
-                    static fn (Activity $activity): array => [
-                        'id' => $activity->id,
-                        'timestampLocal' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
-                        'category' => $activity->log_name ?? 'default',
-                        'event' => $activity->event ?? 'logged',
-                        'description' => $activity->description,
-                        'actorName' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
-                        'subjectLabel' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
-                        'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
-                    ],
+                    static function (Activity $activity) use ($timezone, $defaultCurrency, $revertService, $targets): array {
+                        $revert = $revertService->evaluate($activity, $targets);
+
+                        return [
+                            'id' => $activity->id,
+                            'timestampLocal' => $activity->created_at?->setTimezone($timezone)->format('M j, Y, g:i A') ?? '',
+                            'category' => $activity->log_name ?? 'default',
+                            'event' => $activity->event ?? 'logged',
+                            'description' => $activity->description,
+                            'actorName' => $activity->causer instanceof User ? $activity->causer->name : 'Public Intake',
+                            'subjectLabel' => self::formatSubjectLabel($activity->subject_type, $activity->subject_id !== null ? (string) $activity->subject_id : null),
+                            'details' => self::formatProperties($activity->properties?->toArray() ?? [], $defaultCurrency),
+                            'can_revert' => $revert['can_revert'],
+                            'is_reverted' => $revert['is_reverted'],
+                            'revert_summary' => $revert['revert_summary'],
+                        ];
+                    },
                 )->values()->all(),
                 'currentPage' => $paginator->currentPage(),
                 'lastPage' => $paginator->lastPage(),
@@ -103,6 +117,24 @@ class ActivityLogController extends Controller
                 'nextPageUrl' => $paginator->nextPageUrl(),
             ],
         ]);
+    }
+
+    public function revert(
+        Activity $activity,
+        WorkspaceOrganization $workspace,
+        ActivityRevertService $revertService,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewActivityLog', $organization);
+
+        $revertService->revert($activity);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'Action reverted and logged.',
+        ]);
+
+        return back();
     }
 
     private static function formatSubjectLabel(?string $subjectType, ?string $subjectId): string

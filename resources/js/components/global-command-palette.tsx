@@ -551,7 +551,10 @@ export function GlobalCommandPalette() {
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+            <DialogContent
+                showCloseButton={false}
+                className="gap-0 overflow-hidden p-0 sm:max-w-xl"
+            >
                 <DialogTitle className="sr-only">
                     Global Quick Search
                 </DialogTitle>

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Activity;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -20,9 +21,9 @@ final class AuditLog
         array $properties = [],
         ?Model $causer = null,
         bool $anonymous = false,
-    ): void {
+    ): ?Activity {
         if (app(OrganizationContext::class)->id() === null) {
-            return;
+            return null;
         }
 
         $logger = activity($category)->event($event);
@@ -41,6 +42,8 @@ final class AuditLog
             $logger->withProperties($properties);
         }
 
-        $logger->log($description);
+        $logged = $logger->log($description);
+
+        return $logged instanceof Activity ? $logged : null;
     }
 }

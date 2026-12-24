@@ -174,8 +174,10 @@ class ServiceCatalogController extends Controller
         $organization = $workspace->requireModel();
         Gate::authorize('manage', [ServiceCatalogItem::class, $organization]);
 
+        $previousIsActive = (bool) $serviceCatalogItem->is_active;
+
         $serviceCatalogItem->forceFill([
-            'is_active' => ! $serviceCatalogItem->is_active,
+            'is_active' => ! $previousIsActive,
         ])->save();
 
         $event = $serviceCatalogItem->is_active ? 'catalog_activated' : 'catalog_archived';
@@ -186,7 +188,11 @@ class ServiceCatalogController extends Controller
             $event,
             "{$actionLabel} service catalog item: {$serviceCatalogItem->name}.",
             $serviceCatalogItem,
-            ['is_active' => $serviceCatalogItem->is_active],
+            [
+                'is_active' => $serviceCatalogItem->is_active,
+                'from_is_active' => $previousIsActive,
+                'to_is_active' => $serviceCatalogItem->is_active,
+            ],
         );
 
         Inertia::flash('toast', [

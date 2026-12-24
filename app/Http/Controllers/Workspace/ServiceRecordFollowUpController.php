@@ -16,6 +16,9 @@ class ServiceRecordFollowUpController extends Controller
     {
         Gate::authorize('manageFollowUp', $serviceRecord);
 
+        $previousCompletedAt = $serviceRecord->follow_up_completed_at?->toIso8601String();
+        $nextFollowUpDate = $serviceRecord->next_follow_up_at?->format('Y-m-d');
+
         $serviceRecord->markFollowUpDone();
 
         AuditLog::record(
@@ -23,7 +26,11 @@ class ServiceRecordFollowUpController extends Controller
             'follow_up_completed',
             "Marked follow-up done for {$serviceRecord->title}.",
             $serviceRecord,
-            ['next_follow_up_at' => $serviceRecord->next_follow_up_at?->format('Y-m-d')],
+            [
+                'next_follow_up_at' => $nextFollowUpDate,
+                'from_follow_up_completed_at' => $previousCompletedAt,
+                'to_follow_up_completed_at' => $serviceRecord->follow_up_completed_at?->toIso8601String(),
+            ],
         );
 
         Inertia::flash('toast', [

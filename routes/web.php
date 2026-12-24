@@ -139,6 +139,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
             Route::get('activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index');
             Route::get('activity-log/print', [ActivityLogController::class, 'print'])->name('activity-log.print');
+            Route::post('activity-log/{activity}/revert', [ActivityLogController::class, 'revert'])->name('activity-log.revert');
         });
 });
 

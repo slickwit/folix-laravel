@@ -1,9 +1,10 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { History } from 'lucide-react';
+import { History, Loader2, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as activityLogIndex,
     print as printActivityLog,
+    revert as revertActivityLog,
 } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import {
     TableActiveFilters,
@@ -14,6 +15,16 @@ import { TablePaginationBar } from '@/components/data-table/table-pagination-bar
 import { TablePrintMenu } from '@/components/data-table/table-print-menu';
 import { useTableDensity } from '@/components/data-table/use-table-density';
 import { useTableSelection } from '@/components/data-table/use-table-selection';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -37,6 +48,9 @@ type ActivityEntry = {
     actorName: string;
     subjectLabel: string;
     details: string | null;
+    can_revert: boolean;
+    is_reverted: boolean;
+    revert_summary: string | null;
 };
 
 type ActivityLogProps = {
@@ -87,6 +101,10 @@ export default function ActivityLogIndex({
     }, []);
 
     const [isFetching, setIsFetching] = useState(false);
+    const [pendingRevert, setPendingRevert] = useState<ActivityEntry | null>(
+        null,
+    );
+    const [isReverting, setIsReverting] = useState(false);
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const activityIds = activities.data.map((a) => a.id);
     const {
@@ -150,6 +168,25 @@ export default function ActivityLogIndex({
             onRemove: () => applyFilter({ actor: 'all' }),
         });
     }
+
+    const handleConfirmRevert = () => {
+        if (!pendingRevert) {
+            return;
+        }
+
+        setIsReverting(true);
+        router.post(
+            revertActivityLog.url(pendingRevert.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setIsReverting(false);
+                    setPendingRevert(null);
+                },
+            },
+        );
+    };
 
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printActivityLog.url({
@@ -319,6 +356,11 @@ export default function ActivityLogIndex({
                                             <th className={headPaddingClass}>
                                                 Details
                                             </th>
+                                            <th
+                                                className={`${headPaddingClass} text-right`}
+                                            >
+                                                Action
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
@@ -378,6 +420,35 @@ export default function ActivityLogIndex({
                                                 >
                                                     {entry.details ?? '—'}
                                                 </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right whitespace-nowrap`}
+                                                >
+                                                    {entry.is_reverted ? (
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="text-muted-foreground"
+                                                        >
+                                                            Reverted
+                                                        </Badge>
+                                                    ) : entry.can_revert ? (
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() =>
+                                                                setPendingRevert(
+                                                                    entry,
+                                                                )
+                                                            }
+                                                        >
+                                                            <RotateCcw
+                                                                aria-hidden="true"
+                                                                className="mr-1.5 size-3.5"
+                                                            />
+                                                            Revert
+                                                        </Button>
+                                                    ) : null}
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -406,6 +477,45 @@ export default function ActivityLogIndex({
                     </CardContent>
                 </Card>
             </div>
+
+            <AlertDialog
+                open={pendingRevert !== null}
+                onOpenChange={(open) => {
+                    if (!open && !isReverting) {
+                        setPendingRevert(null);
+                    }
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Revert this action?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {pendingRevert?.revert_summary ??
+                                'This will restore the previous operational state and record a new reverted entry in the Activity Log.'}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isReverting}>
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isReverting}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                handleConfirmRevert();
+                            }}
+                        >
+                            {isReverting && (
+                                <Loader2
+                                    aria-hidden="true"
+                                    className="mr-1.5 size-4 animate-spin"
+                                />
+                            )}
+                            Confirm Revert
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }
