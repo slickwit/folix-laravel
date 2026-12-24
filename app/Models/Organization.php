@@ -35,6 +35,16 @@ class Organization extends Model implements HasMedia
 
     public const MAX_LOGO_KB = 2048;
 
+    /**
+     * @var array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}
+     */
+    public const DEFAULT_DISPLAY_SETTINGS = [
+        'show_slogan_on_intake' => true,
+        'show_slogan_on_qr' => true,
+        'show_slogan_on_prints' => true,
+        'show_slogan_in_sidebar' => false,
+    ];
+
     public const PLAN_FREE_TRIAL = 'free_trial';
 
     public const PLAN_STANDARD = 'standard';
@@ -74,9 +84,13 @@ class Organization extends Model implements HasMedia
     protected $fillable = [
         'name',
         'slogan',
+        'contact_email',
+        'address',
         'slug',
         'timezone',
         'default_currency',
+        'accepts_third_party_payers',
+        'display_settings',
         'onboarding_completed_at',
         'plan_tier',
         'subscription_status',
@@ -88,11 +102,13 @@ class Organization extends Model implements HasMedia
     ];
 
     /**
-     * @return array{metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
+     * @return array{accepts_third_party_payers: 'boolean', display_settings: 'array', metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
      */
     protected function casts(): array
     {
         return [
+            'accepts_third_party_payers' => 'boolean',
+            'display_settings' => 'array',
             'metadata' => 'array',
             'onboarding_completed_at' => 'datetime',
             'trial_duration_days' => 'integer',
@@ -100,6 +116,51 @@ class Organization extends Model implements HasMedia
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}
+     */
+    public function resolvedDisplaySettings(): array
+    {
+        $raw = is_array($this->display_settings) ? $this->display_settings : [];
+
+        return [
+            'show_slogan_on_intake' => array_key_exists('show_slogan_on_intake', $raw)
+                ? (bool) $raw['show_slogan_on_intake']
+                : self::DEFAULT_DISPLAY_SETTINGS['show_slogan_on_intake'],
+            'show_slogan_on_qr' => array_key_exists('show_slogan_on_qr', $raw)
+                ? (bool) $raw['show_slogan_on_qr']
+                : self::DEFAULT_DISPLAY_SETTINGS['show_slogan_on_qr'],
+            'show_slogan_on_prints' => array_key_exists('show_slogan_on_prints', $raw)
+                ? (bool) $raw['show_slogan_on_prints']
+                : self::DEFAULT_DISPLAY_SETTINGS['show_slogan_on_prints'],
+            'show_slogan_in_sidebar' => array_key_exists('show_slogan_in_sidebar', $raw)
+                ? (bool) $raw['show_slogan_in_sidebar']
+                : self::DEFAULT_DISPLAY_SETTINGS['show_slogan_in_sidebar'],
+        ];
+    }
+
+    public function resolvedAddress(): ?string
+    {
+        if (is_string($this->address) && trim($this->address) !== '') {
+            return trim($this->address);
+        }
+
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+
+        return is_string($metadata['address'] ?? null) && trim($metadata['address']) !== ''
+            ? trim($metadata['address'])
+            : null;
+    }
+
+    public function resolvedPhone(): ?string
+    {
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+
+        return is_string($metadata['phone'] ?? null) && trim($metadata['phone']) !== ''
+            ? trim($metadata['phone'])
+            : null;
     }
 
     public function registerMediaCollections(): void

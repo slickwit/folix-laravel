@@ -51,12 +51,16 @@ class OrganizationSettingsController extends Controller
                 'id' => $organization->id,
                 'name' => $organization->name,
                 'slogan' => $organization->slogan,
+                'contactEmail' => $organization->contact_email,
+                'address' => $organization->resolvedAddress(),
                 'logoUrl' => $organization->logoUrl(),
                 'logoThumbUrl' => $organization->logoThumbUrl(),
                 'logoHeaderUrl' => $organization->logoHeaderUrl(),
                 'slug' => $organization->slug,
                 'timezone' => $organization->timezone,
                 'defaultCurrency' => $organization->default_currency ?? 'PHP',
+                'acceptsThirdPartyPayers' => (bool) $organization->accepts_third_party_payers,
+                'displaySettings' => $organization->resolvedDisplaySettings(),
                 'presetKey' => $presetKey,
                 'presetLabel' => $presetLabel,
                 'labels' => WorkspaceOrganization::labelsFor($organization),
@@ -72,7 +76,11 @@ class OrganizationSettingsController extends Controller
         $before = [
             'name' => $organization->name,
             'slogan' => $organization->slogan,
+            'contact_email' => $organization->contact_email,
+            'address' => $organization->resolvedAddress(),
             'timezone' => $organization->timezone,
+            'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+            'display_settings' => $organization->resolvedDisplaySettings(),
         ];
 
         $rawSlogan = $request->validated('slogan');
@@ -80,10 +88,51 @@ class OrganizationSettingsController extends Controller
             ? trim($rawSlogan)
             : null;
 
+        $rawContactEmail = $request->validated('contact_email');
+        $contactEmail = is_string($rawContactEmail) && trim($rawContactEmail) !== ''
+            ? trim($rawContactEmail)
+            : null;
+
+        $rawAddress = $request->validated('address');
+        $address = is_string($rawAddress) && trim($rawAddress) !== ''
+            ? trim($rawAddress)
+            : null;
+
+        $acceptsThirdPartyPayers = $request->has('accepts_third_party_payers')
+            ? $request->boolean('accepts_third_party_payers')
+            : (bool) $organization->accepts_third_party_payers;
+
+        $currentDisplaySettings = $organization->resolvedDisplaySettings();
+        $incomingDisplaySettings = $request->validated('display_settings');
+        $nextDisplaySettings = $currentDisplaySettings;
+
+        if (is_array($incomingDisplaySettings)) {
+            foreach (array_keys(Organization::DEFAULT_DISPLAY_SETTINGS) as $key) {
+                if (array_key_exists($key, $incomingDisplaySettings)) {
+                    $nextDisplaySettings[$key] = (bool) filter_var(
+                        $incomingDisplaySettings[$key],
+                        FILTER_VALIDATE_BOOLEAN,
+                    );
+                }
+            }
+        }
+
+        $metadata = is_array($organization->metadata) ? $organization->metadata : [];
+        if ($address !== null) {
+            $metadata['address'] = $address;
+        } else {
+            unset($metadata['address']);
+        }
+
         $organization->update([
             'name' => trim((string) $request->validated('name')),
             'slogan' => $slogan,
+            'contact_email' => $contactEmail,
+            'address' => $address,
             'timezone' => (string) $request->validated('timezone'),
+            'accepts_third_party_payers' => $acceptsThirdPartyPayers,
+            'display_settings' => $nextDisplaySettings,
+            'metadata' => $metadata,
         ]);
 
         $logoUpdated = false;
@@ -109,11 +158,17 @@ class OrganizationSettingsController extends Controller
                 'after' => [
                     'name' => $organization->name,
                     'slogan' => $organization->slogan,
+                    'contact_email' => $organization->contact_email,
+                    'address' => $organization->resolvedAddress(),
                     'timezone' => $organization->timezone,
+                    'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+                    'display_settings' => $nextDisplaySettings,
                 ],
                 'has_logo' => $organization->logoUrl() !== null,
                 'logo_updated' => $logoUpdated,
                 'slogan_updated' => $before['slogan'] !== $organization->slogan,
+                'display_settings_updated' => $before['display_settings'] !== $nextDisplaySettings,
+                'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
             ],
         );
 

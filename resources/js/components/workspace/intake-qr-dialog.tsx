@@ -39,7 +39,11 @@ export function IntakeQrDialog({
     const [copied, setCopied] = useState(false);
 
     const orgName = organization?.name ?? 'Folix';
-    const orgSlogan = organization?.slogan?.trim() || null;
+    const showSloganOnQr =
+        organization?.displaySettings?.show_slogan_on_qr ?? true;
+    const orgSlogan = showSloganOnQr
+        ? organization?.slogan?.trim() || null
+        : null;
     const orgLogoUrl = organization?.logoUrl || null;
     const orgLogoPreviewUrl =
         organization?.logoHeaderUrl || organization?.logoUrl || null;

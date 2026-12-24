@@ -157,7 +157,7 @@ class PublicIntakeController extends Controller
     }
 
     /**
-     * @return array{name: string, slogan: ?string, logoUrl: ?string, logoThumbUrl: ?string, logoHeaderUrl: ?string, address: ?string, phone: ?string, labels: array{organization: string, client: string}}
+     * @return array{name: string, slogan: ?string, contactEmail: ?string, displaySettings: array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}, logoUrl: ?string, logoThumbUrl: ?string, logoHeaderUrl: ?string, address: ?string, phone: ?string, labels: array{organization: string, client: string}}
      */
     private function serializeOrganization(Organization $organization): array
     {
@@ -167,11 +167,13 @@ class PublicIntakeController extends Controller
         return [
             'name' => $organization->name,
             'slogan' => $organization->slogan,
+            'contactEmail' => $organization->contact_email,
+            'displaySettings' => $organization->resolvedDisplaySettings(),
             'logoUrl' => $organization->logoUrl(),
             'logoThumbUrl' => $organization->logoThumbUrl(),
             'logoHeaderUrl' => $organization->logoHeaderUrl(),
-            'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
-            'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
+            'address' => $organization->resolvedAddress(),
+            'phone' => $organization->resolvedPhone(),
             'labels' => [
                 'organization' => is_string($labels['organization'] ?? null) && $labels['organization'] !== ''
                     ? $labels['organization']

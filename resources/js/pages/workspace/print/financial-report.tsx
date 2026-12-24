@@ -8,6 +8,10 @@ type PrintFinancialReportProps = {
     organization: {
         name: string;
         slogan?: string | null;
+        contactEmail?: string | null;
+        displaySettings?: {
+            show_slogan_on_prints: boolean;
+        };
         logoUrl?: string | null;
         address: string | null;
         phone: string | null;
@@ -74,7 +78,7 @@ export default function PrintFinancialReport({
                     {/* Header */}
                     <header className="border-b border-slate-200 pb-4">
                         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
-                            <div className="flex items-start gap-3">
+                            <div className="flex items-center gap-3">
                                 {organization.logoUrl && (
                                     <img
                                         src={organization.logoUrl}
@@ -86,17 +90,22 @@ export default function PrintFinancialReport({
                                     <h1 className="text-xl font-bold tracking-tight text-slate-900">
                                         {organization.name}
                                     </h1>
-                                    {organization.slogan && (
-                                        <p className="mt-0.5 text-xs text-slate-600 italic">
-                                            {organization.slogan}
-                                        </p>
-                                    )}
+                                    {organization.slogan &&
+                                        (organization.displaySettings
+                                            ?.show_slogan_on_prints ??
+                                            true) && (
+                                            <p className="mt-0.5 text-xs text-slate-600 italic">
+                                                {organization.slogan}
+                                            </p>
+                                        )}
                                     {(organization.address ||
-                                        organization.phone) && (
+                                        organization.phone ||
+                                        organization.contactEmail) && (
                                         <p className="mt-0.5 text-xs text-slate-600">
                                             {[
                                                 organization.address,
                                                 organization.phone,
+                                                organization.contactEmail,
                                             ]
                                                 .filter(Boolean)
                                                 .join(' · ')}

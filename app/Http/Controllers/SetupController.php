@@ -43,6 +43,9 @@ class SetupController extends Controller
                 'id' => $organization->id,
                 'name' => $organization->name,
                 'slogan' => $organization->slogan ?? '',
+                'contactEmail' => $organization->contact_email ?? '',
+                'address' => $organization->resolvedAddress() ?? '',
+                'acceptsThirdPartyPayers' => (bool) $organization->accepts_third_party_payers,
                 'logoUrl' => $organization->logoUrl(),
                 'logoThumbUrl' => $organization->logoThumbUrl(),
                 'logoHeaderUrl' => $organization->logoHeaderUrl(),
@@ -129,8 +132,11 @@ class SetupController extends Controller
             'preset' => ['required', 'string', Rule::in(OrganizationOnboardingService::PRESET_KEYS)],
             'name' => ['required', 'string', 'max:255'],
             'slogan' => ['nullable', 'string', 'max:160'],
+            'contact_email' => ['nullable', 'email', 'max:160'],
+            'address' => ['nullable', 'string', 'max:255'],
             'timezone' => ['required', 'string', 'timezone'],
             'phone' => ['nullable', 'string', 'max:40'],
+            'accepts_third_party_payers' => ['nullable', 'boolean'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
             'remove_logo' => ['nullable', 'boolean'],
             'seed_catalog' => ['required', 'boolean'],
@@ -168,6 +174,11 @@ class SetupController extends Controller
             'name' => (string) $validated['name'],
             'timezone' => (string) $validated['timezone'],
             'phone' => isset($validated['phone']) ? (string) $validated['phone'] : null,
+            'contact_email' => isset($validated['contact_email']) ? (string) $validated['contact_email'] : null,
+            'address' => isset($validated['address']) ? (string) $validated['address'] : null,
+            'accepts_third_party_payers' => array_key_exists('accepts_third_party_payers', $validated)
+                ? (bool) $validated['accepts_third_party_payers']
+                : ((string) $validated['preset'] === OrganizationOnboardingService::PRESET_DENTAL),
             'seed_catalog' => (bool) $validated['seed_catalog'],
             'create_intake_form' => (bool) $validated['create_intake_form'],
         ], $actor);

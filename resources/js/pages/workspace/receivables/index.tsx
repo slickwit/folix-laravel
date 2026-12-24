@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { Building2, Clock, Loader2, Pencil } from 'lucide-react';
+import { AlertTriangle, Building2, Clock, Loader2, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
@@ -17,6 +17,7 @@ import { TableFilterBar } from '@/components/data-table/table-filter-bar';
 import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
 import { TablePrintMenu } from '@/components/data-table/table-print-menu';
 import { useTableDensity } from '@/components/data-table/use-table-density';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -47,6 +48,7 @@ import {
 } from '@/components/workspace/payment-form-dialog';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
+import { edit as editOrganization } from '@/routes/organization';
 
 type PayerSummary = {
     payerName: string;
@@ -127,7 +129,7 @@ export default function ReceivablesIndex({
     availablePayers,
     receivables,
 }: ReceivablesIndexProps) {
-    const { labels, permissions } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
     const [statusInput, setStatusInput] = useState(filters.status);
     const [payerInput, setPayerInput] = useState(filters.payer);
     const [agingInput, setAgingInput] = useState(filters.aging);
@@ -405,6 +407,30 @@ export default function ReceivablesIndex({
                         </Badge>
                     </div>
                 </div>
+
+                {/* Disabled Third-Party Payers Banner */}
+                {organization?.acceptsThirdPartyPayers === false && (
+                    <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+                        <AlertTriangle
+                            aria-hidden="true"
+                            className="size-4 text-amber-600 dark:text-amber-400"
+                        />
+                        <AlertDescription>
+                            HMO / third-party payers are currently disabled in{' '}
+                            {permissions.manageOrganization ? (
+                                <Link
+                                    href={editOrganization()}
+                                    className="font-medium underline underline-offset-4"
+                                >
+                                    Organization Settings
+                                </Link>
+                            ) : (
+                                'Organization Settings'
+                            )}
+                            . Existing historical claims remain accessible here.
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {/* Top Payer Rollup Cards */}
                 {payerSummaries.length > 0 && (

@@ -63,10 +63,22 @@ export type WorkspaceSubscription = {
     endsAt: string | null;
 };
 
+export type OrganizationDisplaySettings = {
+    show_slogan_on_intake: boolean;
+    show_slogan_on_qr: boolean;
+    show_slogan_on_prints: boolean;
+    show_slogan_in_sidebar: boolean;
+};
+
 export type WorkspaceOrganizationProp = {
     id: string;
     name: string;
     slogan?: string | null;
+    contactEmail?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    acceptsThirdPartyPayers?: boolean;
+    displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;
     logoHeaderUrl?: string | null;
@@ -549,6 +561,10 @@ export type OrganizationSettingsDetail = {
     id: string;
     name: string;
     slogan?: string | null;
+    contactEmail?: string | null;
+    address?: string | null;
+    acceptsThirdPartyPayers?: boolean;
+    displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;
     logoHeaderUrl?: string | null;

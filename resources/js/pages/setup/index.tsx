@@ -62,6 +62,7 @@ type PresetOption = {
     description: string;
     labels: Record<string, string>;
     catalog_count: number;
+    default_accepts_third_party_payers?: boolean;
 };
 
 type SetupPageProps = {
@@ -72,6 +73,9 @@ type SetupPageProps = {
         id: string;
         name: string;
         slogan: string;
+        contactEmail?: string;
+        address?: string;
+        acceptsThirdPartyPayers?: boolean;
         logoUrl: string | null;
         logoThumbUrl?: string | null;
         logoHeaderUrl?: string | null;
@@ -94,8 +98,19 @@ const setupSchema = z.object({
         .min(1, 'Organization name is required.')
         .max(255, 'Organization name must not exceed 255 characters.'),
     slogan: z.string().max(160, 'Slogan must not exceed 160 characters.'),
+    contact_email: z
+        .string()
+        .max(160, 'Contact email must not exceed 160 characters.')
+        .refine(
+            (val) =>
+                val.trim() === '' ||
+                /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()),
+            'Enter a valid email address.',
+        ),
+    address: z.string().max(255, 'Address must not exceed 255 characters.'),
     timezone: z.string().min(1, 'Select a timezone.'),
     phone: z.string().max(40),
+    accepts_third_party_payers: z.boolean(),
     new_password: z.string(),
     new_password_confirmation: z.string(),
     seed_catalog: z.boolean(),
@@ -130,14 +145,25 @@ export default function SetupIndex({
     const [removeLogo, setRemoveLogo] = useState(false);
     const [logoError, setLogoError] = useState<string | null>(null);
 
+    const initialPreset =
+        presets.find(
+            (preset) => preset.key === (organization.presetKey || 'dental'),
+        ) ?? presets[0];
+
     const form = useForm<SetupFormValues>({
         resolver: zodResolver(setupSchema),
         defaultValues: {
             preset: organization.presetKey || 'dental',
             name: organization.name,
             slogan: organization.slogan ?? '',
+            contact_email: organization.contactEmail ?? '',
+            address: organization.address ?? '',
             timezone: organization.timezone || 'Asia/Manila',
             phone: formatPhPhoneDisplay(organization.phone),
+            accepts_third_party_payers:
+                organization.acceptsThirdPartyPayers ??
+                initialPreset?.default_accepts_third_party_payers ??
+                (organization.presetKey || 'dental') === 'dental',
             new_password: '',
             new_password_confirmation: '',
             seed_catalog: true,
@@ -466,11 +492,17 @@ export default function SetupIndex({
                                                                                 aria-checked={
                                                                                     isSelected
                                                                                 }
-                                                                                onClick={() =>
+                                                                                onClick={() => {
                                                                                     field.onChange(
                                                                                         preset.key,
-                                                                                    )
-                                                                                }
+                                                                                    );
+                                                                                    form.setValue(
+                                                                                        'accepts_third_party_payers',
+                                                                                        preset.default_accepts_third_party_payers ??
+                                                                                            preset.key ===
+                                                                                                'dental',
+                                                                                    );
+                                                                                }}
                                                                                 className={cn(
                                                                                     'flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all',
                                                                                     isSelected
@@ -700,6 +732,60 @@ export default function SetupIndex({
                                                     />
                                                 </div>
 
+                                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="contact_email"
+                                                        render={({ field }) => (
+                                                            <FormItem className="gap-1.5">
+                                                                <FormLabel>
+                                                                    Business
+                                                                    Contact
+                                                                    Email
+                                                                    (optional)
+                                                                </FormLabel>
+                                                                <FormControl>
+                                                                    <Input
+                                                                        type="email"
+                                                                        maxLength={
+                                                                            160
+                                                                        }
+                                                                        placeholder="hello@yourbusiness.com"
+                                                                        className="h-10"
+                                                                        {...field}
+                                                                    />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+
+                                                    <FormField
+                                                        control={form.control}
+                                                        name="address"
+                                                        render={({ field }) => (
+                                                            <FormItem className="gap-1.5">
+                                                                <FormLabel>
+                                                                    Business
+                                                                    Address
+                                                                    (optional)
+                                                                </FormLabel>
+                                                                <FormControl>
+                                                                    <Input
+                                                                        maxLength={
+                                                                            255
+                                                                        }
+                                                                        placeholder="Street, city, province"
+                                                                        className="h-10"
+                                                                        {...field}
+                                                                    />
+                                                                </FormControl>
+                                                                <FormMessage />
+                                                            </FormItem>
+                                                        )}
+                                                    />
+                                                </div>
+
                                                 <FormField
                                                     control={form.control}
                                                     name="slogan"
@@ -843,6 +929,47 @@ export default function SetupIndex({
                                             </CardHeader>
 
                                             <CardContent className="space-y-3">
+                                                <FormField
+                                                    control={form.control}
+                                                    name="accepts_third_party_payers"
+                                                    render={({ field }) => (
+                                                        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/30">
+                                                            <div className="space-y-0.5">
+                                                                <p className="text-sm font-medium text-foreground">
+                                                                    Accepts HMO
+                                                                    /
+                                                                    Third-Party
+                                                                    Payers
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Enables{' '}
+                                                                    {selectedPreset
+                                                                        ?.labels
+                                                                        .receivables ??
+                                                                        'Payer Receivables'}{' '}
+                                                                    tracking and
+                                                                    HMO payment
+                                                                    options. Can
+                                                                    be changed
+                                                                    anytime in
+                                                                    Settings.
+                                                                </p>
+                                                            </div>
+                                                            <FormControl>
+                                                                <Switch
+                                                                    checked={
+                                                                        field.value
+                                                                    }
+                                                                    onCheckedChange={
+                                                                        field.onChange
+                                                                    }
+                                                                    aria-label="Accepts HMO / Third-Party Payers"
+                                                                />
+                                                            </FormControl>
+                                                        </label>
+                                                    )}
+                                                />
+
                                                 <FormField
                                                     control={form.control}
                                                     name="seed_catalog"

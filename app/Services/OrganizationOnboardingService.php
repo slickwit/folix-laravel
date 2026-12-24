@@ -32,7 +32,7 @@ final class OrganizationOnboardingService
     ];
 
     /**
-     * @return list<array{key: string, title: string, description: string, labels: array<string, string>, catalog_count: int}>
+     * @return list<array{key: string, title: string, description: string, labels: array<string, string>, catalog_count: int, default_accepts_third_party_payers: bool}>
      */
     public static function availablePresets(): array
     {
@@ -43,6 +43,7 @@ final class OrganizationOnboardingService
                 'description' => 'Patient intake, tooth & treatment notes, HMO claims, and follow-up care.',
                 'labels' => DentalPreset::labels(),
                 'catalog_count' => count(self::starterCatalogFor(self::PRESET_DENTAL)),
+                'default_accepts_third_party_payers' => true,
             ],
             [
                 'key' => self::PRESET_SALON,
@@ -50,6 +51,7 @@ final class OrganizationOnboardingService
                 'description' => 'Client profiles, styling history, appointment queues, and walk-in tracking.',
                 'labels' => self::labelsForPreset(self::PRESET_SALON),
                 'catalog_count' => count(self::starterCatalogFor(self::PRESET_SALON)),
+                'default_accepts_third_party_payers' => false,
             ],
             [
                 'key' => self::PRESET_SPA,
@@ -57,6 +59,7 @@ final class OrganizationOnboardingService
                 'description' => 'Wellness intake waivers, session logs, therapist assignments, and packages.',
                 'labels' => self::labelsForPreset(self::PRESET_SPA),
                 'catalog_count' => count(self::starterCatalogFor(self::PRESET_SPA)),
+                'default_accepts_third_party_payers' => false,
             ],
             [
                 'key' => self::PRESET_GENERAL,
@@ -64,12 +67,13 @@ final class OrganizationOnboardingService
                 'description' => 'Industry-agnostic client directory, digital intake, service logs, and payments.',
                 'labels' => self::labelsForPreset(self::PRESET_GENERAL),
                 'catalog_count' => count(self::starterCatalogFor(self::PRESET_GENERAL)),
+                'default_accepts_third_party_payers' => false,
             ],
         ];
     }
 
     /**
-     * @param  array{preset: string, name: string, timezone: string, phone?: ?string, seed_catalog: bool, create_intake_form: bool}  $input
+     * @param  array{preset: string, name: string, timezone: string, phone?: ?string, contact_email?: ?string, address?: ?string, accepts_third_party_payers?: bool, seed_catalog: bool, create_intake_form: bool}  $input
      */
     public function complete(Organization $organization, array $input, ?User $actor = null): Organization
     {
@@ -77,7 +81,11 @@ final class OrganizationOnboardingService
             ? $input['preset']
             : self::PRESET_GENERAL;
 
-        return DB::transaction(function () use ($organization, $input, $presetKey, $actor): Organization {
+        $acceptsThirdPartyPayers = array_key_exists('accepts_third_party_payers', $input)
+            ? (bool) $input['accepts_third_party_payers']
+            : $presetKey === self::PRESET_DENTAL;
+
+        return DB::transaction(function () use ($organization, $input, $presetKey, $acceptsThirdPartyPayers, $actor): Organization {
             $lockedOrg = Organization::query()
                 ->whereKey($organization->id)
                 ->lockForUpdate()
@@ -86,6 +94,12 @@ final class OrganizationOnboardingService
             $metadata = is_array($lockedOrg->metadata) ? $lockedOrg->metadata : [];
             $phone = isset($input['phone']) && trim($input['phone']) !== ''
                 ? trim($input['phone'])
+                : null;
+            $contactEmail = isset($input['contact_email']) && trim($input['contact_email']) !== ''
+                ? trim($input['contact_email'])
+                : null;
+            $address = isset($input['address']) && trim($input['address']) !== ''
+                ? trim($input['address'])
                 : null;
 
             $metadata['preset'] = [
@@ -101,9 +115,18 @@ final class OrganizationOnboardingService
                 unset($metadata['phone']);
             }
 
+            if ($address !== null) {
+                $metadata['address'] = $address;
+            } else {
+                unset($metadata['address']);
+            }
+
             $lockedOrg->forceFill([
                 'name' => trim($input['name']),
+                'contact_email' => $contactEmail,
+                'address' => $address,
                 'timezone' => trim($input['timezone']) !== '' ? trim($input['timezone']) : 'Asia/Manila',
+                'accepts_third_party_payers' => $acceptsThirdPartyPayers,
                 'metadata' => $metadata,
                 'onboarding_completed_at' => now(),
             ])->save();

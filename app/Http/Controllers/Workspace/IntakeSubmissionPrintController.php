@@ -44,9 +44,11 @@ class IntakeSubmissionPrintController extends Controller
             'organization' => [
                 'name' => $organization->name,
                 'slogan' => $organization->slogan,
+                'contactEmail' => $organization->contact_email,
+                'displaySettings' => $organization->resolvedDisplaySettings(),
                 'logoUrl' => $organization->logoUrl(),
-                'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
-                'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
+                'address' => $organization->resolvedAddress(),
+                'phone' => $organization->resolvedPhone(),
                 'labels' => WorkspaceOrganization::labelsFor($organization),
             ],
             'client' => $client !== null ? [

@@ -28,7 +28,15 @@ class UpdateOrganizationRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:160'],
             'slogan' => ['nullable', 'string', 'max:160'],
+            'contact_email' => ['nullable', 'email', 'max:160'],
+            'address' => ['nullable', 'string', 'max:255'],
             'timezone' => ['required', 'string', 'max:64', Rule::in(DateTimeZone::listIdentifiers())],
+            'accepts_third_party_payers' => ['nullable', 'boolean'],
+            'display_settings' => ['nullable', 'array'],
+            'display_settings.show_slogan_on_intake' => ['nullable', 'boolean'],
+            'display_settings.show_slogan_on_qr' => ['nullable', 'boolean'],
+            'display_settings.show_slogan_on_prints' => ['nullable', 'boolean'],
+            'display_settings.show_slogan_in_sidebar' => ['nullable', 'boolean'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
             'remove_logo' => ['nullable', 'boolean'],
         ];

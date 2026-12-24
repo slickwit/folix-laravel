@@ -68,9 +68,11 @@ class TablePagination
             'organization' => [
                 'name' => $organization->name,
                 'slogan' => $organization->slogan,
+                'contactEmail' => $organization->contact_email,
+                'displaySettings' => $organization->resolvedDisplaySettings(),
                 'logoUrl' => $organization->logoUrl(),
-                'address' => is_string($metadata['address'] ?? null) ? $metadata['address'] : null,
-                'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : null,
+                'address' => $organization->resolvedAddress(),
+                'phone' => $organization->resolvedPhone(),
             ],
             'title' => $title,
             'generatedAt' => now()->setTimezone($timezone)->format('M j, Y, g:i A').' ('.$timezone.')',

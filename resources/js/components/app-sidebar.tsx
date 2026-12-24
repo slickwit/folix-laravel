@@ -144,16 +144,23 @@ export function AppSidebar() {
                                         href: paymentsIndex(),
                                         icon: Wallet,
                                     },
-                                    {
-                                        title: labels.receivables,
-                                        href: receivablesIndex(),
-                                        icon: Building2,
-                                        badge:
-                                            sidebarCounts.pendingReceivables > 0
-                                                ? sidebarCounts.pendingReceivables
-                                                : undefined,
-                                        badgeVariant: 'warning' as const,
-                                    },
+                                    ...(organization?.acceptsThirdPartyPayers !==
+                                    false
+                                        ? [
+                                              {
+                                                  title: labels.receivables,
+                                                  href: receivablesIndex(),
+                                                  icon: Building2,
+                                                  badge:
+                                                      sidebarCounts.pendingReceivables >
+                                                      0
+                                                          ? sidebarCounts.pendingReceivables
+                                                          : undefined,
+                                                  badgeVariant:
+                                                      'warning' as const,
+                                              },
+                                          ]
+                                        : []),
                                 ]
                               : []),
                           ...(permissions.manageServiceCatalog ||

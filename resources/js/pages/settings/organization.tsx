@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, router } from '@inertiajs/react';
 import { Building2, Loader2, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { update as updateOrganization } from '@/actions/App/Http/Controllers/Settings/OrganizationSettingsController';
 import Heading from '@/components/heading';
@@ -31,6 +31,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import type { OrganizationSettingsDetail, TimezoneOption } from '@/types';
 
@@ -42,7 +43,24 @@ type OrganizationSettingsPageProps = {
 const organizationSchema = z.object({
     name: z.string().trim().min(1, 'Organization name is required.').max(160),
     slogan: z.string().max(160, 'Slogan must not exceed 160 characters.'),
+    contact_email: z
+        .string()
+        .max(160, 'Contact email must not exceed 160 characters.')
+        .refine(
+            (val) =>
+                val.trim() === '' ||
+                /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim()),
+            'Enter a valid email address.',
+        ),
+    address: z.string().max(255, 'Address must not exceed 255 characters.'),
     timezone: z.string().min(1, 'Select a timezone.'),
+    accepts_third_party_payers: z.boolean(),
+    display_settings: z.object({
+        show_slogan_on_intake: z.boolean(),
+        show_slogan_on_qr: z.boolean(),
+        show_slogan_on_prints: z.boolean(),
+        show_slogan_in_sidebar: z.boolean(),
+    }),
 });
 
 type OrganizationFormValues = z.infer<typeof organizationSchema>;
@@ -67,8 +85,31 @@ export default function OrganizationSettings({
         defaultValues: {
             name: organizationSettings.name,
             slogan: organizationSettings.slogan ?? '',
+            contact_email: organizationSettings.contactEmail ?? '',
+            address: organizationSettings.address ?? '',
             timezone: organizationSettings.timezone,
+            accepts_third_party_payers:
+                organizationSettings.acceptsThirdPartyPayers ?? true,
+            display_settings: {
+                show_slogan_on_intake:
+                    organizationSettings.displaySettings
+                        ?.show_slogan_on_intake ?? true,
+                show_slogan_on_qr:
+                    organizationSettings.displaySettings?.show_slogan_on_qr ??
+                    true,
+                show_slogan_on_prints:
+                    organizationSettings.displaySettings
+                        ?.show_slogan_on_prints ?? true,
+                show_slogan_in_sidebar:
+                    organizationSettings.displaySettings
+                        ?.show_slogan_in_sidebar ?? false,
+            },
         },
+    });
+
+    const watchedSlogan = useWatch({
+        control: form.control,
+        name: 'slogan',
     });
 
     const handleLogoSelected = (file: File | undefined) => {
@@ -111,7 +152,11 @@ export default function OrganizationSettings({
             _method: 'PATCH',
             name: values.name,
             slogan: values.slogan,
+            contact_email: values.contact_email,
+            address: values.address,
             timezone: values.timezone,
+            accepts_third_party_payers: values.accepts_third_party_payers,
+            display_settings: values.display_settings,
             ...(logoFile ? { logo: logoFile } : {}),
             ...(removeLogo ? { remove_logo: true } : {}),
         };
@@ -309,6 +354,164 @@ export default function OrganizationSettings({
                                         </FormItem>
                                     )}
                                 />
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <FormField
+                                        control={form.control}
+                                        name="contact_email"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    Business contact email
+                                                    (optional)
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        type="email"
+                                                        maxLength={160}
+                                                        placeholder="hello@yourbusiness.com"
+                                                        className="h-9"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={form.control}
+                                        name="address"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    Business address (optional)
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        maxLength={255}
+                                                        placeholder="Street, city, province"
+                                                        className="h-9"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+
+                                <FormField
+                                    control={form.control}
+                                    name="accepts_third_party_payers"
+                                    render={({ field }) => (
+                                        <div className="flex items-start justify-between gap-4 rounded-xl border bg-muted/20 p-4">
+                                            <div className="space-y-0.5">
+                                                <p className="text-sm font-medium text-foreground">
+                                                    Accepts HMO / Third-Party
+                                                    Payers
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Enable{' '}
+                                                    {
+                                                        organizationSettings
+                                                            .labels.receivables
+                                                    }{' '}
+                                                    tracking and third-party
+                                                    payer options when recording
+                                                    new payments.
+                                                </p>
+                                            </div>
+                                            <FormControl>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={
+                                                        field.onChange
+                                                    }
+                                                    aria-label="Accepts HMO / Third-Party Payers"
+                                                />
+                                            </FormControl>
+                                        </div>
+                                    )}
+                                />
+
+                                <div className="space-y-3 rounded-xl border bg-card p-4">
+                                    <div>
+                                        <h3 className="text-sm font-semibold text-foreground">
+                                            Display Settings
+                                        </h3>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            Choose where your organization
+                                            slogan appears across public pages,
+                                            printouts, and the workspace.
+                                        </p>
+                                        {(!watchedSlogan ||
+                                            watchedSlogan.trim() === '') && (
+                                            <p className="mt-1.5 text-xs text-muted-foreground italic">
+                                                Enter a slogan above for these
+                                                display toggles to take effect.
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="divide-y divide-border/70">
+                                        {(
+                                            [
+                                                [
+                                                    'show_slogan_on_intake',
+                                                    'Public Intake Form',
+                                                    'Show slogan on the public intake and unavailable screens.',
+                                                ],
+                                                [
+                                                    'show_slogan_on_qr',
+                                                    'Intake QR Dialog & Printable Standee',
+                                                    'Show slogan inside the QR modal and printable desk sheet.',
+                                                ],
+                                                [
+                                                    'show_slogan_on_prints',
+                                                    'Light-Mode Print Headers',
+                                                    'Show slogan on consent sheets, visit summaries, reports, and table prints.',
+                                                ],
+                                                [
+                                                    'show_slogan_in_sidebar',
+                                                    'Workspace Sidebar Header',
+                                                    'Replace the preset label beneath your business name in the sidebar.',
+                                                ],
+                                            ] as const
+                                        ).map(([key, label, desc]) => (
+                                            <FormField
+                                                key={key}
+                                                control={form.control}
+                                                name={`display_settings.${key}`}
+                                                render={({ field }) => (
+                                                    <div className="flex items-start justify-between gap-4 py-3 first:pt-1 last:pb-0">
+                                                        <div className="space-y-0.5">
+                                                            <p className="text-sm font-medium text-foreground">
+                                                                {label}
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {desc}
+                                                            </p>
+                                                        </div>
+                                                        <FormControl>
+                                                            <Switch
+                                                                checked={
+                                                                    field.value
+                                                                }
+                                                                onCheckedChange={
+                                                                    field.onChange
+                                                                }
+                                                                aria-label={
+                                                                    label
+                                                                }
+                                                            />
+                                                        </FormControl>
+                                                    </div>
+                                                )}
+                                            />
+                                        ))}
+                                    </div>
+                                </div>
 
                                 <div className="flex items-center gap-3">
                                     <Button

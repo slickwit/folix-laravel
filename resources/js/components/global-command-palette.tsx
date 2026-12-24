@@ -258,7 +258,11 @@ export function GlobalCommandPalette() {
                 title: labels.receivables,
                 subtitle: 'Third-party payers & batch payouts',
                 icon: Building2,
-                allowed: Boolean(organization && permissions.managePayments),
+                allowed: Boolean(
+                    organization &&
+                    permissions.managePayments &&
+                    organization.acceptsThirdPartyPayers !== false,
+                ),
                 onSelect: () => navigateTo(receivablesIndex.url()),
             },
             {

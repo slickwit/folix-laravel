@@ -135,7 +135,7 @@ export function PaymentFormDialog({
     fixedClient,
     clients = [],
 }: PaymentFormDialogProps) {
-    const { labels, paymentMethods } = useWorkspaceOrganization();
+    const { organization, labels, paymentMethods } = useWorkspaceOrganization();
     const methodKeys = Object.keys(paymentMethods);
     const defaultMethod = methodKeys[0] ?? 'cash';
     const isEditing = editingPayment !== null;
@@ -778,9 +778,15 @@ export function PaymentFormDialog({
                                                 <SelectItem value="client">
                                                     {labels.client}
                                                 </SelectItem>
-                                                <SelectItem value="third_party">
-                                                    Third party
-                                                </SelectItem>
+                                                {(organization?.acceptsThirdPartyPayers !==
+                                                    false ||
+                                                    isEditing ||
+                                                    watchedPayerType ===
+                                                        'third_party') && (
+                                                    <SelectItem value="third_party">
+                                                        Third party
+                                                    </SelectItem>
+                                                )}
                                             </SelectContent>
                                         </Select>
                                     </FormItem>

@@ -7,6 +7,9 @@ export default function AppLogo() {
     const { organization, labels } = useWorkspaceOrganization();
     const displayName = organization?.name ?? name;
     const orgLogoUrl = organization?.logoThumbUrl ?? organization?.logoUrl;
+    const showSloganInSidebar =
+        Boolean(organization?.displaySettings?.show_slogan_in_sidebar) &&
+        Boolean(organization?.slogan?.trim());
 
     return (
         <>
@@ -27,7 +30,9 @@ export default function AppLogo() {
                 </span>
                 {organization && (
                     <span className="truncate text-xs text-muted-foreground">
-                        {labels.organization}
+                        {showSloganInSidebar
+                            ? organization.slogan
+                            : labels.organization}
                     </span>
                 )}
             </div>
