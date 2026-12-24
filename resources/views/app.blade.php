@@ -11,20 +11,40 @@
         <meta property="og:image" content="{{ asset('images/folix-logo.png') }}">
         <link rel="manifest" href="/manifest.webmanifest">
 
-        {{-- Inline script to detect system dark mode preference and apply it immediately --}}
+        {{-- Inline script to apply persisted UI preferences immediately (prevents FOUC) --}}
         <script>
             (function() {
-                const appearance = '{{ $appearance ?? "light" }}';
+                let storedTheme = null;
+                let storedWidth = null;
 
-                if (appearance === 'system') {
-                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-                    if (prefersDark) {
-                        document.documentElement.classList.add('dark');
+                try {
+                    const raw = localStorage.getItem('folix-ui-preferences');
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && parsed.state) {
+                            storedTheme = parsed.state.theme;
+                            storedWidth = parsed.state.contentWidth;
+                        }
                     }
+                } catch (_) {
+                    // Ignore malformed localStorage entries.
                 }
 
-                const storedWidth = localStorage.getItem('content_width');
+                const appearance =
+                    storedTheme === 'light' ||
+                    storedTheme === 'dark' ||
+                    storedTheme === 'system'
+                        ? storedTheme
+                        : '{{ $appearance ?? "system" }}';
+
+                const isDark =
+                    appearance === 'dark' ||
+                    (appearance === 'system' &&
+                        window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+
                 const contentWidth =
                     storedWidth === 'standard' ||
                     storedWidth === 'wide' ||

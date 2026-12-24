@@ -210,5 +210,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 - IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
 - All files and folders under `resources/js/pages`, `resources/js/components`, and `resources/js/layouts` MUST use lowercase **kebab-case** filenames and paths (e.g., `resources/js/pages/workspace/check-ins/index.tsx`, `resources/js/components/intake-qr-dialog.tsx`, `resources/js/layouts/app-layout.tsx`). Keep React component symbols inside files in PascalCase, and ensure all `Inertia::render(...)` and test `->component(...)` paths match the lowercase kebab-case paths.
+- Store non-critical frontend-only UI preferences (theme, content width, table density, etc.) in `resources/js/stores/use-ui-preferences-store.ts` using Zustand's `persist` middleware (`folix-ui-preferences`) instead of scattering separate `localStorage` keys/hooks.
+- Use `react-hook-form` + `zod` + shadcn `Form` (`resources/js/components/ui/form.tsx`), bridged with Inertia `router.post` / `router.patch` and `resources/js/lib/inertia-form-errors.ts` (`applyInertiaFormErrors`), for all new or updated forms requiring validation.
 
 </laravel-boost-guidelines>

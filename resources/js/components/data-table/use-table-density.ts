@@ -1,49 +1,17 @@
-import { useSyncExternalStore } from 'react';
+import { useUiPreferencesStore } from '@/stores/use-ui-preferences-store';
 
 export type TableDensity = 'comfortable' | 'compact';
 
-const STORAGE_KEY = 'folix_table_density';
-const listeners = new Set<() => void>();
-
-function getStoredDensity(): TableDensity {
-    if (typeof window === 'undefined') {
-        return 'comfortable';
-    }
-
-    return localStorage.getItem(STORAGE_KEY) === 'compact'
-        ? 'compact'
-        : 'comfortable';
-}
-
-let currentDensity: TableDensity = getStoredDensity();
-
-function subscribe(callback: () => void): () => void {
-    listeners.add(callback);
-
-    return () => listeners.delete(callback);
-}
-
-function setGlobalDensity(next: TableDensity): void {
-    currentDensity = next;
-
-    if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, next);
-    }
-
-    listeners.forEach((listener) => listener());
-}
-
 export function useTableDensity() {
-    const density = useSyncExternalStore(
-        subscribe,
-        () => currentDensity,
-        () => 'comfortable' as TableDensity,
+    const isDense = useUiPreferencesStore((state) => state.tableDense);
+    const setTableDense = useUiPreferencesStore((state) => state.setTableDense);
+    const toggleDensity = useUiPreferencesStore(
+        (state) => state.toggleTableDense,
     );
 
-    const isDense = density === 'compact';
-
-    const toggleDensity = () => {
-        setGlobalDensity(isDense ? 'comfortable' : 'compact');
+    const density: TableDensity = isDense ? 'compact' : 'comfortable';
+    const setDensity = (next: TableDensity): void => {
+        setTableDense(next === 'compact');
     };
 
     const cellPaddingClass = isDense ? 'px-3 py-1.5' : 'px-4 py-3';
@@ -53,7 +21,7 @@ export function useTableDensity() {
         density,
         isDense,
         toggleDensity,
-        setDensity: setGlobalDensity,
+        setDensity,
         cellPaddingClass,
         headPaddingClass,
     } as const;

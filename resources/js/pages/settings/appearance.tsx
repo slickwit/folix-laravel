@@ -2,12 +2,15 @@ import { Head } from '@inertiajs/react';
 import { Columns3, Maximize2, RectangleHorizontal } from 'lucide-react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Heading from '@/components/heading';
-import { useContentWidth, type ContentWidth } from '@/hooks/use-appearance';
 import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import {
+    useUiPreferencesStore,
+    type ContentWidthPreference,
+} from '@/stores/use-ui-preferences-store';
 
 const WIDTH_OPTIONS: {
-    value: ContentWidth;
+    value: ContentWidthPreference;
     label: string;
     description: string;
     icon: typeof Columns3;
@@ -33,7 +36,10 @@ const WIDTH_OPTIONS: {
 ];
 
 export default function Appearance() {
-    const { contentWidth, updateContentWidth } = useContentWidth();
+    const contentWidth = useUiPreferencesStore((state) => state.contentWidth);
+    const setContentWidth = useUiPreferencesStore(
+        (state) => state.setContentWidth,
+    );
 
     return (
         <>
@@ -74,7 +80,7 @@ export default function Appearance() {
                                     role="radio"
                                     aria-checked={isSelected}
                                     onClick={() =>
-                                        updateContentWidth(option.value)
+                                        setContentWidth(option.value)
                                     }
                                     className={cn(
                                         'flex cursor-pointer flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all',

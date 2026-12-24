@@ -1,6 +1,9 @@
-import { useForm } from '@inertiajs/react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { router } from '@inertiajs/react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
 import {
     store as storePayment,
     update as updatePayment,
@@ -20,8 +23,15 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -31,6 +41,7 @@ import {
 } from '@/components/ui/select';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import type { PaymentClientOption, PaymentServiceRecordOption } from '@/types';
 
 export type EditablePendingPayment = {
@@ -63,18 +74,56 @@ type PaymentFormDialogProps = {
     clients?: PaymentClientOption[];
 };
 
-type PaymentFormValues = {
-    client_id: string;
-    service_record_id: string;
-    amount: string;
-    method: string;
-    status: 'confirmed' | 'pending';
-    payer_type: 'client' | 'third_party';
-    payer_name: string;
-    provider_reference: string;
-    paid_at: string;
-    notes: string;
-};
+const paymentFormSchema = z
+    .object({
+        client_id: z.string(),
+        service_record_id: z.string(),
+        amount: z
+            .string()
+            .trim()
+            .min(1, 'Amount is required.')
+            .refine((value) => {
+                const parsed = Number.parseFloat(value);
+                return Number.isFinite(parsed) && parsed > 0;
+            }, 'Enter an amount greater than 0.'),
+        method: z.string().min(1, 'Select a payment method.'),
+        status: z.enum(['confirmed', 'pending']),
+        payer_type: z.enum(['client', 'third_party']),
+        payer_name: z.string(),
+        provider_reference: z.string(),
+        paid_at: z.string(),
+        notes: z.string(),
+    })
+    .superRefine((values, ctx) => {
+        if (values.client_id.trim() === '') {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['client_id'],
+                message: 'Please select a client.',
+            });
+        }
+
+        if (
+            values.payer_type === 'third_party' &&
+            values.payer_name.trim() === ''
+        ) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['payer_name'],
+                message: 'Third-party payer name is required.',
+            });
+        }
+
+        if (values.status === 'confirmed' && values.paid_at.trim() === '') {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['paid_at'],
+                message: 'Received date and time is required.',
+            });
+        }
+    });
+
+type PaymentFormValues = z.infer<typeof paymentFormSchema>;
 
 export function PaymentFormDialog({
     open,
@@ -98,9 +147,11 @@ export function PaymentFormDialog({
     const [amountManuallyEdited, setAmountManuallyEdited] = useState(false);
     const [confirmAlreadyPaid, setConfirmAlreadyPaid] = useState(false);
     const [confirmOverpayment, setConfirmOverpayment] = useState(false);
+    const [processing, setProcessing] = useState(false);
 
-    const { data, setData, post, patch, processing, errors, clearErrors } =
-        useForm<PaymentFormValues>({
+    const form = useForm<PaymentFormValues>({
+        resolver: zodResolver(paymentFormSchema),
+        defaultValues: {
             client_id: fixedClient?.id ?? '',
             service_record_id: '',
             amount: '',
@@ -111,14 +162,20 @@ export function PaymentFormDialog({
             provider_reference: '',
             paid_at: defaultPaidAtLocal,
             notes: '',
-        });
+        },
+    });
+
+    const watchedClientId = form.watch('client_id');
+    const watchedServiceRecordId = form.watch('service_record_id');
+    const watchedAmount = form.watch('amount');
+    const watchedStatus = form.watch('status');
+    const watchedPayerType = form.watch('payer_type');
 
     useEffect(() => {
         if (!open) {
             return;
         }
 
-        clearErrors();
         setAmountManuallyEdited(false);
         setConfirmAlreadyPaid(false);
         setConfirmOverpayment(false);
@@ -126,7 +183,7 @@ export function PaymentFormDialog({
         if (editingPayment) {
             setSelectedClientRecords([]);
             setSelectedClientLabel(editingPayment.clientName ?? '');
-            setData({
+            form.reset({
                 client_id: editingPayment.clientId,
                 service_record_id: editingPayment.serviceRecordId ?? '',
                 amount: (editingPayment.amountMinor / 100).toFixed(2),
@@ -150,7 +207,7 @@ export function PaymentFormDialog({
 
         setSelectedClientRecords([]);
         setSelectedClientLabel('');
-        setData({
+        form.reset({
             client_id: fixedClient?.id ?? '',
             service_record_id: initialServiceRecordId,
             amount:
@@ -173,8 +230,7 @@ export function PaymentFormDialog({
         initialServiceRecordId,
         defaultMethod,
         defaultPaidAtLocal,
-        clearErrors,
-        setData,
+        form,
     ]);
 
     const availableServiceRecords = useMemo<
@@ -189,17 +245,17 @@ export function PaymentFormDialog({
         }
 
         return (
-            clients.find((client) => client.id === data.client_id)
+            clients.find((client) => client.id === watchedClientId)
                 ?.serviceRecords ?? []
         );
-    }, [fixedClient, clients, data.client_id, selectedClientRecords]);
+    }, [fixedClient, clients, watchedClientId, selectedClientRecords]);
 
     const selectedServiceRecord = useMemo(
         () =>
             availableServiceRecords.find(
-                (record) => record.id === data.service_record_id,
+                (record) => record.id === watchedServiceRecordId,
             ),
-        [availableServiceRecords, data.service_record_id],
+        [availableServiceRecords, watchedServiceRecordId],
     );
 
     const guardrails = useMemo(() => {
@@ -220,7 +276,7 @@ export function PaymentFormDialog({
         const pendingMinor = selectedServiceRecord.pendingAmountMinor ?? 0;
         const balanceDueMinor = selectedServiceRecord.balanceDueMinor ?? 0;
         const enteredMinor = Math.round(
-            (Number.parseFloat(data.amount) || 0) * 100,
+            (Number.parseFloat(watchedAmount) || 0) * 100,
         );
 
         const isAlreadyPaid = billedMinor > 0 && balanceDueMinor === 0;
@@ -249,36 +305,39 @@ export function PaymentFormDialog({
             overageMinor,
             pendingCausedOverpayment,
         };
-    }, [isEditing, selectedServiceRecord, data.amount]);
+    }, [isEditing, selectedServiceRecord, watchedAmount]);
 
     useEffect(() => {
         setConfirmAlreadyPaid(false);
         setConfirmOverpayment(false);
-    }, [data.service_record_id]);
+    }, [watchedServiceRecordId]);
 
     const blockedByGuardrail =
         (guardrails.isAlreadyPaid && !confirmAlreadyPaid) ||
         (guardrails.isOverpayment && !confirmOverpayment);
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-
+    const onSubmit = (values: PaymentFormValues) => {
         if (blockedByGuardrail) {
             return;
         }
 
+        setProcessing(true);
+
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => onOpenChange(false),
+            onError: (errors: Record<string, string>) => {
+                applyInertiaFormErrors(errors, form.setError);
+            },
+            onFinish: () => setProcessing(false),
+        };
+
         if (editingPayment) {
-            patch(updatePayment.url(editingPayment.id), {
-                preserveScroll: true,
-                onSuccess: () => onOpenChange(false),
-            });
+            router.patch(updatePayment.url(editingPayment.id), values, options);
             return;
         }
 
-        post(storePayment.url(), {
-            preserveScroll: true,
-            onSuccess: () => onOpenChange(false),
-        });
+        router.post(storePayment.url(), values, options);
     };
 
     return (
@@ -297,503 +356,532 @@ export function PaymentFormDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <form
-                    onSubmit={handleSubmit}
-                    noValidate
-                    className="flex flex-col gap-4"
-                >
-                    {!isEditing && !fixedClient && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-client-id">
-                                {labels.client}
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <ClientCombobox
-                                id="payment-client-id"
-                                value={data.client_id}
-                                selectedLabel={selectedClientLabel}
-                                includeServiceRecords
-                                currency={currency}
-                                placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
-                                onSelect={(
-                                    chosen: ClientSearchResult | null,
-                                ) => {
-                                    setSelectedClientRecords(
-                                        chosen?.serviceRecords ?? [],
-                                    );
-                                    setSelectedClientLabel(
-                                        chosen
-                                            ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
-                                            : '',
-                                    );
-                                    setData((previous) => ({
-                                        ...previous,
-                                        client_id: chosen?.id ?? '',
-                                        service_record_id: '',
-                                    }));
-                                }}
+                <Form {...form}>
+                    <form
+                        onSubmit={form.handleSubmit(onSubmit)}
+                        noValidate
+                        className="flex flex-col gap-4"
+                    >
+                        {!isEditing && !fixedClient && (
+                            <FormField
+                                control={form.control}
+                                name="client_id"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            {labels.client}
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <ClientCombobox
+                                                id="payment-client-id"
+                                                value={field.value}
+                                                selectedLabel={
+                                                    selectedClientLabel
+                                                }
+                                                includeServiceRecords
+                                                currency={currency}
+                                                placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
+                                                onSelect={(
+                                                    chosen: ClientSearchResult | null,
+                                                ) => {
+                                                    setSelectedClientRecords(
+                                                        chosen?.serviceRecords ??
+                                                            [],
+                                                    );
+                                                    setSelectedClientLabel(
+                                                        chosen
+                                                            ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                            : '',
+                                                    );
+                                                    field.onChange(
+                                                        chosen?.id ?? '',
+                                                    );
+                                                    form.setValue(
+                                                        'service_record_id',
+                                                        '',
+                                                    );
+                                                }}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                            {errors.client_id && (
-                                <p className="text-xs text-destructive">
-                                    {errors.client_id}
-                                </p>
-                            )}
-                        </div>
-                    )}
+                        )}
 
-                    {!isEditing && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-service-record-id">
-                                Linked {labels.serviceRecord} (optional)
-                            </Label>
-                            <Select
-                                disabled={availableServiceRecords.length === 0}
-                                value={data.service_record_id || 'none'}
-                                onValueChange={(value) => {
-                                    const nextId =
-                                        value === 'none' ? '' : value;
-                                    const selected =
-                                        availableServiceRecords.find(
-                                            (record) => record.id === nextId,
-                                        );
+                        {!isEditing && (
+                            <FormField
+                                control={form.control}
+                                name="service_record_id"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Linked {labels.serviceRecord}{' '}
+                                            (optional)
+                                        </FormLabel>
+                                        <Select
+                                            disabled={
+                                                availableServiceRecords.length ===
+                                                0
+                                            }
+                                            value={field.value || 'none'}
+                                            onValueChange={(value) => {
+                                                const nextId =
+                                                    value === 'none'
+                                                        ? ''
+                                                        : value;
+                                                const selected =
+                                                    availableServiceRecords.find(
+                                                        (record) =>
+                                                            record.id ===
+                                                            nextId,
+                                                    );
 
-                                    const suggested =
-                                        selected?.suggestedAmountFormatted ??
-                                        selected?.defaultPriceFormatted;
+                                                const suggested =
+                                                    selected?.suggestedAmountFormatted ??
+                                                    selected?.defaultPriceFormatted;
 
-                                    setData((previous) => ({
-                                        ...previous,
-                                        service_record_id: nextId,
-                                        amount:
-                                            (!amountManuallyEdited ||
-                                                previous.amount.trim() ===
-                                                    '') &&
-                                            suggested
-                                                ? suggested
-                                                : previous.amount,
-                                    }));
-                                }}
-                            >
-                                <SelectTrigger
-                                    id="payment-service-record-id"
-                                    className="h-10 w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="none">
-                                        {availableServiceRecords.length === 0
-                                            ? `No ${labels.serviceRecords.toLowerCase()} available`
-                                            : 'Unlinked / general payment'}
-                                    </SelectItem>
-                                    {availableServiceRecords.map((record) => (
-                                        <SelectItem
-                                            key={record.id}
-                                            value={record.id}
+                                                field.onChange(nextId);
+                                                const currentAmount =
+                                                    form.getValues('amount');
+                                                if (
+                                                    (!amountManuallyEdited ||
+                                                        currentAmount.trim() ===
+                                                            '') &&
+                                                    suggested
+                                                ) {
+                                                    form.setValue(
+                                                        'amount',
+                                                        suggested,
+                                                    );
+                                                }
+                                            }}
                                         >
-                                            {record.title}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {errors.service_record_id && (
-                                <p className="text-xs text-destructive">
-                                    {errors.service_record_id}
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    {guardrails.isAlreadyPaid && (
-                        <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                            <AlertTriangle className="size-4" />
-                            <AlertTitle>
-                                This {labels.serviceRecord.toLowerCase()} is
-                                already fully paid
-                            </AlertTitle>
-                            <AlertDescription className="space-y-2.5">
-                                <p className="tabular-nums">
-                                    Billed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            guardrails.billedMinor,
-                                            currency,
-                                        )}
-                                    </strong>{' '}
-                                    · Confirmed Paid:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            guardrails.confirmedMinor,
-                                            currency,
-                                        )}
-                                    </strong>
-                                </p>
-                                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-                                    <Checkbox
-                                        checked={confirmAlreadyPaid}
-                                        onCheckedChange={(checked) =>
-                                            setConfirmAlreadyPaid(
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    <span>
-                                        Record additional payment anyway
-                                    </span>
-                                </label>
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
-                    {guardrails.isOverpayment && (
-                        <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                            <AlertTriangle className="size-4" />
-                            <AlertTitle>
-                                Payment exceeds billed total by{' '}
-                                <span className="tabular-nums">
-                                    {formatMinorAmount(
-                                        guardrails.overageMinor,
-                                        currency,
-                                    )}
-                                </span>
-                            </AlertTitle>
-                            <AlertDescription className="space-y-2.5">
-                                <p className="tabular-nums">
-                                    Billed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            guardrails.billedMinor,
-                                            currency,
-                                        )}
-                                    </strong>{' '}
-                                    · Confirmed:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            guardrails.confirmedMinor,
-                                            currency,
-                                        )}
-                                    </strong>{' '}
-                                    · Pending:{' '}
-                                    <strong>
-                                        {formatMinorAmount(
-                                            guardrails.pendingMinor,
-                                            currency,
-                                        )}
-                                    </strong>
-                                    {guardrails.pendingCausedOverpayment &&
-                                        ' (pending payments push total over billed)'}
-                                </p>
-                                <label className="flex items-center gap-2 text-xs font-medium text-foreground">
-                                    <Checkbox
-                                        checked={confirmOverpayment}
-                                        onCheckedChange={(checked) =>
-                                            setConfirmOverpayment(
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    <span>Confirm overpayment / extra fee</span>
-                                </label>
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-amount">
-                                Amount ({currency})
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id="payment-amount"
-                                name="amount"
-                                type="number"
-                                inputMode="decimal"
-                                step="0.01"
-                                min="0.01"
-                                required
-                                autoComplete="off"
-                                placeholder="0.00…"
-                                value={data.amount}
-                                aria-invalid={
-                                    Boolean(errors.amount) || undefined
-                                }
-                                onChange={(event) => {
-                                    setAmountManuallyEdited(true);
-                                    setData('amount', event.target.value);
-                                }}
-                                className="h-10 tabular-nums"
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 w-full">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="none">
+                                                    {availableServiceRecords.length ===
+                                                    0
+                                                        ? `No ${labels.serviceRecords.toLowerCase()} available`
+                                                        : 'Unlinked / general payment'}
+                                                </SelectItem>
+                                                {availableServiceRecords.map(
+                                                    (record) => (
+                                                        <SelectItem
+                                                            key={record.id}
+                                                            value={record.id}
+                                                        >
+                                                            {record.title}
+                                                        </SelectItem>
+                                                    ),
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                            {errors.amount && (
-                                <p className="text-xs text-destructive">
-                                    {errors.amount}
-                                </p>
-                            )}
-                        </div>
+                        )}
 
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-method">
-                                Payment Method
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Select
-                                value={data.method}
-                                onValueChange={(value) =>
-                                    setData('method', value)
-                                }
-                            >
-                                <SelectTrigger
-                                    id="payment-method"
-                                    className="h-10 w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {Object.entries(paymentMethods).map(
-                                        ([key, label]) => (
-                                            <SelectItem key={key} value={key}>
-                                                {label}
-                                            </SelectItem>
-                                        ),
-                                    )}
-                                </SelectContent>
-                            </Select>
-                            {errors.method && (
-                                <p className="text-xs text-destructive">
-                                    {errors.method}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    {!isEditing && (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="payment-status">Status</Label>
-                                <Select
-                                    value={data.status}
-                                    onValueChange={(value) =>
-                                        setData(
-                                            'status',
-                                            value === 'pending'
-                                                ? 'pending'
-                                                : 'confirmed',
-                                        )
-                                    }
-                                >
-                                    <SelectTrigger
-                                        id="payment-status"
-                                        className="h-10 w-full"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="confirmed">
-                                            Confirmed (received)
-                                        </SelectItem>
-                                        <SelectItem value="pending">
-                                            Pending (awaiting confirmation)
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                {errors.status && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.status}
+                        {guardrails.isAlreadyPaid && (
+                            <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
+                                <AlertTriangle className="size-4" />
+                                <AlertTitle>
+                                    This {labels.serviceRecord.toLowerCase()} is
+                                    already fully paid
+                                </AlertTitle>
+                                <AlertDescription className="space-y-2.5">
+                                    <p className="tabular-nums">
+                                        Billed:{' '}
+                                        <strong>
+                                            {formatMinorAmount(
+                                                guardrails.billedMinor,
+                                                currency,
+                                            )}
+                                        </strong>{' '}
+                                        · Confirmed Paid:{' '}
+                                        <strong>
+                                            {formatMinorAmount(
+                                                guardrails.confirmedMinor,
+                                                currency,
+                                            )}
+                                        </strong>
                                     </p>
+                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                        <Checkbox
+                                            checked={confirmAlreadyPaid}
+                                            onCheckedChange={(checked) =>
+                                                setConfirmAlreadyPaid(
+                                                    checked === true,
+                                                )
+                                            }
+                                        />
+                                        <span>
+                                            Record additional payment anyway
+                                        </span>
+                                    </label>
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                        {guardrails.isOverpayment && (
+                            <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
+                                <AlertTriangle className="size-4" />
+                                <AlertTitle>
+                                    Payment exceeds billed total by{' '}
+                                    <span className="tabular-nums">
+                                        {formatMinorAmount(
+                                            guardrails.overageMinor,
+                                            currency,
+                                        )}
+                                    </span>
+                                </AlertTitle>
+                                <AlertDescription className="space-y-2.5">
+                                    <p className="tabular-nums">
+                                        Billed:{' '}
+                                        <strong>
+                                            {formatMinorAmount(
+                                                guardrails.billedMinor,
+                                                currency,
+                                            )}
+                                        </strong>{' '}
+                                        · Confirmed:{' '}
+                                        <strong>
+                                            {formatMinorAmount(
+                                                guardrails.confirmedMinor,
+                                                currency,
+                                            )}
+                                        </strong>{' '}
+                                        · Pending:{' '}
+                                        <strong>
+                                            {formatMinorAmount(
+                                                guardrails.pendingMinor,
+                                                currency,
+                                            )}
+                                        </strong>
+                                        {guardrails.pendingCausedOverpayment &&
+                                            ' (pending payments push total over billed)'}
+                                    </p>
+                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                        <Checkbox
+                                            checked={confirmOverpayment}
+                                            onCheckedChange={(checked) =>
+                                                setConfirmOverpayment(
+                                                    checked === true,
+                                                )
+                                            }
+                                        />
+                                        <span>
+                                            Confirm overpayment / extra fee
+                                        </span>
+                                    </label>
+                                </AlertDescription>
+                            </Alert>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <FormField
+                                control={form.control}
+                                name="amount"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Amount ({currency})
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="number"
+                                                inputMode="decimal"
+                                                step="0.01"
+                                                min="0.01"
+                                                autoComplete="off"
+                                                placeholder="0.00…"
+                                                className="h-10 tabular-nums"
+                                                {...field}
+                                                onChange={(event) => {
+                                                    setAmountManuallyEdited(
+                                                        true,
+                                                    );
+                                                    field.onChange(event);
+                                                }}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={form.control}
+                                name="method"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Payment Method
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <Select
+                                            value={field.value}
+                                            onValueChange={field.onChange}
+                                        >
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 w-full">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {Object.entries(
+                                                    paymentMethods,
+                                                ).map(([key, label]) => (
+                                                    <SelectItem
+                                                        key={key}
+                                                        value={key}
+                                                    >
+                                                        {label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {!isEditing && (
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <FormField
+                                    control={form.control}
+                                    name="status"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Status</FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={(value) =>
+                                                    field.onChange(
+                                                        value === 'pending'
+                                                            ? 'pending'
+                                                            : 'confirmed',
+                                                    )
+                                                }
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="confirmed">
+                                                        Confirmed (received)
+                                                    </SelectItem>
+                                                    <SelectItem value="pending">
+                                                        Pending (awaiting
+                                                        confirmation)
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                {watchedStatus === 'confirmed' && (
+                                    <FormField
+                                        control={form.control}
+                                        name="paid_at"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <FormLabel>
+                                                    Received Date &amp; Time
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="text-destructive"
+                                                    >
+                                                        *
+                                                    </span>
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        type="datetime-local"
+                                                        className="h-10"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
                                 )}
                             </div>
+                        )}
 
-                            {data.status === 'confirmed' && (
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="payment-paid-at">
-                                        Received Date &amp; Time
-                                        <span
-                                            aria-hidden="true"
-                                            className="text-destructive"
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <FormField
+                                control={form.control}
+                                name="payer_type"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>Payer</FormLabel>
+                                        <Select
+                                            value={field.value}
+                                            onValueChange={(value) => {
+                                                const nextType =
+                                                    value === 'third_party'
+                                                        ? 'third_party'
+                                                        : 'client';
+                                                field.onChange(nextType);
+                                                if (nextType === 'client') {
+                                                    form.setValue(
+                                                        'payer_name',
+                                                        '',
+                                                    );
+                                                }
+                                            }}
                                         >
-                                            *
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="payment-paid-at"
-                                        name="paid_at"
-                                        type="datetime-local"
-                                        required
-                                        value={data.paid_at}
-                                        onChange={(event) =>
-                                            setData(
-                                                'paid_at',
-                                                event.target.value,
-                                            )
-                                        }
-                                        className="h-10"
-                                    />
-                                    {errors.paid_at && (
-                                        <p className="text-xs text-destructive">
-                                            {errors.paid_at}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                            <FormControl>
+                                                <SelectTrigger className="h-10 w-full">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="client">
+                                                    {labels.client}
+                                                </SelectItem>
+                                                <SelectItem value="third_party">
+                                                    Third party
+                                                </SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </FormItem>
+                                )}
+                            />
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-payer-type">Payer</Label>
-                            <Select
-                                value={data.payer_type}
-                                onValueChange={(value) => {
-                                    const nextType =
-                                        value === 'third_party'
-                                            ? 'third_party'
-                                            : 'client';
-                                    setData((previous) => ({
-                                        ...previous,
-                                        payer_type: nextType,
-                                        payer_name:
-                                            nextType === 'client'
-                                                ? ''
-                                                : previous.payer_name,
-                                    }));
-                                }}
-                            >
-                                <SelectTrigger
-                                    id="payment-payer-type"
-                                    className="h-10 w-full"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="client">
-                                        {labels.client}
-                                    </SelectItem>
-                                    <SelectItem value="third_party">
-                                        Third party
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-reference">
-                                Reference (optional)
-                            </Label>
-                            <Input
-                                id="payment-reference"
+                            <FormField
+                                control={form.control}
                                 name="provider_reference"
-                                type="text"
-                                autoComplete="off"
-                                spellCheck={false}
-                                placeholder="Receipt or transfer ref…"
-                                value={data.provider_reference}
-                                onChange={(event) =>
-                                    setData(
-                                        'provider_reference',
-                                        event.target.value,
-                                    )
-                                }
-                                className="h-10"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Reference (optional)
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="text"
+                                                autoComplete="off"
+                                                spellCheck={false}
+                                                placeholder="Receipt or transfer ref…"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                    </FormItem>
+                                )}
                             />
                         </div>
-                    </div>
 
-                    {data.payer_type === 'third_party' && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-payer-name">
-                                Third-Party Payer Name
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id="payment-payer-name"
+                        {watchedPayerType === 'third_party' && (
+                            <FormField
+                                control={form.control}
                                 name="payer_name"
-                                type="text"
-                                required
-                                autoComplete="off"
-                                placeholder="Insurer, sponsor, or company name…"
-                                value={data.payer_name}
-                                onChange={(event) =>
-                                    setData('payer_name', event.target.value)
-                                }
-                                className="h-10"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Third-Party Payer Name
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="text"
+                                                autoComplete="off"
+                                                placeholder="Insurer, sponsor, or company name…"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
                             />
-                            {errors.payer_name && (
-                                <p className="text-xs text-destructive">
-                                    {errors.payer_name}
-                                </p>
-                            )}
-                        </div>
-                    )}
+                        )}
 
-                    {isEditing && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="payment-notes">
-                                Notes (optional)
-                            </Label>
-                            <Input
-                                id="payment-notes"
+                        {isEditing && (
+                            <FormField
+                                control={form.control}
                                 name="notes"
-                                type="text"
-                                autoComplete="off"
-                                placeholder="Optional correction note…"
-                                value={data.notes}
-                                onChange={(event) =>
-                                    setData('notes', event.target.value)
-                                }
-                                className="h-10"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>Notes (optional)</FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                type="text"
+                                                autoComplete="off"
+                                                placeholder="Optional correction note…"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                    </FormItem>
+                                )}
                             />
-                        </div>
-                    )}
+                        )}
 
-                    <DialogFooter className="gap-2 pt-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => onOpenChange(false)}
-                            disabled={processing}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            disabled={processing || blockedByGuardrail}
-                        >
-                            {processing && (
-                                <Loader2
-                                    aria-hidden="true"
-                                    className="animate-spin"
-                                />
-                            )}
-                            <span>
-                                {processing
-                                    ? 'Saving…'
-                                    : isEditing
-                                      ? 'Save Changes'
-                                      : 'Save Payment'}
-                            </span>
-                        </Button>
-                    </DialogFooter>
-                </form>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => onOpenChange(false)}
+                                disabled={processing}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={processing || blockedByGuardrail}
+                            >
+                                {processing && (
+                                    <Loader2
+                                        aria-hidden="true"
+                                        className="animate-spin"
+                                    />
+                                )}
+                                <span>
+                                    {processing
+                                        ? 'Saving…'
+                                        : isEditing
+                                          ? 'Save Changes'
+                                          : 'Save Payment'}
+                                </span>
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </Form>
             </DialogContent>
         </Dialog>
     );

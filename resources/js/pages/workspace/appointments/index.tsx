@@ -1,4 +1,7 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
+import { useForm as useHookForm } from 'react-hook-form';
+import { z } from 'zod';
 import {
     Ban,
     Calendar,
@@ -50,6 +53,14 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -62,6 +73,7 @@ import {
 import { EmptyState } from '@/components/workspace/empty-state';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { cn } from '@/lib/utils';
 import type { ServiceCatalogItem } from '@/types';
 
@@ -200,8 +212,55 @@ export default function AppointmentsIndex({
         email: '',
     });
 
-    const { data, setData, post, patch, processing, errors, clearErrors } =
-        useForm({
+    const [isSavingAppointment, setIsSavingAppointment] = useState(false);
+
+    const appointmentSchema = z
+        .object({
+            client_id: z.string(),
+            service_catalog_item_id: z.string(),
+            client_name: z.string(),
+            client_phone: z.string(),
+            title: z.string(),
+            scheduled_start_at: z.string().min(1, 'Start time is required.'),
+            scheduled_end_at: z.string().min(1, 'End time is required.'),
+            booking_type: z.enum(['scheduled', 'walk_in']),
+            notes: z.string(),
+        })
+        .superRefine((values, ctx) => {
+            if (!values.client_id && values.client_name.trim() === '') {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['client_name'],
+                    message: 'Name is required for walk-in appointments.',
+                });
+            }
+
+            if (!values.service_catalog_item_id && values.title.trim() === '') {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['title'],
+                    message: 'Service title is required.',
+                });
+            }
+
+            if (
+                values.scheduled_start_at &&
+                values.scheduled_end_at &&
+                values.scheduled_end_at < values.scheduled_start_at
+            ) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['scheduled_end_at'],
+                    message: 'End time must be after start time.',
+                });
+            }
+        });
+
+    type AppointmentFormValues = z.infer<typeof appointmentSchema>;
+
+    const appointmentForm = useHookForm<AppointmentFormValues>({
+        resolver: zodResolver(appointmentSchema),
+        defaultValues: {
             client_id: '',
             service_catalog_item_id: '',
             client_name: '',
@@ -212,9 +271,16 @@ export default function AppointmentsIndex({
                 defaultStartAtLocal,
                 30,
             ),
-            booking_type: 'scheduled' as 'scheduled' | 'walk_in',
+            booking_type: 'scheduled',
             notes: '',
-        });
+        },
+    });
+
+    const watchedApptClientId = appointmentForm.watch('client_id');
+    const watchedApptStartAt = appointmentForm.watch('scheduled_start_at');
+    const watchedApptCatalogId = appointmentForm.watch(
+        'service_catalog_item_id',
+    );
 
     useEffect(() => {
         setLayoutProps({
@@ -362,9 +428,8 @@ export default function AppointmentsIndex({
         });
 
     const openCreate = () => {
-        clearErrors();
         setEditingItem(null);
-        setData({
+        appointmentForm.reset({
             client_id: '',
             service_catalog_item_id: '',
             client_name: '',
@@ -383,14 +448,13 @@ export default function AppointmentsIndex({
     };
 
     const openEdit = (item: AppointmentItem) => {
-        clearErrors();
         setEditingItem(item);
         setSelectedClientLabel(
             item.clientId
                 ? `${item.clientName}${item.clientPhone ? ` (${item.clientPhone})` : ''}`
                 : '',
         );
-        setData({
+        appointmentForm.reset({
             client_id: item.clientId ?? '',
             service_catalog_item_id: item.serviceCatalogItemId ?? '',
             client_name: item.clientName,
@@ -404,21 +468,28 @@ export default function AppointmentsIndex({
         setDialogOpen(true);
     };
 
-    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
+    const handleAppointmentSubmit = (values: AppointmentFormValues) => {
+        setIsSavingAppointment(true);
+
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => setDialogOpen(false),
+            onError: (errors: Record<string, string>) => {
+                applyInertiaFormErrors(errors, appointmentForm.setError);
+            },
+            onFinish: () => setIsSavingAppointment(false),
+        };
 
         if (editingItem) {
-            patch(updateAppointment.url(editingItem.id), {
-                preserveScroll: true,
-                onSuccess: () => setDialogOpen(false),
-            });
+            router.patch(
+                updateAppointment.url(editingItem.id),
+                values,
+                options,
+            );
             return;
         }
 
-        post(storeAppointment.url(), {
-            preserveScroll: true,
-            onSuccess: () => setDialogOpen(false),
-        });
+        router.post(storeAppointment.url(), values, options);
     };
 
     const isCloseCheckInMatch = (
@@ -1158,312 +1229,388 @@ export default function AppointmentsIndex({
                         </DialogDescription>
                     </DialogHeader>
 
-                    <form
-                        onSubmit={handleSubmit}
-                        className="flex flex-col gap-4"
-                    >
-                        <div className="flex flex-col gap-3">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-booking-input">
-                                    Booking Type
-                                </Label>
-                                <select
-                                    id="appt-booking-input"
-                                    value={data.booking_type}
-                                    onChange={(event) =>
-                                        setData(
-                                            'booking_type',
-                                            event.target.value as
-                                                'scheduled' | 'walk_in',
-                                        )
-                                    }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    <option value="scheduled">Scheduled</option>
-                                    <option value="walk_in">Walk-In</option>
-                                </select>
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-client-select">
-                                    Existing {labels.client} (optional)
-                                </Label>
-                                <ClientCombobox
-                                    id="appt-client-select"
-                                    value={data.client_id}
-                                    selectedLabel={selectedClientLabel}
-                                    currency={currency}
-                                    emptyOptionLabel={`Walk-in / New ${labels.client}`}
-                                    placeholder={`Search ${labels.client.toLowerCase()}…`}
-                                    onSelect={(chosen) => {
-                                        setSelectedClientLabel(
-                                            chosen
-                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
-                                                : '',
-                                        );
-                                        setData((previous) => ({
-                                            ...previous,
-                                            client_id: chosen?.id ?? '',
-                                            client_name: chosen
-                                                ? chosen.displayName
-                                                : '',
-                                            client_phone: chosen
-                                                ? (chosen.phone ?? '')
-                                                : '',
-                                        }));
-                                    }}
-                                />
-                                {errors.client_id && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.client_id}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        {!data.client_id && (
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="appt-client-name">
-                                        {labels.client} Name
-                                        <span
-                                            aria-hidden="true"
-                                            className="text-destructive"
-                                        >
-                                            *
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="appt-client-name"
-                                        required
-                                        value={data.client_name}
-                                        onChange={(event) =>
-                                            setData(
-                                                'client_name',
-                                                event.target.value,
-                                            )
-                                        }
-                                        placeholder="Full name"
-                                    />
-                                    {errors.client_name && (
-                                        <p className="text-xs text-destructive">
-                                            {errors.client_name}
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="appt-client-phone">
-                                        Phone (optional)
-                                    </Label>
-                                    <Input
-                                        id="appt-client-phone"
-                                        value={data.client_phone}
-                                        onChange={(event) =>
-                                            setData(
-                                                'client_phone',
-                                                formatPhPhoneInput(
-                                                    event.target.value,
-                                                ),
-                                            )
-                                        }
-                                        placeholder="+63 917 000 0000"
-                                    />
-                                </div>
-                            </div>
-                        )}
-
-                        {catalogItems.length > 0 && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-catalog-select">
-                                    Catalog Service (optional)
-                                </Label>
-                                <select
-                                    id="appt-catalog-select"
-                                    value={data.service_catalog_item_id}
-                                    onChange={(event) => {
-                                        const nextId = event.target.value;
-                                        const chosen = catalogItems.find(
-                                            (c) => c.id === nextId,
-                                        );
-                                        const duration =
-                                            chosen?.defaultDurationMinutes ??
-                                            30;
-
-                                        setData((previous) => ({
-                                            ...previous,
-                                            service_catalog_item_id: nextId,
-                                            title: chosen
-                                                ? chosen.name
-                                                : previous.title,
-                                            scheduled_end_at: chosen
-                                                ? addMinutesToLocalDatetime(
-                                                      previous.scheduled_start_at,
-                                                      duration,
-                                                  )
-                                                : previous.scheduled_end_at,
-                                        }));
-                                    }}
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    <option value="">
-                                        Custom / Not from catalog
-                                    </option>
-                                    {catalogItems.map((item) => (
-                                        <option key={item.id} value={item.id}>
-                                            {item.name} (
-                                            {formatMinorAmount(
-                                                item.defaultPriceMinor,
-                                                currency,
-                                            )}
-                                            {item.defaultDurationMinutes
-                                                ? ` · ${item.defaultDurationMinutes} min`
-                                                : ''}
-                                            )
-                                        </option>
-                                    ))}
-                                </select>
-                                {errors.service_catalog_item_id && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.service_catalog_item_id}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="appt-title">
-                                Service / Title
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id="appt-title"
-                                required={!data.service_catalog_item_id}
-                                value={data.title}
-                                onChange={(event) =>
-                                    setData('title', event.target.value)
-                                }
-                                placeholder="e.g. Consultation"
-                            />
-                            {errors.title && (
-                                <p className="text-xs text-destructive">
-                                    {errors.title}
-                                </p>
+                    <Form {...appointmentForm}>
+                        <form
+                            onSubmit={appointmentForm.handleSubmit(
+                                handleAppointmentSubmit,
                             )}
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-start">Start</Label>
-                                <Input
-                                    id="appt-start"
-                                    type="datetime-local"
-                                    required
-                                    value={data.scheduled_start_at}
-                                    onChange={(event) => {
-                                        const nextStart = event.target.value;
-                                        const chosen = catalogItems.find(
-                                            (c) =>
-                                                c.id ===
-                                                data.service_catalog_item_id,
-                                        );
-                                        const duration =
-                                            chosen?.defaultDurationMinutes ??
-                                            30;
-
-                                        setData((previous) => ({
-                                            ...previous,
-                                            scheduled_start_at: nextStart,
-                                            scheduled_end_at:
-                                                addMinutesToLocalDatetime(
-                                                    nextStart,
-                                                    duration,
-                                                ),
-                                        }));
-                                    }}
+                            noValidate
+                            className="flex flex-col gap-4"
+                        >
+                            <div className="flex flex-col gap-3">
+                                <FormField
+                                    control={appointmentForm.control}
+                                    name="booking_type"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Booking Type</FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={(value) =>
+                                                    field.onChange(
+                                                        value === 'walk_in'
+                                                            ? 'walk_in'
+                                                            : 'scheduled',
+                                                    )
+                                                }
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="scheduled">
+                                                        Scheduled
+                                                    </SelectItem>
+                                                    <SelectItem value="walk_in">
+                                                        Walk-In
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
                                 />
-                                {errors.scheduled_start_at && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.scheduled_start_at}
-                                    </p>
-                                )}
+
+                                <FormField
+                                    control={appointmentForm.control}
+                                    name="client_id"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Existing {labels.client}{' '}
+                                                (optional)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <ClientCombobox
+                                                    id="appt-client-select"
+                                                    value={field.value}
+                                                    selectedLabel={
+                                                        selectedClientLabel
+                                                    }
+                                                    currency={currency}
+                                                    emptyOptionLabel={`Walk-in / New ${labels.client}`}
+                                                    placeholder={`Search ${labels.client.toLowerCase()}…`}
+                                                    onSelect={(chosen) => {
+                                                        setSelectedClientLabel(
+                                                            chosen
+                                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                                : '',
+                                                        );
+                                                        field.onChange(
+                                                            chosen?.id ?? '',
+                                                        );
+                                                        appointmentForm.setValue(
+                                                            'client_name',
+                                                            chosen
+                                                                ? chosen.displayName
+                                                                : '',
+                                                        );
+                                                        appointmentForm.setValue(
+                                                            'client_phone',
+                                                            chosen
+                                                                ? (chosen.phone ??
+                                                                      '')
+                                                                : '',
+                                                        );
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
                             </div>
 
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="appt-end">End</Label>
-                                <Input
-                                    id="appt-end"
-                                    type="datetime-local"
-                                    required
-                                    min={data.scheduled_start_at || undefined}
-                                    value={data.scheduled_end_at}
-                                    onChange={(event) => {
-                                        const nextEnd = event.target.value;
-                                        if (
-                                            nextEnd !== '' &&
-                                            data.scheduled_start_at !== '' &&
-                                            nextEnd < data.scheduled_start_at
-                                        ) {
-                                            setData(
-                                                'scheduled_end_at',
-                                                data.scheduled_start_at,
-                                            );
-                                            return;
-                                        }
-                                        setData('scheduled_end_at', nextEnd);
-                                    }}
-                                />
-                                {errors.scheduled_end_at && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.scheduled_end_at}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="appt-notes">Notes (optional)</Label>
-                            <textarea
-                                id="appt-notes"
-                                rows={2}
-                                value={data.notes}
-                                onChange={(event) =>
-                                    setData('notes', event.target.value)
-                                }
-                                placeholder="Any special instructions or arrival notes…"
-                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            />
-                        </div>
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setDialogOpen(false)}
-                                disabled={processing}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={processing}>
-                                {processing && (
-                                    <Loader2
-                                        aria-hidden="true"
-                                        className="animate-spin"
+                            {!watchedApptClientId && (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <FormField
+                                        control={appointmentForm.control}
+                                        name="client_name"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <FormLabel>
+                                                    {labels.client} Name
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="text-destructive"
+                                                    >
+                                                        *
+                                                    </span>
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        placeholder="Full name"
+                                                        {...field}
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
                                     />
+
+                                    <FormField
+                                        control={appointmentForm.control}
+                                        name="client_phone"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <FormLabel>
+                                                    Phone (optional)
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <Input
+                                                        placeholder="+63 917 000 0000"
+                                                        {...field}
+                                                        onChange={(event) =>
+                                                            field.onChange(
+                                                                formatPhPhoneInput(
+                                                                    event.target
+                                                                        .value,
+                                                                ),
+                                                            )
+                                                        }
+                                                    />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+                            )}
+
+                            {catalogItems.length > 0 && (
+                                <FormField
+                                    control={appointmentForm.control}
+                                    name="service_catalog_item_id"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Catalog Service (optional)
+                                            </FormLabel>
+                                            <Select
+                                                value={field.value || 'none'}
+                                                onValueChange={(value) => {
+                                                    const nextId =
+                                                        value === 'none'
+                                                            ? ''
+                                                            : value;
+                                                    const chosen =
+                                                        catalogItems.find(
+                                                            (c) =>
+                                                                c.id === nextId,
+                                                        );
+                                                    const duration =
+                                                        chosen?.defaultDurationMinutes ??
+                                                        30;
+
+                                                    field.onChange(nextId);
+                                                    if (chosen) {
+                                                        appointmentForm.setValue(
+                                                            'title',
+                                                            chosen.name,
+                                                        );
+                                                        appointmentForm.setValue(
+                                                            'scheduled_end_at',
+                                                            addMinutesToLocalDatetime(
+                                                                appointmentForm.getValues(
+                                                                    'scheduled_start_at',
+                                                                ),
+                                                                duration,
+                                                            ),
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="none">
+                                                        Custom / Not from
+                                                        catalog
+                                                    </SelectItem>
+                                                    {catalogItems.map(
+                                                        (item) => (
+                                                            <SelectItem
+                                                                key={item.id}
+                                                                value={item.id}
+                                                            >
+                                                                {item.name} (
+                                                                {formatMinorAmount(
+                                                                    item.defaultPriceMinor,
+                                                                    currency,
+                                                                )}
+                                                                {item.defaultDurationMinutes
+                                                                    ? ` · ${item.defaultDurationMinutes} min`
+                                                                    : ''}
+                                                                )
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+
+                            <FormField
+                                control={appointmentForm.control}
+                                name="title"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Service / Title
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                placeholder="e.g. Consultation"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
                                 )}
-                                <span>
-                                    {editingItem
-                                        ? 'Save Changes'
-                                        : 'Save Appointment'}
-                                </span>
-                            </Button>
-                        </DialogFooter>
-                    </form>
+                            />
+
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <FormField
+                                    control={appointmentForm.control}
+                                    name="scheduled_start_at"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Start</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="datetime-local"
+                                                    {...field}
+                                                    onChange={(event) => {
+                                                        const nextStart =
+                                                            event.target.value;
+                                                        const chosen =
+                                                            catalogItems.find(
+                                                                (c) =>
+                                                                    c.id ===
+                                                                    watchedApptCatalogId,
+                                                            );
+                                                        const duration =
+                                                            chosen?.defaultDurationMinutes ??
+                                                            30;
+
+                                                        field.onChange(
+                                                            nextStart,
+                                                        );
+                                                        appointmentForm.setValue(
+                                                            'scheduled_end_at',
+                                                            addMinutesToLocalDatetime(
+                                                                nextStart,
+                                                                duration,
+                                                            ),
+                                                        );
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={appointmentForm.control}
+                                    name="scheduled_end_at"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>End</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="datetime-local"
+                                                    min={
+                                                        watchedApptStartAt ||
+                                                        undefined
+                                                    }
+                                                    {...field}
+                                                    onChange={(event) => {
+                                                        const nextEnd =
+                                                            event.target.value;
+                                                        if (
+                                                            nextEnd !== '' &&
+                                                            watchedApptStartAt !==
+                                                                '' &&
+                                                            nextEnd <
+                                                                watchedApptStartAt
+                                                        ) {
+                                                            field.onChange(
+                                                                watchedApptStartAt,
+                                                            );
+                                                            return;
+                                                        }
+                                                        field.onChange(nextEnd);
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+
+                            <FormField
+                                control={appointmentForm.control}
+                                name="notes"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>Notes (optional)</FormLabel>
+                                        <FormControl>
+                                            <textarea
+                                                rows={2}
+                                                placeholder="Any special instructions or arrival notes…"
+                                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setDialogOpen(false)}
+                                    disabled={isSavingAppointment}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={isSavingAppointment}
+                                >
+                                    {isSavingAppointment && (
+                                        <Loader2
+                                            aria-hidden="true"
+                                            className="animate-spin"
+                                        />
+                                    )}
+                                    <span>
+                                        {editingItem
+                                            ? 'Save Changes'
+                                            : 'Save Appointment'}
+                                    </span>
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
                 </DialogContent>
             </Dialog>
 
