@@ -20,17 +20,15 @@ class DatabaseSeeder extends Seeder
             DentalClinicSeeder::class,
         ]);
 
-        if (app()->environment('local')) {
-            User::query()->updateOrCreate(
-                ['email' => 'admin@email.com'],
-                [
-                    'name' => 'Super Admin',
-                    'password' => '123123',
-                    'email_verified_at' => now(),
-                    'is_super_admin' => true,
-                ],
-            );
-        }
+        User::query()->updateOrCreate(
+            ['email' => 'admin@email.com'],
+            [
+                'name' => 'Super Admin',
+                'password' => '123123', // I will change the password on production
+                'email_verified_at' => now(),
+                'is_super_admin' => true,
+            ],
+        );
 
         $emptyOrganization = Organization::query()->create([
             'name' => 'Matina Family Dental',
