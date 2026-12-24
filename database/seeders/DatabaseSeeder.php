@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
             'slug' => self::EMPTY_ORGANIZATION_SLUG,
             'timezone' => 'Asia/Manila',
             'default_currency' => 'PHP',
-            'onboarding_completed_at' => now(),
+            // 'onboarding_completed_at' => now(),
         ]);
 
         User::factory()->memberOf($emptyOrganization, 'owner')->create([

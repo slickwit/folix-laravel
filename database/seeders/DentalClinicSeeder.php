@@ -49,6 +49,8 @@ class DentalClinicSeeder extends Seeder
             'timezone' => self::TIMEZONE,
             'default_currency' => 'PHP',
             'onboarding_completed_at' => now(),
+            'plan_tier' => Organization::PLAN_PILOT,
+            'subscription_status' => Organization::SUBSCRIPTION_ACTIVE,
             'metadata' => [
                 'address' => '2/F Doña Rosa Building, J.P. Laurel Avenue, Bajada, Davao City 8000',
                 'phone' => '+63 82 224 1180',

@@ -56,6 +56,13 @@ export type WorkspaceSidebarCounts = {
     pendingReceivables: number;
 };
 
+export type WorkspaceSubscription = {
+    status: 'pending_trial' | 'trialing' | 'active' | 'expired' | 'suspended';
+    planTier: 'free_trial' | 'standard' | 'pilot' | string;
+    trialDaysRemaining: number | null;
+    endsAt: string | null;
+};
+
 export type WorkspaceOrganizationProp = {
     id: string;
     name: string;
@@ -66,6 +73,7 @@ export type WorkspaceOrganizationProp = {
     currentRole: OrganizationRoleValue | null;
     permissions: WorkspacePermissions;
     sidebarCounts?: WorkspaceSidebarCounts;
+    subscription?: WorkspaceSubscription;
     labels: WorkspaceLabels;
     paymentMethods: Record<string, string>;
     verticalConfig: Record<string, unknown> | null;

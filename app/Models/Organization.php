@@ -14,29 +14,123 @@ class Organization extends Model
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory, HasUlids;
 
+    public const PLAN_FREE_TRIAL = 'free_trial';
+
+    public const PLAN_STANDARD = 'standard';
+
+    public const PLAN_PILOT = 'pilot';
+
+    /**
+     * @var list<string>
+     */
+    public const PLAN_TIERS = [
+        self::PLAN_FREE_TRIAL,
+        self::PLAN_STANDARD,
+        self::PLAN_PILOT,
+    ];
+
+    public const SUBSCRIPTION_PENDING_TRIAL = 'pending_trial';
+
+    public const SUBSCRIPTION_TRIALING = 'trialing';
+
+    public const SUBSCRIPTION_ACTIVE = 'active';
+
+    public const SUBSCRIPTION_EXPIRED = 'expired';
+
+    public const SUBSCRIPTION_SUSPENDED = 'suspended';
+
+    /**
+     * @var list<string>
+     */
+    public const SUBSCRIPTION_STATUSES = [
+        self::SUBSCRIPTION_PENDING_TRIAL,
+        self::SUBSCRIPTION_TRIALING,
+        self::SUBSCRIPTION_ACTIVE,
+        self::SUBSCRIPTION_EXPIRED,
+        self::SUBSCRIPTION_SUSPENDED,
+    ];
+
     protected $fillable = [
         'name',
         'slug',
         'timezone',
         'default_currency',
         'onboarding_completed_at',
+        'plan_tier',
+        'subscription_status',
+        'trial_duration_days',
+        'trial_started_at',
+        'trial_ends_at',
+        'subscription_ends_at',
         'metadata',
     ];
 
     /**
-     * @return array{metadata: 'array', onboarding_completed_at: 'datetime'}
+     * @return array{metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
      */
     protected function casts(): array
     {
         return [
             'metadata' => 'array',
             'onboarding_completed_at' => 'datetime',
+            'trial_duration_days' => 'integer',
+            'trial_started_at' => 'datetime',
+            'trial_ends_at' => 'datetime',
+            'subscription_ends_at' => 'datetime',
         ];
     }
 
     public function isOnboarded(): bool
     {
         return $this->onboarding_completed_at !== null;
+    }
+
+    public function isTrialExpired(): bool
+    {
+        return $this->subscription_status === self::SUBSCRIPTION_TRIALING
+            && $this->trial_ends_at !== null
+            && ! $this->trial_ends_at->isFuture();
+    }
+
+    public function hasActiveAccess(): bool
+    {
+        if ($this->subscription_status === self::SUBSCRIPTION_ACTIVE) {
+            return $this->subscription_ends_at === null || $this->subscription_ends_at->isFuture();
+        }
+
+        if ($this->subscription_status === self::SUBSCRIPTION_TRIALING) {
+            return $this->trial_ends_at !== null && $this->trial_ends_at->isFuture();
+        }
+
+        return false;
+    }
+
+    public function effectiveSubscriptionStatus(): string
+    {
+        if ($this->isTrialExpired()) {
+            return self::SUBSCRIPTION_EXPIRED;
+        }
+
+        if ($this->subscription_status === self::SUBSCRIPTION_ACTIVE
+            && $this->subscription_ends_at !== null
+            && ! $this->subscription_ends_at->isFuture()) {
+            return self::SUBSCRIPTION_EXPIRED;
+        }
+
+        return $this->subscription_status ?: self::SUBSCRIPTION_PENDING_TRIAL;
+    }
+
+    public function trialDaysRemaining(): ?int
+    {
+        if ($this->subscription_status !== self::SUBSCRIPTION_TRIALING || $this->trial_ends_at === null) {
+            return null;
+        }
+
+        if (! $this->trial_ends_at->isFuture()) {
+            return 0;
+        }
+
+        return (int) max(0, ceil(now()->diffInSeconds($this->trial_ends_at, false) / 86400));
     }
 
     /**

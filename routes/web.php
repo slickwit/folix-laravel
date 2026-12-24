@@ -28,7 +28,9 @@ use App\Http\Controllers\Workspace\ServiceCatalogImportController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
+use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -52,19 +54,38 @@ Route::middleware(['auth', 'super-admin'])
     ->group(function () {
         Route::get('/', [AdminOrganizationController::class, 'index'])->name('index');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
+        Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
+        Route::patch('organizations/{organization}/subscription', [AdminOrganizationController::class, 'updateSubscription'])->name('organizations.update-subscription');
     });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
+    Route::get('subscription-expired', function (WorkspaceOrganization $workspace) {
+        $organization = $workspace->model();
+
+        if ($organization !== null && $organization->hasActiveAccess()) {
+            return to_route('dashboard');
+        }
+
+        return Inertia::render('subscription-expired', [
+            'organizationName' => $organization !== null ? $organization->name : 'Your Workspace',
+            'status' => $organization?->effectiveSubscriptionStatus() ?? 'expired',
+            'endedAt' => $organization !== null
+                ? ($organization->trial_ends_at ?? $organization->subscription_ends_at)?->setTimezone($organization->timezone ?: 'Asia/Manila')->format('M j, Y')
+                : null,
+        ]);
+    })->name('subscription.expired');
+
     Route::middleware('organization.active')->group(function () {
         Route::get('setup', [SetupController::class, 'index'])->name('setup.index');
+        Route::post('setup/start-trial', [SetupController::class, 'startTrial'])->name('setup.start-trial');
         Route::post('setup', [SetupController::class, 'store'])->name('setup.store');
     });
 
     Route::get('dashboard', DashboardController::class)
-        ->middleware('organization.onboarded')
+        ->middleware(['organization.onboarded', 'subscription.active'])
         ->name('dashboard');
 
-    Route::middleware(['organization.active', 'organization.onboarded'])
+    Route::middleware(['organization.active', 'organization.onboarded', 'subscription.active'])
         ->prefix('workspace')
         ->name('workspace.')
         ->scopeBindings()

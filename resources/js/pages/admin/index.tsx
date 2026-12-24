@@ -4,17 +4,24 @@ import {
     Building2,
     Check,
     Copy,
+    KeyRound,
     Loader2,
+    MoreHorizontal,
     Plus,
+    RefreshCw,
     ShieldCheck,
+    SlidersHorizontal,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
     index as adminIndex,
+    resendCredentials,
     store as storeOrganization,
+    updateSubscription,
 } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,6 +34,12 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     Form,
     FormControl,
     FormField,
@@ -35,6 +48,13 @@ import {
     FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 
 type AdminOrganizationRow = {
@@ -44,13 +64,33 @@ type AdminOrganizationRow = {
     presetKey: string | null;
     isOnboarded: boolean;
     onboardedAt: string | null;
-    ownerEmails: string[];
-    pendingInvite: {
+    planTier: string;
+    subscriptionStatus: string;
+    effectiveStatus: string;
+    trialDurationDays: number;
+    trialStartedAt: string | null;
+    trialEndsAt: string | null;
+    trialEndsDate: string | null;
+    subscriptionEndsAt: string | null;
+    subscriptionEndsDate: string | null;
+    trialDaysRemaining: number | null;
+    owner: {
+        id: number;
+        name: string;
         email: string;
-        url: string;
-        expiresAt: string;
+        mustChangePassword: boolean;
     } | null;
+    canResendCredentials: boolean;
     createdAt: string | null;
+};
+
+type ProvisionedCredentials = {
+    organizationName: string;
+    ownerName: string;
+    ownerEmail: string;
+    temporaryPassword: string;
+    loginUrl: string;
+    trialDurationDays: number;
 };
 
 type AdminIndexProps = {
@@ -66,23 +106,102 @@ type AdminIndexProps = {
     };
     stats: {
         total: number;
+        trialing: number;
         active: number;
-        pendingSetup: number;
+        pendingOrExpired: number;
     };
+    provisionedCredentials: ProvisionedCredentials | null;
 };
 
 const provisionSchema = z.object({
+    organization_name: z
+        .string()
+        .trim()
+        .min(1, 'Organization name is required.')
+        .max(255),
+    owner_name: z.string().trim().max(255),
     owner_email: z
         .string()
         .trim()
         .min(1, 'Owner email is required.')
         .email('Enter a valid email address.'),
-    organization_name: z.string().trim().max(255),
+    trial_duration_days: z
+        .string()
+        .trim()
+        .refine((val) => {
+            const num = Number(val);
+            return Number.isInteger(num) && num >= 7 && num <= 365;
+        }, 'Enter a whole number between 7 and 365 days.'),
 });
 
 type ProvisionFormValues = z.infer<typeof provisionSchema>;
 
-export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
+const subscriptionSchema = z.object({
+    plan_tier: z.enum(['free_trial', 'standard', 'pilot']),
+    subscription_status: z.enum([
+        'pending_trial',
+        'trialing',
+        'active',
+        'expired',
+        'suspended',
+    ]),
+    trial_ends_at: z.string(),
+    subscription_ends_at: z.string(),
+});
+
+type SubscriptionFormValues = z.infer<typeof subscriptionSchema>;
+
+function addDaysToDateString(base: string, days: number): string {
+    const start = base ? new Date(`${base}T00:00:00`) : new Date();
+    const safeStart = Number.isNaN(start.getTime()) ? new Date() : start;
+    const baseTime =
+        safeStart.getTime() < Date.now() ? Date.now() : safeStart.getTime();
+    const next = new Date(baseTime + days * 86_400_000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+}
+
+function planLabel(tier: string): string {
+    switch (tier) {
+        case 'pilot':
+            return 'Pilot';
+        case 'standard':
+            return 'Standard';
+        default:
+            return 'Free Trial';
+    }
+}
+
+function subscriptionBadge(row: AdminOrganizationRow): {
+    label: string;
+    variant: 'success' | 'warning' | 'danger' | 'info' | 'outline';
+} {
+    switch (row.effectiveStatus) {
+        case 'active':
+            return { label: 'Active', variant: 'success' };
+        case 'trialing':
+            return {
+                label:
+                    row.trialDaysRemaining !== null
+                        ? `Trialing (${row.trialDaysRemaining}d left)`
+                        : 'Trialing',
+                variant: 'info',
+            };
+        case 'pending_trial':
+            return { label: 'Pending Trial', variant: 'warning' };
+        case 'suspended':
+            return { label: 'Suspended', variant: 'danger' };
+        default:
+            return { label: 'Expired', variant: 'danger' };
+    }
+}
+
+export default function AdminIndex({
+    organizations,
+    stats,
+    provisionedCredentials,
+}: AdminIndexProps) {
     useEffect(() => {
         setLayoutProps({
             breadcrumbs: [
@@ -94,45 +213,135 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
         });
     }, []);
 
-    const [dialogOpen, setDialogOpen] = useState(false);
-    const [processing, setProcessing] = useState(false);
-    const [copiedId, setCopiedId] = useState<string | null>(null);
+    const [provisionOpen, setProvisionOpen] = useState(false);
+    const [processingProvision, setProcessingProvision] = useState(false);
+    const [credentialsOpen, setCredentialsOpen] = useState(
+        Boolean(provisionedCredentials),
+    );
+    const [latestCredentials, setLatestCredentials] =
+        useState<ProvisionedCredentials | null>(provisionedCredentials);
+    const [copiedKey, setCopiedKey] = useState<string | null>(null);
+    const [managingOrg, setManagingOrg] = useState<AdminOrganizationRow | null>(
+        null,
+    );
+    const [processingSub, setProcessingSub] = useState(false);
+    const [resendingOrgId, setResendingOrgId] = useState<string | null>(null);
 
-    const form = useForm<ProvisionFormValues>({
+    useEffect(() => {
+        if (provisionedCredentials) {
+            setLatestCredentials(provisionedCredentials);
+            setCredentialsOpen(true);
+        }
+    }, [provisionedCredentials]);
+
+    const provisionForm = useForm<ProvisionFormValues>({
         resolver: zodResolver(provisionSchema),
         defaultValues: {
-            owner_email: '',
             organization_name: '',
+            owner_name: '',
+            owner_email: '',
+            trial_duration_days: '30',
         },
     });
 
-    const handleCopy = async (id: string, url: string) => {
+    const subscriptionForm = useForm<SubscriptionFormValues>({
+        resolver: zodResolver(subscriptionSchema),
+        defaultValues: {
+            plan_tier: 'free_trial',
+            subscription_status: 'pending_trial',
+            trial_ends_at: '',
+            subscription_ends_at: '',
+        },
+    });
+
+    const copyText = async (key: string, text: string) => {
         try {
-            await navigator.clipboard.writeText(url);
-            setCopiedId(id);
+            await navigator.clipboard.writeText(text);
+            setCopiedKey(key);
             window.setTimeout(() => {
-                setCopiedId((current) => (current === id ? null : current));
+                setCopiedKey((current) => (current === key ? null : current));
             }, 2000);
         } catch {
-            // Clipboard API may be unavailable in restricted contexts.
+            // Clipboard unavailable in restricted contexts.
         }
     };
 
-    const onSubmit = (values: ProvisionFormValues) => {
-        setProcessing(true);
+    const handleProvisionSubmit = (values: ProvisionFormValues) => {
+        setProcessingProvision(true);
 
-        router.post(storeOrganization.url(), values, {
-            preserveScroll: true,
-            onSuccess: () => {
-                form.reset();
-                setDialogOpen(false);
+        router.post(
+            storeOrganization.url(),
+            {
+                organization_name: values.organization_name,
+                owner_name: values.owner_name,
+                owner_email: values.owner_email,
+                trial_duration_days: Number(values.trial_duration_days),
             },
-            onError: (errors: Record<string, string>) => {
-                applyInertiaFormErrors(errors, form.setError);
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    provisionForm.reset();
+                    setProvisionOpen(false);
+                },
+                onError: (errors: Record<string, string>) => {
+                    applyInertiaFormErrors(errors, provisionForm.setError);
+                },
+                onFinish: () => setProcessingProvision(false),
             },
-            onFinish: () => setProcessing(false),
+        );
+    };
+
+    const openManageSubscription = (org: AdminOrganizationRow) => {
+        setManagingOrg(org);
+        subscriptionForm.reset({
+            plan_tier:
+                org.planTier === 'pilot' || org.planTier === 'standard'
+                    ? org.planTier
+                    : 'free_trial',
+            subscription_status:
+                org.subscriptionStatus === 'pending_trial' ||
+                org.subscriptionStatus === 'trialing' ||
+                org.subscriptionStatus === 'active' ||
+                org.subscriptionStatus === 'expired' ||
+                org.subscriptionStatus === 'suspended'
+                    ? org.subscriptionStatus
+                    : 'pending_trial',
+            trial_ends_at: org.trialEndsDate ?? '',
+            subscription_ends_at: org.subscriptionEndsDate ?? '',
         });
     };
+
+    const handleSubscriptionSubmit = (values: SubscriptionFormValues) => {
+        if (!managingOrg) {
+            return;
+        }
+
+        setProcessingSub(true);
+        router.patch(updateSubscription.url(managingOrg.id), values, {
+            preserveScroll: true,
+            onSuccess: () => setManagingOrg(null),
+            onError: (errors: Record<string, string>) => {
+                applyInertiaFormErrors(errors, subscriptionForm.setError);
+            },
+            onFinish: () => setProcessingSub(false),
+        });
+    };
+
+    const handleResendCredentials = (org: AdminOrganizationRow) => {
+        setResendingOrgId(org.id);
+        router.post(
+            resendCredentials.url(org.id),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setResendingOrgId(null),
+            },
+        );
+    };
+
+    const fullLoginMessage = latestCredentials
+        ? `Your Folix workspace "${latestCredentials.organizationName}" is ready!\n\nLogin URL: ${latestCredentials.loginUrl}\nEmail: ${latestCredentials.ownerEmail}\nTemporary Password: ${latestCredentials.temporaryPassword}\n\nYour ${latestCredentials.trialDurationDays}-day free trial starts when you click Start inside setup. Please change your password after signing in.`
+        : '';
 
     return (
         <>
@@ -151,16 +360,16 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                             </h1>
                         </div>
                         <p className="mt-0.5 text-sm text-muted-foreground">
-                            Provision new client workspaces and copy owner
-                            onboarding invite links.
+                            Provision client workspaces, issue temporary owner
+                            credentials, and manage trial/subscription access.
                         </p>
                     </div>
 
                     <Button
                         type="button"
                         onClick={() => {
-                            form.reset();
-                            setDialogOpen(true);
+                            provisionForm.reset();
+                            setProvisionOpen(true);
                         }}
                     >
                         <Plus aria-hidden="true" />
@@ -168,7 +377,7 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                     </Button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <Card className="py-4">
                         <CardContent className="px-5">
                             <p className="text-xs font-medium text-muted-foreground">
@@ -183,7 +392,18 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                     <Card className="py-4">
                         <CardContent className="px-5">
                             <p className="text-xs font-medium text-muted-foreground">
-                                Active (Onboarded)
+                                Trialing
+                            </p>
+                            <p className="mt-1 text-2xl font-semibold text-sky-600 tabular-nums dark:text-sky-400">
+                                {stats.trialing}
+                            </p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="py-4">
+                        <CardContent className="px-5">
+                            <p className="text-xs font-medium text-muted-foreground">
+                                Active (Paid / Pilot)
                             </p>
                             <p className="mt-1 text-2xl font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
                                 {stats.active}
@@ -194,10 +414,10 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                     <Card className="py-4">
                         <CardContent className="px-5">
                             <p className="text-xs font-medium text-muted-foreground">
-                                Pending Setup
+                                Pending / Expired
                             </p>
                             <p className="mt-1 text-2xl font-semibold text-amber-600 tabular-nums dark:text-amber-400">
-                                {stats.pendingSetup}
+                                {stats.pendingOrExpired}
                             </p>
                         </CardContent>
                     </Card>
@@ -212,8 +432,8 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                                     No organizations yet
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    Provision your first pilot workspace to
-                                    generate an owner invite link.
+                                    Provision your first client workspace to
+                                    generate owner credentials.
                                 </p>
                             </div>
                         ) : (
@@ -228,127 +448,173 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                                                 Preset
                                             </th>
                                             <th className="px-4 py-2.5">
-                                                Status
+                                                Setup
                                             </th>
                                             <th className="px-4 py-2.5">
-                                                Owner / Invite
+                                                Subscription
+                                            </th>
+                                            <th className="px-4 py-2.5">
+                                                Owner
                                             </th>
                                             <th className="px-4 py-2.5 text-right">
-                                                Invite Link
+                                                Actions
                                             </th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
-                                        {organizations.data.map((org) => (
-                                            <tr
-                                                key={org.id}
-                                                className="align-middle"
-                                            >
-                                                <td className="px-4 py-3">
-                                                    <div className="flex flex-col gap-0.5">
-                                                        <span className="font-medium text-foreground">
-                                                            {org.name}
-                                                        </span>
-                                                        <span className="text-xs text-muted-foreground">
-                                                            {org.slug}
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3 whitespace-nowrap">
-                                                    {org.presetKey ? (
-                                                        <Badge
-                                                            variant="outline"
-                                                            className="capitalize"
-                                                        >
-                                                            {org.presetKey}
-                                                        </Badge>
-                                                    ) : (
-                                                        <span className="text-xs text-muted-foreground">
-                                                            Not set
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 whitespace-nowrap">
-                                                    {org.isOnboarded ? (
-                                                        <Badge variant="success">
-                                                            Active
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant="warning">
-                                                            Pending Setup
-                                                        </Badge>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    {org.ownerEmails.length >
-                                                    0 ? (
-                                                        <span className="text-sm text-foreground">
-                                                            {org.ownerEmails.join(
-                                                                ', ',
-                                                            )}
-                                                        </span>
-                                                    ) : org.pendingInvite ? (
+                                        {organizations.data.map((org) => {
+                                            const badge =
+                                                subscriptionBadge(org);
+                                            const expirySubtitle =
+                                                org.effectiveStatus ===
+                                                    'trialing' &&
+                                                org.trialEndsDate
+                                                    ? `Ends ${org.trialEndsDate}`
+                                                    : org.subscriptionEndsDate
+                                                      ? `Ends ${org.subscriptionEndsDate}`
+                                                      : null;
+
+                                            return (
+                                                <tr
+                                                    key={org.id}
+                                                    className="align-middle"
+                                                >
+                                                    <td className="px-4 py-3">
                                                         <div className="flex flex-col gap-0.5">
-                                                            <span className="text-sm text-foreground">
-                                                                {
-                                                                    org
-                                                                        .pendingInvite
-                                                                        .email
-                                                                }
+                                                            <span className="font-medium text-foreground">
+                                                                {org.name}
                                                             </span>
                                                             <span className="text-xs text-muted-foreground">
-                                                                Pending
-                                                                acceptance
+                                                                {org.slug}
                                                             </span>
                                                         </div>
-                                                    ) : (
-                                                        <span className="text-xs text-muted-foreground">
-                                                            No owner assigned
-                                                        </span>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3 text-right whitespace-nowrap">
-                                                    {org.pendingInvite ? (
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() =>
-                                                                void handleCopy(
-                                                                    org.id,
-                                                                    org
-                                                                        .pendingInvite!
-                                                                        .url,
-                                                                )
-                                                            }
-                                                        >
-                                                            {copiedId ===
-                                                            org.id ? (
-                                                                <Check
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                            ) : (
-                                                                <Copy
-                                                                    aria-hidden="true"
-                                                                    className="size-3.5"
-                                                                />
-                                                            )}
-                                                            <span>
-                                                                {copiedId ===
-                                                                org.id
-                                                                    ? 'Copied'
-                                                                    : 'Copy Invite Link'}
+                                                    </td>
+                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                        {org.presetKey ? (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="capitalize"
+                                                            >
+                                                                {org.presetKey}
+                                                            </Badge>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                Not set
                                                             </span>
-                                                        </Button>
-                                                    ) : (
-                                                        <span className="text-xs text-muted-foreground">
-                                                            —
-                                                        </span>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                        {org.isOnboarded ? (
+                                                            <Badge variant="success">
+                                                                Onboarded
+                                                            </Badge>
+                                                        ) : (
+                                                            <Badge variant="warning">
+                                                                Pending Setup
+                                                            </Badge>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 whitespace-nowrap">
+                                                        <div className="flex flex-col items-start gap-1">
+                                                            <div className="flex items-center gap-1.5">
+                                                                <Badge
+                                                                    variant={
+                                                                        badge.variant
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        badge.label
+                                                                    }
+                                                                </Badge>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {planLabel(
+                                                                        org.planTier,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            {expirySubtitle && (
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    {
+                                                                        expirySubtitle
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        {org.owner ? (
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span className="font-medium text-foreground">
+                                                                    {
+                                                                        org
+                                                                            .owner
+                                                                            .name
+                                                                    }
+                                                                </span>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        org
+                                                                            .owner
+                                                                            .email
+                                                                    }
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-xs text-muted-foreground">
+                                                                No owner
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                        <DropdownMenu>
+                                                            <DropdownMenuTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="ghost"
+                                                                    aria-label={`Actions for ${org.name}`}
+                                                                >
+                                                                    {resendingOrgId ===
+                                                                    org.id ? (
+                                                                        <Loader2 className="size-4 animate-spin" />
+                                                                    ) : (
+                                                                        <MoreHorizontal className="size-4" />
+                                                                    )}
+                                                                </Button>
+                                                            </DropdownMenuTrigger>
+                                                            <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem
+                                                                    onClick={() =>
+                                                                        openManageSubscription(
+                                                                            org,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <SlidersHorizontal className="mr-2 size-4" />
+                                                                    Manage
+                                                                    Subscription
+                                                                </DropdownMenuItem>
+                                                                {org.canResendCredentials && (
+                                                                    <DropdownMenuItem
+                                                                        onClick={() =>
+                                                                            handleResendCredentials(
+                                                                                org,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <RefreshCw className="mr-2 size-4" />
+                                                                        Resend
+                                                                        Credentials
+                                                                    </DropdownMenuItem>
+                                                                )}
+                                                            </DropdownMenuContent>
+                                                        </DropdownMenu>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
@@ -401,25 +667,77 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                 </Card>
             </div>
 
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            {/* Provision Organization Dialog */}
+            <Dialog open={provisionOpen} onOpenChange={setProvisionOpen}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Provision New Organization</DialogTitle>
                         <DialogDescription>
-                            Create an unboarded workspace and generate a
-                            single-use owner invite link. They will complete{' '}
-                            <strong>/setup</strong> on first login.
+                            Create the workspace and owner account with a
+                            temporary password emailed to them. Their free trial
+                            starts when they click Start inside{' '}
+                            <strong>/setup</strong>.
                         </DialogDescription>
                     </DialogHeader>
 
-                    <Form {...form}>
+                    <Form {...provisionForm}>
                         <form
-                            onSubmit={form.handleSubmit(onSubmit)}
+                            onSubmit={provisionForm.handleSubmit(
+                                handleProvisionSubmit,
+                            )}
                             noValidate
                             className="space-y-4"
                         >
                             <FormField
-                                control={form.control}
+                                control={provisionForm.control}
+                                name="organization_name"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Organization Name
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                autoComplete="off"
+                                                placeholder="Smile Craft Dental Clinic"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={provisionForm.control}
+                                name="owner_name"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Owner Name (optional)
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Input
+                                                autoComplete="off"
+                                                placeholder="Dr. Maria Santos"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={provisionForm.control}
                                 name="owner_email"
                                 render={({ field }) => (
                                     <FormItem className="gap-1.5">
@@ -448,18 +766,377 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                             />
 
                             <FormField
-                                control={form.control}
-                                name="organization_name"
+                                control={provisionForm.control}
+                                name="trial_duration_days"
                                 render={({ field }) => (
                                     <FormItem className="gap-1.5">
                                         <FormLabel>
-                                            Organization Name (optional)
+                                            Free Trial Length (days)
                                         </FormLabel>
                                         <FormControl>
                                             <Input
-                                                type="text"
-                                                autoComplete="off"
-                                                placeholder="New Workspace"
+                                                type="number"
+                                                min={7}
+                                                max={365}
+                                                className="h-10 tabular-nums"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <DialogFooter className="gap-2 pt-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setProvisionOpen(false)}
+                                    disabled={processingProvision}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={processingProvision}
+                                >
+                                    {processingProvision && (
+                                        <Loader2
+                                            aria-hidden="true"
+                                            className="animate-spin"
+                                        />
+                                    )}
+                                    <span>
+                                        {processingProvision
+                                            ? 'Provisioning…'
+                                            : 'Create & Send Credentials'}
+                                    </span>
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+
+            {/* One-Time Owner Credentials Dialog */}
+            <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
+                <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                        <div className="flex items-center gap-2">
+                            <KeyRound className="size-5 text-primary" />
+                            <DialogTitle>Owner Credentials Created</DialogTitle>
+                        </div>
+                        <DialogDescription>
+                            These credentials were emailed to the owner for{' '}
+                            <strong>
+                                {latestCredentials?.organizationName}
+                            </strong>
+                            . Copy them now — this temporary password will not
+                            be shown again.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {latestCredentials && (
+                        <div className="space-y-3">
+                            <Alert>
+                                <AlertDescription className="text-xs">
+                                    The owner will be prompted to set a new
+                                    password and click{' '}
+                                    <strong>
+                                        Start{' '}
+                                        {latestCredentials.trialDurationDays}
+                                        -Day Free Trial
+                                    </strong>{' '}
+                                    when they sign in.
+                                </AlertDescription>
+                            </Alert>
+
+                            <div className="space-y-2 rounded-lg border bg-muted/30 p-3.5 text-sm">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">
+                                            Email
+                                        </p>
+                                        <p className="truncate font-medium text-foreground">
+                                            {latestCredentials.ownerEmail}
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            void copyText(
+                                                'email',
+                                                latestCredentials.ownerEmail,
+                                            )
+                                        }
+                                    >
+                                        {copiedKey === 'email' ? (
+                                            <Check className="size-3.5" />
+                                        ) : (
+                                            <Copy className="size-3.5" />
+                                        )}
+                                        <span>
+                                            {copiedKey === 'email'
+                                                ? 'Copied'
+                                                : 'Copy'}
+                                        </span>
+                                    </Button>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 border-t pt-2">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">
+                                            Temporary Password
+                                        </p>
+                                        <code className="font-mono text-sm font-semibold text-foreground">
+                                            {
+                                                latestCredentials.temporaryPassword
+                                            }
+                                        </code>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() =>
+                                            void copyText(
+                                                'password',
+                                                latestCredentials.temporaryPassword,
+                                            )
+                                        }
+                                    >
+                                        {copiedKey === 'password' ? (
+                                            <Check className="size-3.5" />
+                                        ) : (
+                                            <Copy className="size-3.5" />
+                                        )}
+                                        <span>
+                                            {copiedKey === 'password'
+                                                ? 'Copied'
+                                                : 'Copy'}
+                                        </span>
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <DialogFooter className="gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                                void copyText('message', fullLoginMessage)
+                            }
+                        >
+                            {copiedKey === 'message' ? (
+                                <Check className="size-3.5" />
+                            ) : (
+                                <Copy className="size-3.5" />
+                            )}
+                            <span>
+                                {copiedKey === 'message'
+                                    ? 'Message Copied'
+                                    : 'Copy Full Message'}
+                            </span>
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => setCredentialsOpen(false)}
+                        >
+                            Done
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Manage Subscription Dialog */}
+            <Dialog
+                open={managingOrg !== null}
+                onOpenChange={(open) => {
+                    if (!open && !processingSub) {
+                        setManagingOrg(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Manage Subscription</DialogTitle>
+                        <DialogDescription>
+                            Update plan tier, access status, or extend dates for{' '}
+                            <strong>{managingOrg?.name}</strong>.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <Form {...subscriptionForm}>
+                        <form
+                            onSubmit={subscriptionForm.handleSubmit(
+                                handleSubscriptionSubmit,
+                            )}
+                            noValidate
+                            className="space-y-4"
+                        >
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <FormField
+                                    control={subscriptionForm.control}
+                                    name="plan_tier"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Plan Tier</FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="free_trial">
+                                                        Free Trial
+                                                    </SelectItem>
+                                                    <SelectItem value="standard">
+                                                        Standard
+                                                    </SelectItem>
+                                                    <SelectItem value="pilot">
+                                                        Pilot
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={subscriptionForm.control}
+                                    name="subscription_status"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Status</FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="pending_trial">
+                                                        Pending Trial
+                                                    </SelectItem>
+                                                    <SelectItem value="trialing">
+                                                        Trialing
+                                                    </SelectItem>
+                                                    <SelectItem value="active">
+                                                        Active
+                                                    </SelectItem>
+                                                    <SelectItem value="expired">
+                                                        Expired
+                                                    </SelectItem>
+                                                    <SelectItem value="suspended">
+                                                        Suspended
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+
+                            <FormField
+                                control={subscriptionForm.control}
+                                name="trial_ends_at"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <FormLabel>
+                                                Trial Ends (optional)
+                                            </FormLabel>
+                                            <div className="flex gap-1">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-6 px-2 text-xs"
+                                                    onClick={() =>
+                                                        field.onChange(
+                                                            addDaysToDateString(
+                                                                field.value,
+                                                                14,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    +14d
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-6 px-2 text-xs"
+                                                    onClick={() =>
+                                                        field.onChange(
+                                                            addDaysToDateString(
+                                                                field.value,
+                                                                30,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    +30d
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <FormControl>
+                                            <Input
+                                                type="date"
+                                                className="h-10"
+                                                {...field}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            <FormField
+                                control={subscriptionForm.control}
+                                name="subscription_ends_at"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <FormLabel>
+                                                Subscription Ends (optional)
+                                            </FormLabel>
+                                            <div className="flex gap-1">
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-6 px-2 text-xs"
+                                                    onClick={() =>
+                                                        field.onChange(
+                                                            addDaysToDateString(
+                                                                field.value,
+                                                                30,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    +30d
+                                                </Button>
+                                            </div>
+                                        </div>
+                                        <FormControl>
+                                            <Input
+                                                type="date"
                                                 className="h-10"
                                                 {...field}
                                             />
@@ -473,23 +1150,19 @@ export default function AdminIndex({ organizations, stats }: AdminIndexProps) {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    onClick={() => setDialogOpen(false)}
-                                    disabled={processing}
+                                    onClick={() => setManagingOrg(null)}
+                                    disabled={processingSub}
                                 >
                                     Cancel
                                 </Button>
-                                <Button type="submit" disabled={processing}>
-                                    {processing && (
+                                <Button type="submit" disabled={processingSub}>
+                                    {processingSub && (
                                         <Loader2
                                             aria-hidden="true"
                                             className="animate-spin"
                                         />
                                     )}
-                                    <span>
-                                        {processing
-                                            ? 'Provisioning…'
-                                            : 'Create & Generate Invite'}
-                                    </span>
+                                    <span>Save Subscription</span>
                                 </Button>
                             </DialogFooter>
                         </form>

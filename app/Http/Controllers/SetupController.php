@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Enums\WorkspacePermission;
+use App\Models\Organization;
 use App\Models\User;
 use App\Services\OrganizationOnboardingService;
+use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,15 +31,22 @@ class SetupController extends Controller
             && $actor->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization);
 
         $metadata = is_array($organization->metadata) ? $organization->metadata : [];
+        $needsTrialStart = $organization->subscription_status === Organization::SUBSCRIPTION_PENDING_TRIAL
+            || $organization->trial_started_at === null;
 
         return Inertia::render('setup/index', [
             'canManage' => $canManage,
+            'needsTrialStart' => $needsTrialStart && $organization->subscription_status !== Organization::SUBSCRIPTION_ACTIVE,
+            'mustChangePassword' => $actor instanceof User && (bool) $actor->must_change_password,
             'organization' => [
                 'id' => $organization->id,
                 'name' => $organization->name,
                 'timezone' => $organization->timezone ?: 'Asia/Manila',
                 'phone' => is_string($metadata['phone'] ?? null) ? $metadata['phone'] : '',
                 'presetKey' => WorkspaceOrganization::presetKeyFor($organization) ?? OrganizationOnboardingService::PRESET_DENTAL,
+                'trialDurationDays' => $organization->trial_duration_days,
+                'subscriptionStatus' => $organization->effectiveSubscriptionStatus(),
+                'trialEndsAt' => $organization->trial_ends_at?->toIso8601String(),
             ],
             'presets' => OrganizationOnboardingService::availablePresets(),
             'timezones' => [
@@ -46,6 +57,50 @@ class SetupController extends Controller
                 'UTC',
             ],
         ]);
+    }
+
+    public function startTrial(Request $request, WorkspaceOrganization $workspace): RedirectResponse
+    {
+        $organization = $workspace->requireModel();
+
+        $actor = $request->user();
+        abort_unless(
+            $actor instanceof User && $actor->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
+            403,
+        );
+
+        if ($organization->trial_started_at !== null || $organization->subscription_status === Organization::SUBSCRIPTION_ACTIVE) {
+            return back();
+        }
+
+        $trialDays = max(1, (int) ($organization->trial_duration_days ?: 30));
+        $startedAt = now();
+        $endsAt = $startedAt->copy()->addDays($trialDays);
+
+        $organization->forceFill([
+            'subscription_status' => Organization::SUBSCRIPTION_TRIALING,
+            'trial_started_at' => $startedAt,
+            'trial_ends_at' => $endsAt,
+        ])->save();
+
+        AuditLog::record(
+            'organization',
+            'trial_started',
+            "Started {$trialDays}-day free trial for {$organization->name}.",
+            $organization,
+            [
+                'trial_duration_days' => $trialDays,
+                'trial_ends_at' => $endsAt->toIso8601String(),
+            ],
+            causer: $actor,
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Your {$trialDays}-day free trial has started!",
+        ]);
+
+        return back();
     }
 
     public function store(
@@ -65,14 +120,27 @@ class SetupController extends Controller
             403,
         );
 
-        $validated = $request->validate([
+        $rules = [
             'preset' => ['required', 'string', Rule::in(OrganizationOnboardingService::PRESET_KEYS)],
             'name' => ['required', 'string', 'max:255'],
             'timezone' => ['required', 'string', 'timezone'],
             'phone' => ['nullable', 'string', 'max:40'],
             'seed_catalog' => ['required', 'boolean'],
             'create_intake_form' => ['required', 'boolean'],
-        ]);
+        ];
+
+        if ($actor->must_change_password) {
+            $rules['new_password'] = ['required', 'string', 'confirmed', Password::defaults()];
+        }
+
+        $validated = $request->validate($rules);
+
+        if ($actor->must_change_password) {
+            $actor->forceFill([
+                'password' => Hash::make((string) $validated['new_password']),
+                'must_change_password' => false,
+            ])->save();
+        }
 
         $onboarding->complete($organization, [
             'preset' => (string) $validated['preset'],

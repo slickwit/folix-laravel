@@ -17,7 +17,10 @@ import {
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { store as storeSetup } from '@/actions/App/Http/Controllers/SetupController';
+import {
+    startTrial as startSetupTrial,
+    store as storeSetup,
+} from '@/actions/App/Http/Controllers/SetupController';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -61,12 +64,17 @@ type PresetOption = {
 
 type SetupPageProps = {
     canManage: boolean;
+    needsTrialStart: boolean;
+    mustChangePassword: boolean;
     organization: {
         id: string;
         name: string;
         timezone: string;
         phone: string;
         presetKey: string;
+        trialDurationDays: number;
+        subscriptionStatus: string;
+        trialEndsAt: string | null;
     };
     presets: PresetOption[];
     timezones: string[];
@@ -81,6 +89,8 @@ const setupSchema = z.object({
         .max(255, 'Organization name must not exceed 255 characters.'),
     timezone: z.string().min(1, 'Select a timezone.'),
     phone: z.string().max(40),
+    new_password: z.string(),
+    new_password_confirmation: z.string(),
     seed_catalog: z.boolean(),
     create_intake_form: z.boolean(),
 });
@@ -96,12 +106,15 @@ const PRESET_ICONS: Record<string, typeof Building2> = {
 
 export default function SetupIndex({
     canManage,
+    needsTrialStart,
+    mustChangePassword,
     organization,
     presets,
     timezones,
 }: SetupPageProps) {
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [processing, setProcessing] = useState(false);
+    const [startingTrial, setStartingTrial] = useState(false);
 
     const form = useForm<SetupFormValues>({
         resolver: zodResolver(setupSchema),
@@ -110,10 +123,24 @@ export default function SetupIndex({
             name: organization.name,
             timezone: organization.timezone || 'Asia/Manila',
             phone: formatPhPhoneDisplay(organization.phone),
+            new_password: '',
+            new_password_confirmation: '',
             seed_catalog: true,
             create_intake_form: true,
         },
     });
+
+    const handleStartTrial = () => {
+        setStartingTrial(true);
+        router.post(
+            startSetupTrial.url(),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setStartingTrial(false),
+            },
+        );
+    };
 
     const selectedPresetKey = useWatch({
         control: form.control,
@@ -137,6 +164,25 @@ export default function SetupIndex({
     };
 
     const onSubmit = (values: SetupFormValues) => {
+        if (mustChangePassword) {
+            if (values.new_password.length < 8) {
+                form.setError('new_password', {
+                    type: 'manual',
+                    message: 'New password must be at least 8 characters.',
+                });
+                setStep(3);
+                return;
+            }
+            if (values.new_password !== values.new_password_confirmation) {
+                form.setError('new_password_confirmation', {
+                    type: 'manual',
+                    message: 'Passwords do not match.',
+                });
+                setStep(3);
+                return;
+            }
+        }
+
         setProcessing(true);
 
         router.post(storeSetup.url(), values, {
@@ -147,6 +193,11 @@ export default function SetupIndex({
                     setStep(1);
                 } else if (errors.name || errors.timezone || errors.phone) {
                     setStep(2);
+                } else if (
+                    errors.new_password ||
+                    errors.new_password_confirmation
+                ) {
+                    setStep(3);
                 }
             },
             onFinish: () => setProcessing(false),
@@ -193,6 +244,77 @@ export default function SetupIndex({
                                     before accessing the workspace.
                                 </CardDescription>
                             </CardHeader>
+                        </Card>
+                    ) : needsTrialStart ? (
+                        <Card className="mx-auto w-full max-w-xl text-center">
+                            <CardHeader className="items-center space-y-2">
+                                <Badge
+                                    variant="success"
+                                    className="tabular-nums"
+                                >
+                                    {organization.trialDurationDays}-Day Free
+                                    Trial
+                                </Badge>
+                                <CardTitle className="text-2xl">
+                                    Welcome to Folix
+                                </CardTitle>
+                                <CardDescription className="max-w-md">
+                                    Your workspace{' '}
+                                    <strong className="text-foreground">
+                                        {organization.name}
+                                    </strong>{' '}
+                                    is ready to configure. Start your{' '}
+                                    {organization.trialDurationDays}-day free
+                                    trial to unlock the setup wizard and begin
+                                    onboarding clients.
+                                </CardDescription>
+                            </CardHeader>
+
+                            <CardContent>
+                                <ul className="mx-auto max-w-sm space-y-2 rounded-xl border bg-muted/30 p-4 text-left text-xs text-muted-foreground">
+                                    <li className="flex items-center gap-2">
+                                        <Check className="size-3.5 shrink-0 text-primary" />
+                                        <span>
+                                            Digital QR intake &amp; signed RA
+                                            10173 consent forms
+                                        </span>
+                                    </li>
+                                    <li className="flex items-center gap-2">
+                                        <Check className="size-3.5 shrink-0 text-primary" />
+                                        <span>
+                                            Client directory, appointments &amp;
+                                            follow-up queues
+                                        </span>
+                                    </li>
+                                    <li className="flex items-center gap-2">
+                                        <Check className="size-3.5 shrink-0 text-primary" />
+                                        <span>
+                                            Service catalog, payment ledger
+                                            &amp; printable summaries
+                                        </span>
+                                    </li>
+                                </ul>
+                            </CardContent>
+
+                            <CardFooter className="justify-center">
+                                <Button
+                                    type="button"
+                                    size="lg"
+                                    disabled={startingTrial}
+                                    onClick={handleStartTrial}
+                                >
+                                    {startingTrial && (
+                                        <Loader2
+                                            aria-hidden="true"
+                                            className="animate-spin"
+                                        />
+                                    )}
+                                    <span>
+                                        Start {organization.trialDurationDays}
+                                        -Day Free Trial
+                                    </span>
+                                </Button>
+                            </CardFooter>
                         </Card>
                     ) : (
                         <>
@@ -640,6 +762,91 @@ export default function SetupIndex({
                                                         </label>
                                                     )}
                                                 />
+
+                                                {mustChangePassword && (
+                                                    <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                                                        <div>
+                                                            <p className="text-sm font-medium text-foreground">
+                                                                Set your new
+                                                                password
+                                                            </p>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                Replace your
+                                                                temporary login
+                                                                password before
+                                                                entering the
+                                                                workspace.
+                                                            </p>
+                                                        </div>
+                                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                            <FormField
+                                                                control={
+                                                                    form.control
+                                                                }
+                                                                name="new_password"
+                                                                render={({
+                                                                    field,
+                                                                }) => (
+                                                                    <FormItem className="gap-1.5">
+                                                                        <FormLabel>
+                                                                            New
+                                                                            Password
+                                                                            <span
+                                                                                aria-hidden="true"
+                                                                                className="text-destructive"
+                                                                            >
+                                                                                *
+                                                                            </span>
+                                                                        </FormLabel>
+                                                                        <FormControl>
+                                                                            <Input
+                                                                                type="password"
+                                                                                autoComplete="new-password"
+                                                                                placeholder="Min. 8 characters"
+                                                                                className="h-10"
+                                                                                {...field}
+                                                                            />
+                                                                        </FormControl>
+                                                                        <FormMessage />
+                                                                    </FormItem>
+                                                                )}
+                                                            />
+
+                                                            <FormField
+                                                                control={
+                                                                    form.control
+                                                                }
+                                                                name="new_password_confirmation"
+                                                                render={({
+                                                                    field,
+                                                                }) => (
+                                                                    <FormItem className="gap-1.5">
+                                                                        <FormLabel>
+                                                                            Confirm
+                                                                            Password
+                                                                            <span
+                                                                                aria-hidden="true"
+                                                                                className="text-destructive"
+                                                                            >
+                                                                                *
+                                                                            </span>
+                                                                        </FormLabel>
+                                                                        <FormControl>
+                                                                            <Input
+                                                                                type="password"
+                                                                                autoComplete="new-password"
+                                                                                placeholder="Repeat password"
+                                                                                className="h-10"
+                                                                                {...field}
+                                                                            />
+                                                                        </FormControl>
+                                                                        <FormMessage />
+                                                                    </FormItem>
+                                                                )}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </CardContent>
 
                                             <CardFooter className="justify-between">

@@ -27,7 +27,10 @@ class PublicIntakeController extends Controller
         $organization = Organization::query()->findOrFail($intakeForm->organization_id);
         $publishedVersion = $intakeForm->publishedVersion()->first();
         $isExpired = $intakeForm->expires_at !== null && ! $intakeForm->expires_at->isFuture();
-        $isOpen = $intakeForm->isAcceptingSubmissions() && $publishedVersion instanceof IntakeFormVersion;
+        $subscriptionInactive = ! $organization->hasActiveAccess();
+        $isOpen = ! $subscriptionInactive
+            && $intakeForm->isAcceptingSubmissions()
+            && $publishedVersion instanceof IntakeFormVersion;
 
         $checkedIn = $request->session()->get(self::CHECKED_IN_FLASH_KEY);
 
@@ -37,7 +40,9 @@ class PublicIntakeController extends Controller
                 'name' => $intakeForm->name,
                 'publicToken' => $intakeForm->public_token,
                 'isOpen' => $isOpen,
-                'unavailableReason' => $isOpen ? null : ($isExpired ? 'expired' : 'closed'),
+                'unavailableReason' => $isOpen
+                    ? null
+                    : ($subscriptionInactive ? 'subscription_inactive' : ($isExpired ? 'expired' : 'closed')),
             ],
             'version' => $isOpen
                 ? $this->serializeVersion($publishedVersion)
@@ -53,6 +58,12 @@ class PublicIntakeController extends Controller
 
     public function store(SubmitPublicIntakeRequest $request, IntakeForm $intakeForm): RedirectResponse
     {
+        $organization = Organization::query()->findOrFail($intakeForm->organization_id);
+
+        if (! $organization->hasActiveAccess()) {
+            abort(403, 'This form is temporarily unavailable.');
+        }
+
         $version = $request->formVersion();
         $answers = $request->validatedAnswers();
         $consented = (bool) $request->boolean('consented');

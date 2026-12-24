@@ -24,6 +24,9 @@ class OrganizationFactory extends Factory
             'timezone' => 'Asia/Manila',
             'default_currency' => 'PHP',
             'onboarding_completed_at' => now(),
+            'plan_tier' => Organization::PLAN_PILOT,
+            'subscription_status' => Organization::SUBSCRIPTION_ACTIVE,
+            'trial_duration_days' => 30,
             'metadata' => null,
         ];
     }
@@ -32,6 +35,11 @@ class OrganizationFactory extends Factory
     {
         return $this->state(fn (array $attributes): array => [
             'onboarding_completed_at' => null,
+            'plan_tier' => Organization::PLAN_FREE_TRIAL,
+            'subscription_status' => Organization::SUBSCRIPTION_PENDING_TRIAL,
+            'trial_duration_days' => 30,
+            'trial_started_at' => null,
+            'trial_ends_at' => null,
         ]);
     }
 

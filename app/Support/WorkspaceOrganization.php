@@ -192,6 +192,14 @@ final class WorkspaceOrganization
                 'todayAppointments' => $todayAppointments,
                 'pendingReceivables' => $pendingReceivables,
             ],
+            'subscription' => [
+                'status' => $organization->effectiveSubscriptionStatus(),
+                'planTier' => $organization->plan_tier,
+                'trialDaysRemaining' => $organization->trialDaysRemaining(),
+                'endsAt' => ($organization->subscription_status === Organization::SUBSCRIPTION_TRIALING
+                    ? $organization->trial_ends_at
+                    : $organization->subscription_ends_at)?->toIso8601String(),
+            ],
             'labels' => self::labelsFor($organization),
             'paymentMethods' => self::paymentMethodsFor($organization),
             'verticalConfig' => $presetKey === DentalPreset::KEY ? [
