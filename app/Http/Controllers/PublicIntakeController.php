@@ -7,6 +7,7 @@ use App\Models\IntakeForm;
 use App\Models\IntakeFormVersion;
 use App\Models\IntakeSubmission;
 use App\Models\Organization;
+use App\Services\ScheduledAlertDispatchService;
 use App\Support\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -133,9 +134,11 @@ class PublicIntakeController extends Controller
             throw $exception;
         }
 
+        $respondentName = $this->resolveRespondentName($version, $answers, $submission->signer_name);
+
         $request->session()->flash(self::CHECKED_IN_FLASH_KEY, [
             'publicToken' => $intakeForm->public_token,
-            'respondentName' => $this->resolveRespondentName($version, $answers, $submission->signer_name),
+            'respondentName' => $respondentName,
             'submittedAt' => $submission->submitted_at->toIso8601String(),
         ]);
 
@@ -152,6 +155,17 @@ class PublicIntakeController extends Controller
             ],
             anonymous: true,
         );
+
+        try {
+            app(ScheduledAlertDispatchService::class)->notifyIntakeSubmitted(
+                $organization,
+                $intakeForm,
+                $submission,
+                $respondentName,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return to_route('intake.show', ['intakeForm' => $intakeForm->public_token]);
     }

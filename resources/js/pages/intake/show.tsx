@@ -138,12 +138,28 @@ function defaultPlaceholder(field: IntakeField): string | undefined {
         return field.placeholder;
     }
 
+    if (field.maps_to === 'client.display_name') {
+        return 'Enter your full name…';
+    }
+
     if (field.type === 'tel') {
         return '+63 917 000 0000…';
     }
 
     if (field.type === 'email') {
         return 'name@example.com…';
+    }
+
+    if (field.type === 'number') {
+        return 'Enter a number…';
+    }
+
+    if (field.type === 'textarea') {
+        return `Enter ${field.label.toLowerCase()}…`;
+    }
+
+    if (field.type === 'text') {
+        return `Enter ${field.label.toLowerCase()}…`;
     }
 
     return undefined;

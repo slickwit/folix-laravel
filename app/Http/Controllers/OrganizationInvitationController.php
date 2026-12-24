@@ -7,6 +7,7 @@ use App\Http\Middleware\ResolveWorkspaceOrganization;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Services\ScheduledAlertDispatchService;
 use App\Support\AuditLog;
 use App\Support\OrganizationContext;
 use App\Support\RolePermissionSync;
@@ -174,6 +175,16 @@ class OrganizationInvitationController extends Controller
                 causer: $result['user'],
             );
         });
+
+        try {
+            app(ScheduledAlertDispatchService::class)->notifyTeamInviteAccepted(
+                $result['organization'],
+                $result['invitation'],
+                $result['user'],
+            );
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         if ($result['isNewUser']) {
             Auth::login($result['user']);
