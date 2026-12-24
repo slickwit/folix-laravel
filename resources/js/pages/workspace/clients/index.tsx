@@ -10,11 +10,9 @@ import {
     Link2,
     Plus,
     QrCode,
-    Search,
     UserPlus,
-    X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     destroy as restoreClient,
     store as archiveClient,
@@ -47,7 +45,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';

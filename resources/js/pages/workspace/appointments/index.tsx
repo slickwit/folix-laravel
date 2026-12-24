@@ -12,12 +12,10 @@ import {
     Phone,
     Play,
     Plus,
-    Search,
     Stethoscope,
     UserCheck,
     UserPlus,
     UserX,
-    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -61,7 +59,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -497,11 +494,6 @@ export default function AppointmentsIndex({
             },
         );
     };
-
-    const hasActiveFilters =
-        filters.status !== 'all' ||
-        filters.booking_type !== 'all' ||
-        filters.search !== '';
 
     return (
         <>

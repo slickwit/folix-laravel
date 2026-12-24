@@ -2,6 +2,7 @@ import type { Auth } from '@/types/auth';
 import type { WorkspaceOrganizationProp } from '@/types/workspace';
 
 declare module 'react' {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     interface InputHTMLAttributes<T> {
         passwordrules?: string;
     }

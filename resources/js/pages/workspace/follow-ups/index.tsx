@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { CalendarClock, Check, Loader2, Phone, Search, X } from 'lucide-react';
+import { CalendarClock, Check, Loader2, Phone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as clientsIndex,

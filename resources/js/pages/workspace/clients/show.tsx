@@ -74,7 +74,6 @@ import type {
     ClientAttachmentItem,
     ClientDetail,
     IntakeSubmissionItem,
-    LinkableClient,
     MetadataMap,
     PaymentItem,
     PaymentServiceRecordOption,

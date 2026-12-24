@@ -7,9 +7,7 @@ import {
     Plus,
     Printer,
     RefreshCw,
-    Search,
     Wallet,
-    X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -35,7 +33,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Select,
     SelectContent,
@@ -276,48 +273,6 @@ export default function PaymentsIndex({
         return query;
     };
 
-    const applyFilters = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-
-        const query: Record<string, string | number> = {};
-        if (dateFromInput !== '' || dateToInput !== '') {
-            query.preset = 'custom';
-            if (dateFromInput !== '') {
-                query.date_from = dateFromInput;
-            }
-            if (dateToInput !== '') {
-                query.date_to = dateToInput;
-            }
-        } else {
-            query.preset = 'all_time';
-        }
-        if (statusInput !== 'all') {
-            query.status = statusInput;
-        }
-        if (methodInput !== 'all') {
-            query.method = methodInput;
-        }
-        if (searchInput.trim() !== '') {
-            query.search = searchInput.trim();
-        }
-        const nextPerPage = filters.perPage ?? 10;
-        if (nextPerPage !== 10) {
-            query.per_page = nextPerPage;
-        }
-
-        router.get(
-            paymentsIndex.url({ query }),
-            {},
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-                onStart: () => setIsFetching(true),
-                onFinish: () => setIsFetching(false),
-            },
-        );
-    };
-
     const [isFetching, setIsFetching] = useState(false);
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const paymentIds = payments.data.map((p) => p.id);
@@ -491,12 +446,6 @@ export default function PaymentsIndex({
                           : {}),
                   },
         });
-
-    const hasActiveFilters =
-        filters.preset !== 'all_time' ||
-        filters.status !== 'all' ||
-        filters.method !== 'all' ||
-        filters.search !== '';
 
     return (
         <>

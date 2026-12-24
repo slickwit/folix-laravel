@@ -1,13 +1,5 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import {
-    Building2,
-    CheckCheck,
-    Clock,
-    Loader2,
-    Pencil,
-    Search,
-    X,
-} from 'lucide-react';
+import { Building2, Clock, Loader2, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
@@ -326,12 +318,6 @@ export default function ReceivablesIndex({
                       search: filters.search,
                   }),
         });
-
-    const hasActiveFilters =
-        filters.status !== 'pending' ||
-        filters.payer !== 'all' ||
-        filters.aging !== 'all' ||
-        filters.search !== '';
 
     const toggleSelectAll = () => {
         if (allPendingSelected) {

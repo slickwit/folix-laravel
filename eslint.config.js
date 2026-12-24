@@ -23,7 +23,8 @@ export default tseslint.config(
         },
         rules: {
             ...reactHooks.configs.recommended.rules,
-            'react-hooks/set-state-in-effect': 'warn',
+            // Inertia prop-sync effects intentionally reset local UI state when server props change.
+            'react-hooks/set-state-in-effect': 'off',
             'react-hooks/immutability': 'warn',
             'react-hooks/preserve-manual-memoization': 'warn',
             '@typescript-eslint/no-unused-vars': [

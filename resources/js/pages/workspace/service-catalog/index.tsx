@@ -5,9 +5,7 @@ import {
     Loader2,
     Pencil,
     Plus,
-    Search,
     Tags,
-    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -294,9 +292,6 @@ export default function ServiceCatalogIndex({
         { key: 'archived', label: 'Archived', count: counts.archived },
         { key: 'all', label: 'All', count: counts.all },
     ];
-
-    const hasActiveSearchOrCategory =
-        filters.search !== '' || filters.category !== 'all';
 
     return (
         <>

@@ -6,8 +6,6 @@ import {
     Link2,
     Printer,
     QrCode,
-    Search,
-    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -31,7 +29,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
@@ -287,11 +284,6 @@ export default function CheckInsIndex({
         { key: 'unlinked', label: 'Needs Link', count: counts.unlinked },
         { key: 'linked', label: 'Linked', count: counts.linked },
     ];
-
-    const hasActiveSearchOrDates =
-        filters.search !== '' ||
-        filters.date_from !== '' ||
-        filters.date_to !== '';
 
     return (
         <>

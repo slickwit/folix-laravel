@@ -478,9 +478,11 @@ export function GlobalCommandPalette() {
         }
     };
 
-    let runningIndex = -1;
-
-    const renderGroup = (heading: string, items: CommandItem[]) => {
+    const renderGroup = (
+        heading: string,
+        items: CommandItem[],
+        offset: number,
+    ) => {
         if (items.length === 0) {
             return null;
         }
@@ -491,9 +493,8 @@ export function GlobalCommandPalette() {
                     {heading}
                 </p>
                 <div className="mt-0.5 space-y-0.5">
-                    {items.map((item) => {
-                        runningIndex += 1;
-                        const currentIdx = runningIndex;
+                    {items.map((item, idx) => {
+                        const currentIdx = offset + idx;
                         const isActive = currentIdx === activeIndex;
                         const Icon = item.icon;
 
@@ -598,9 +599,17 @@ export function GlobalCommandPalette() {
                         </p>
                     ) : (
                         <>
-                            {renderGroup(labels.clients, clientItems)}
-                            {renderGroup('Quick Actions', actionItems)}
-                            {renderGroup('Pages & Navigation', pageItems)}
+                            {renderGroup(labels.clients, clientItems, 0)}
+                            {renderGroup(
+                                'Quick Actions',
+                                actionItems,
+                                clientItems.length,
+                            )}
+                            {renderGroup(
+                                'Pages & Navigation',
+                                pageItems,
+                                clientItems.length + actionItems.length,
+                            )}
                         </>
                     )}
                 </div>

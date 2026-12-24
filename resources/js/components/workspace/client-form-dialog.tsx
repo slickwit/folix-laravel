@@ -149,7 +149,15 @@ export function ClientFormDialog({
             appointment_id: '',
             stay_on_check_ins: stayOnCheckIns,
         });
-    }, [open, client, fromSubmission, stayOnCheckIns, clearErrors, setData]);
+    }, [
+        open,
+        client,
+        fromSubmission,
+        todaysUnlinkedAppointments,
+        stayOnCheckIns,
+        clearErrors,
+        setData,
+    ]);
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();

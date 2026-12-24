@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { FileText, Phone, Printer, Search, X } from 'lucide-react';
+import { FileText, Phone, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as clientsIndex,
@@ -25,7 +25,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
@@ -279,11 +278,6 @@ export default function ServiceRecordsIndex({
         },
         { key: 'none', label: 'None', count: counts.none },
     ];
-
-    const hasActiveSearchOrDates =
-        filters.search !== '' ||
-        filters.date_from !== '' ||
-        filters.date_to !== '';
 
     return (
         <>
