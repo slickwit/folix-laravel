@@ -387,7 +387,10 @@ export default function ServiceCatalogIndex({
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                        <h1
+                            data-tour="service-catalog-header"
+                            className="text-2xl font-semibold tracking-tight text-foreground"
+                        >
                             Service Catalog
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">

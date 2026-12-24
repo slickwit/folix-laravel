@@ -17,6 +17,7 @@ import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -171,10 +172,14 @@ export function WorkflowChecklistCard({
                     <Button
                         type="button"
                         size="sm"
-                        onClick={() => startTour(0)}
+                        onClick={() => startTour('receive-client')}
                     >
                         <Compass aria-hidden="true" />
                         <span>Start Walkthrough</span>
+                    </Button>
+
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={workflowsIndex()}>All Workflows</Link>
                     </Button>
 
                     <Button

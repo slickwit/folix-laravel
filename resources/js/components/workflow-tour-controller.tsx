@@ -2,23 +2,10 @@ import { router, usePage } from '@inertiajs/react';
 import { driver, type Driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
 import { useEffect, useMemo, useRef } from 'react';
-import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
-import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
-import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
-import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
-import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import { toast } from 'sonner';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { getWorkflowTourById } from '@/lib/workflow-tours';
 import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
-
-type WorkflowTourStep = {
-    key: string;
-    href: string;
-    pathname: string;
-    selector: string;
-    title: string;
-    body: string;
-    allowed: boolean;
-};
 
 const EXCLUDED_PATH_PREFIXES = [
     '/setup',
@@ -39,10 +26,12 @@ function extractPathname(url: string): string {
 
 export function WorkflowTourController() {
     const page = usePage();
-    const { organization, labels, permissions } = useWorkspaceOrganization();
+    const { organization, labels } = useWorkspaceOrganization();
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
     const tourActive = useWorkflowTourStore((state) => state.tourActive);
     const tourStepIndex = useWorkflowTourStore((state) => state.tourStepIndex);
     const setTourStep = useWorkflowTourStore((state) => state.setTourStep);
+    const completeTour = useWorkflowTourStore((state) => state.completeTour);
     const stopTour = useWorkflowTourStore((state) => state.stopTour);
 
     const driverRef = useRef<Driver | null>(null);
@@ -55,64 +44,21 @@ export function WorkflowTourController() {
             currentPathname.startsWith(`${prefix}/`),
     );
 
-    const permittedSteps = useMemo<WorkflowTourStep[]>(() => {
-        const clientLower = labels.client.toLowerCase();
-        const providerLower = (labels.provider ?? 'Provider').toLowerCase();
+    const role: 'owner' | 'staff' =
+        organization?.currentRole === 'owner' ? 'owner' : 'staff';
 
-        const rawSteps: WorkflowTourStep[] = [
-            {
-                key: 'intake-queue',
-                href: checkInsIndex.url(),
-                pathname: extractPathname(checkInsIndex.url()),
-                selector: '[data-tour="intake-qr-button"]',
-                title: 'Intake Queue',
-                body: 'Share your Intake QR or copy the link so walk-ins sign their intake & consent form from their phone or desk tablet.',
-                allowed: Boolean(organization && permissions.manageClients),
-            },
-            {
-                key: 'appointments',
-                href: appointmentsIndex.url(),
-                pathname: extractPathname(appointmentsIndex.url()),
-                selector: '[data-tour="new-appointment-button"]',
-                title: 'Appointments',
-                body: `Schedule bookings or add walk-ins here. Click Check In when they arrive, then Link ${labels.client} to match their intake form in one step.`,
-                allowed: Boolean(
-                    organization && permissions.manageAppointments,
-                ),
-            },
-            {
-                key: 'clients',
-                href: clientsIndex.url(),
-                pathname: extractPathname(clientsIndex.url()),
-                selector: '[data-tour="clients-page-header"]',
-                title: labels.clients,
-                body: `Open a ${clientLower}'s profile to check signed consent alerts, visit history, notes, attachments, and remaining balances.`,
-                allowed: Boolean(organization && permissions.manageClients),
-            },
-            {
-                key: 'service-records',
-                href: serviceRecordsIndex.url(),
-                pathname: extractPathname(serviceRecordsIndex.url()),
-                selector: '[data-tour="service-records-page-header"]',
-                title: labels.serviceRecords,
-                body: `Log completed visits from a ${clientLower}'s profile or straight from an appointment to track ${providerLower}, billed fee, and follow-up dates.`,
-                allowed: Boolean(
-                    organization && permissions.manageServiceRecords,
-                ),
-            },
-            {
-                key: 'payments',
-                href: paymentsIndex.url(),
-                pathname: extractPathname(paymentsIndex.url()),
-                selector: '[data-tour="payments-page-header"]',
-                title: 'Payment Ledger',
-                body: 'Record Cash, GCash, or HMO payments here. Pending entries stay editable; confirmed payments lock safely into your ledger.',
-                allowed: Boolean(organization && permissions.managePayments),
-            },
-        ];
+    const activeTour = useMemo(() => {
+        if (!organization || !tourActive) {
+            return null;
+        }
 
-        return rawSteps.filter((step) => step.allowed);
-    }, [organization, labels, permissions]);
+        return getWorkflowTourById(activeTourId ?? 'receive-client', {
+            role,
+            acceptsThirdPartyPayers:
+                organization.acceptsThirdPartyPayers !== false,
+            labels,
+        });
+    }, [organization, tourActive, activeTourId, role, labels]);
 
     useEffect(() => {
         const destroyActiveDriver = () => {
@@ -122,23 +68,20 @@ export function WorkflowTourController() {
             }
         };
 
-        if (
-            !tourActive ||
-            !organization ||
-            isExcludedRoute ||
-            permittedSteps.length === 0
-        ) {
+        if (!tourActive || !organization || isExcludedRoute || !activeTour) {
             navigatingRef.current = null;
             destroyActiveDriver();
 
-            if (tourActive && (!organization || permittedSteps.length === 0)) {
+            if (tourActive && (!organization || !activeTour)) {
                 stopTour();
             }
 
             return;
         }
 
-        if (tourStepIndex >= permittedSteps.length) {
+        const steps = activeTour.steps;
+
+        if (tourStepIndex >= steps.length) {
             navigatingRef.current = null;
             destroyActiveDriver();
             stopTour();
@@ -146,7 +89,7 @@ export function WorkflowTourController() {
             return;
         }
 
-        const activeStep = permittedSteps[tourStepIndex];
+        const activeStep = steps[tourStepIndex];
 
         if (currentPathname !== activeStep.pathname) {
             destroyActiveDriver();
@@ -173,7 +116,11 @@ export function WorkflowTourController() {
                 return;
             }
 
-            const target = document.querySelector(activeStep.selector);
+            const target =
+                document.querySelector(activeStep.selector) ??
+                (activeStep.fallbackSelector
+                    ? document.querySelector(activeStep.fallbackSelector)
+                    : null);
 
             if (!target) {
                 attempts += 1;
@@ -186,11 +133,11 @@ export function WorkflowTourController() {
                     return;
                 }
 
-                // Target failed to mount: skip gracefully to next step or stop.
-                if (tourStepIndex + 1 < permittedSteps.length) {
+                // Target failed to mount: skip gracefully to next step or complete.
+                if (tourStepIndex + 1 < steps.length) {
                     setTourStep(tourStepIndex + 1);
                 } else {
-                    stopTour();
+                    completeTour(activeTour.id);
                 }
 
                 return;
@@ -198,7 +145,7 @@ export function WorkflowTourController() {
 
             destroyActiveDriver();
 
-            const total = permittedSteps.length;
+            const total = steps.length;
             const stepNumber = tourStepIndex + 1;
             const isFirst = tourStepIndex === 0;
             const isLast = stepNumber === total;
@@ -211,7 +158,7 @@ export function WorkflowTourController() {
                 stageRadius: 10,
                 popoverClass: 'folix-tour-popover',
                 showProgress: true,
-                progressText: `Step ${stepNumber} of ${total}`,
+                progressText: `${activeTour.title} · Step ${stepNumber} of ${total}`,
                 showButtons: isFirst
                     ? ['next', 'close']
                     : ['previous', 'next', 'close'],
@@ -223,7 +170,7 @@ export function WorkflowTourController() {
                         element: target,
                         popover: {
                             title: activeStep.title,
-                            description: `Step ${stepNumber} of ${total}: ${activeStep.body}`,
+                            description: `${activeTour.title} · Step ${stepNumber} of ${total}: ${activeStep.body}`,
                             side: 'bottom',
                             align: 'start',
                         },
@@ -241,7 +188,10 @@ export function WorkflowTourController() {
                     driverRef.current = null;
 
                     if (isLast) {
-                        stopTour();
+                        completeTour(activeTour.id);
+                        toast.success(
+                            `Walkthrough completed: ${activeTour.title}`,
+                        );
                     } else {
                         setTourStep(tourStepIndex + 1);
                     }
@@ -282,8 +232,9 @@ export function WorkflowTourController() {
         currentPathname,
         isExcludedRoute,
         organization,
-        permittedSteps,
+        activeTour,
         setTourStep,
+        completeTour,
         stopTour,
     ]);
 

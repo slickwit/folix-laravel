@@ -281,7 +281,10 @@ export default function FollowUpsIndex({
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                    <h1
+                        data-tour="follow-ups-header"
+                        className="text-2xl font-semibold tracking-tight text-foreground"
+                    >
                         Follow-Ups
                     </h1>
                     <p className="mt-0.5 text-sm text-muted-foreground">

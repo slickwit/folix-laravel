@@ -44,6 +44,7 @@ import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Worksp
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import { Badge } from '@/components/ui/badge';
 import {
     Dialog,
@@ -58,6 +59,7 @@ import {
     formatPhPhoneDisplay,
     normalizePhPhoneSearch,
 } from '@/lib/format-phone';
+import { getVisibleWorkflowTours } from '@/lib/workflow-tours';
 import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -340,6 +342,15 @@ export function GlobalCommandPalette() {
                 onSelect: () => navigateTo(editSecurity.url()),
             },
             {
+                id: 'page-workflows',
+                group: 'pages',
+                title: 'Guided Workflows',
+                subtitle: 'Interactive step-by-step workspace walkthroughs',
+                icon: Compass,
+                allowed: Boolean(organization),
+                onSelect: () => navigateTo(workflowsIndex.url()),
+            },
+            {
                 id: 'page-help',
                 group: 'pages',
                 title: 'Help & Documentation',
@@ -449,18 +460,28 @@ export function GlobalCommandPalette() {
                 allowed: Boolean(organization && permissions.manageClients),
                 onSelect: () => navigateTo(checkInsIndex.url()),
             },
-            {
-                id: 'action-workflow-guide',
-                group: 'actions',
-                title: `Workflow Guide: Receive a ${labels.client}`,
-                subtitle: 'Interactive 5-step walkthrough across the workspace',
-                icon: Compass,
-                allowed: Boolean(organization),
-                onSelect: () => {
-                    setOpen(false);
-                    useWorkflowTourStore.getState().startTour(0);
-                },
-            },
+            ...(organization
+                ? getVisibleWorkflowTours({
+                      role:
+                          organization.currentRole === 'owner'
+                              ? 'owner'
+                              : 'staff',
+                      acceptsThirdPartyPayers:
+                          organization.acceptsThirdPartyPayers !== false,
+                      labels,
+                  }).map((tour) => ({
+                      id: `action-walkthrough-${tour.id}`,
+                      group: 'actions' as const,
+                      title: `Walkthrough: ${tour.title}`,
+                      subtitle: `${tour.steps.length} steps · ${tour.durationLabel}`,
+                      icon: Compass,
+                      allowed: true,
+                      onSelect: () => {
+                          setOpen(false);
+                          useWorkflowTourStore.getState().startTour(tour.id);
+                      },
+                  }))
+                : []),
         ];
 
         const needle = query.trim().toLowerCase();

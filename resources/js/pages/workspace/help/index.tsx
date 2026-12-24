@@ -1,4 +1,4 @@
-import { Head, setLayoutProps } from '@inertiajs/react';
+import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import {
     BookOpen,
     CheckCircle2,
@@ -15,6 +15,7 @@ import {
     ownerPdf,
     staffPdf,
 } from '@/actions/App/Http/Controllers/Workspace/HelpController';
+import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import {
     Accordion,
     AccordionContent,
@@ -204,16 +205,26 @@ export default function HelpIndex({
                         </p>
                     </div>
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => startTour(0)}
-                        className="shrink-0"
-                    >
-                        <Compass aria-hidden="true" className="size-4" />
-                        <span>Replay Workflow Walkthrough</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startTour('receive-client')}
+                            className="shrink-0"
+                        >
+                            <Compass aria-hidden="true" className="size-4" />
+                            <span>Start Client Walkthrough</span>
+                        </Button>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            size="sm"
+                            className="shrink-0"
+                        >
+                            <Link href={workflowsIndex()}>All Workflows</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 {/* Downloadable PDF Guidelines */}

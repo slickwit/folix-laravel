@@ -7,6 +7,7 @@ import {
     CalendarDays,
     ClipboardCheck,
     ClipboardList,
+    Compass,
     FileText,
     History,
     LayoutGrid,
@@ -29,6 +30,7 @@ import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Worksp
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { NavMain } from '@/components/nav-main';
@@ -252,6 +254,22 @@ export function AppSidebar() {
             <SidebarFooter className="gap-1.5 px-3 py-3">
                 {organization && (
                     <SidebarMenu className="mb-1">
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                tooltip={{ children: 'Workflows' }}
+                                className={cn(
+                                    'hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent',
+                                    isCurrentOrParentUrl(workflowsIndex()) &&
+                                        'font-medium text-primary hover:text-primary',
+                                )}
+                            >
+                                <Link href={workflowsIndex()} prefetch>
+                                    <Compass aria-hidden="true" />
+                                    <span>Workflows</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild

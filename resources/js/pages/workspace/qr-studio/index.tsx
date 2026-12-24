@@ -454,7 +454,10 @@ export default function QrStudioIndex({
                 {/* Header */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                        <h1
+                            data-tour="qr-studio-header"
+                            className="text-2xl font-semibold tracking-tight text-foreground"
+                        >
                             QR Studio
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">

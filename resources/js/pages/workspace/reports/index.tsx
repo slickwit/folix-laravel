@@ -110,7 +110,10 @@ export default function ReportsIndex({
                 {/* Header */}
                 <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                        <h1
+                            data-tour="reports-page-header"
+                            className="text-2xl font-semibold tracking-tight text-foreground"
+                        >
                             Financial &amp; End-of-Day Reports
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">

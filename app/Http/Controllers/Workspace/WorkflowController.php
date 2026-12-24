@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Models\Client;
+use App\Models\Payment;
+use App\Models\QrCard;
+use App\Models\ServiceCatalogItem;
+use App\Models\ServiceRecord;
+use App\Models\User;
+use App\Support\WorkspaceOrganization;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class WorkflowController extends Controller
+{
+    public function index(Request $request, WorkspaceOrganization $workspace): Response
+    {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        $isOwner = $user instanceof User && $user->isOwnerOf($organization);
+
+        return Inertia::render('workspace/workflows/index', [
+            'readiness' => [
+                'has_clients' => Client::query()->exists(),
+                'has_appointments' => Appointment::query()->exists(),
+                'has_service_records' => ServiceRecord::query()->exists(),
+                'has_payments' => Payment::query()->exists(),
+                'has_catalog_items' => ServiceCatalogItem::query()->exists(),
+                'has_custom_qr_cards' => QrCard::query()->where('is_default_intake', false)->exists(),
+                'has_follow_ups' => ServiceRecord::query()->whereNotNull('next_follow_up_at')->exists(),
+                'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+                'user_role' => $isOwner ? 'owner' : 'staff',
+            ],
+        ]);
+    }
+}

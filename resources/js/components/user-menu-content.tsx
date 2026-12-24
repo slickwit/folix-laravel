@@ -7,6 +7,7 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -34,7 +35,6 @@ export function UserMenuContent({ user }: Props) {
     const checklistCompleted = useWorkflowTourStore(
         (state) => state.checklistCompleted,
     );
-    const startTour = useWorkflowTourStore((state) => state.startTour);
     const restoreChecklist = useWorkflowTourStore(
         (state) => state.restoreChecklist,
     );
@@ -65,15 +65,16 @@ export function UserMenuContent({ user }: Props) {
                     </Link>
                 </DropdownMenuItem>
                 {organization && (
-                    <DropdownMenuItem
-                        className="cursor-pointer"
-                        onSelect={() => {
-                            cleanup();
-                            startTour(0);
-                        }}
-                    >
-                        <Compass className="mr-2" />
-                        Workflow Guide
+                    <DropdownMenuItem asChild>
+                        <Link
+                            className="block w-full cursor-pointer"
+                            href={workflowsIndex()}
+                            prefetch
+                            onClick={cleanup}
+                        >
+                            <Compass className="mr-2" />
+                            Guided Workflows
+                        </Link>
                     </DropdownMenuItem>
                 )}
                 {organization && checklistDismissed && !checklistCompleted && (

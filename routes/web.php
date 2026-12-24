@@ -34,6 +34,7 @@ use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
 use App\Http\Controllers\Workspace\ServiceRecordSummaryController;
+use App\Http\Controllers\Workspace\WorkflowController;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -218,6 +219,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::patch('qr-studio/{qrCard}', [QrCardController::class, 'update'])->name('qr-studio.update');
             Route::delete('qr-studio/{qrCard}', [QrCardController::class, 'destroy'])->name('qr-studio.destroy');
             Route::get('qr-studio/{qrCard}/print', [QrCardController::class, 'print'])->name('qr-studio.print');
+
+            Route::get('workflows', [WorkflowController::class, 'index'])->name('workflows.index');
         });
 });
 

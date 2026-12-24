@@ -749,7 +749,10 @@ export default function IntakeFormsIndex({
                 <Head title="Intake Forms" />
                 <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                        <h1
+                            data-tour="intake-forms-header"
+                            className="text-2xl font-semibold tracking-tight text-foreground"
+                        >
                             Intake Forms
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">
@@ -804,7 +807,10 @@ export default function IntakeFormsIndex({
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                            <h1
+                                data-tour="intake-forms-header"
+                                className="text-2xl font-semibold tracking-tight text-foreground"
+                            >
                                 Intake Forms
                             </h1>
                             <Badge variant={badge.variant}>{badge.label}</Badge>

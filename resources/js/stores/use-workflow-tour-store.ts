@@ -3,15 +3,27 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 export const WORKFLOW_TOUR_STORAGE_KEY = 'folix-workflow-tour';
 
+export type WorkflowTourId =
+    | 'receive-client'
+    | 'record-payments'
+    | 'qr-studio'
+    | 'service-catalog'
+    | 'daily-monthly-closeout'
+    | 'clinic-setup-team';
+
 export type WorkflowTourState = {
     checklistDismissed: boolean;
     checklistCompleted: boolean;
     intakeQrOpened: boolean;
+    activeTourId: WorkflowTourId | null;
     tourActive: boolean;
     tourStepIndex: number;
-    startTour: (initialStepIndex?: number) => void;
+    completedTourIds: WorkflowTourId[];
+    startTour: (tourId?: WorkflowTourId, initialStepIndex?: number) => void;
     setTourStep: (index: number) => void;
+    completeTour: (tourId?: WorkflowTourId) => void;
     stopTour: () => void;
+    resetCompletedTours: () => void;
     dismissChecklist: () => void;
     restoreChecklist: () => void;
     markIntakeQrOpened: () => void;
@@ -24,10 +36,13 @@ export const useWorkflowTourStore = create<WorkflowTourState>()(
             checklistDismissed: false,
             checklistCompleted: false,
             intakeQrOpened: false,
+            activeTourId: null,
             tourActive: false,
             tourStepIndex: 0,
-            startTour: (initialStepIndex = 0) =>
+            completedTourIds: [],
+            startTour: (tourId = 'receive-client', initialStepIndex = 0) =>
                 set({
+                    activeTourId: tourId,
                     tourActive: true,
                     tourStepIndex: Math.max(0, initialStepIndex),
                 }),
@@ -35,10 +50,31 @@ export const useWorkflowTourStore = create<WorkflowTourState>()(
                 set({
                     tourStepIndex: Math.max(0, index),
                 }),
+            completeTour: (tourId) =>
+                set((state) => {
+                    const resolvedId = tourId ?? state.activeTourId;
+                    const nextCompleted =
+                        resolvedId &&
+                        !state.completedTourIds.includes(resolvedId)
+                            ? [...state.completedTourIds, resolvedId]
+                            : state.completedTourIds;
+
+                    return {
+                        activeTourId: null,
+                        tourActive: false,
+                        tourStepIndex: 0,
+                        completedTourIds: nextCompleted,
+                    };
+                }),
             stopTour: () =>
                 set({
+                    activeTourId: null,
                     tourActive: false,
                     tourStepIndex: 0,
+                }),
+            resetCompletedTours: () =>
+                set({
+                    completedTourIds: [],
                 }),
             dismissChecklist: () => set({ checklistDismissed: true }),
             restoreChecklist: () => set({ checklistDismissed: false }),
@@ -53,8 +89,10 @@ export const useWorkflowTourStore = create<WorkflowTourState>()(
                 checklistDismissed: state.checklistDismissed,
                 checklistCompleted: state.checklistCompleted,
                 intakeQrOpened: state.intakeQrOpened,
+                activeTourId: state.activeTourId,
                 tourActive: state.tourActive,
                 tourStepIndex: state.tourStepIndex,
+                completedTourIds: state.completedTourIds,
             }),
         },
     ),
