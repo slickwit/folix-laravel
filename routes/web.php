@@ -8,6 +8,7 @@ use App\Http\Controllers\Workspace\CheckInController;
 use App\Http\Controllers\Workspace\ClientArchiveController;
 use App\Http\Controllers\Workspace\ClientAttachmentController;
 use App\Http\Controllers\Workspace\ClientController;
+use App\Http\Controllers\Workspace\ClientImportController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
 use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\FollowUpController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Workspace\PaymentPrintController;
 use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
+use App\Http\Controllers\Workspace\ServiceCatalogImportController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
@@ -66,6 +68,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
             Route::get('clients/print', [ClientController::class, 'print'])->name('clients.print');
             Route::get('clients/search', [ClientController::class, 'search'])->name('clients.search');
+            Route::get('clients/import/template', [ClientImportController::class, 'template'])->name('clients.import.template');
+            Route::post('clients/import/preview', [ClientImportController::class, 'preview'])->name('clients.import.preview');
+            Route::post('clients/import', [ClientImportController::class, 'store'])->name('clients.import.store');
             Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
             Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
             Route::patch('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
@@ -113,6 +118,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
             Route::get('service-catalog', [ServiceCatalogController::class, 'index'])->name('service-catalog.index');
             Route::get('service-catalog/print', [ServiceCatalogController::class, 'print'])->name('service-catalog.print');
+            Route::get('service-catalog/import/template', [ServiceCatalogImportController::class, 'template'])->name('service-catalog.import.template');
+            Route::post('service-catalog/import/preview', [ServiceCatalogImportController::class, 'preview'])->name('service-catalog.import.preview');
+            Route::post('service-catalog/import', [ServiceCatalogImportController::class, 'store'])->name('service-catalog.import.store');
             Route::post('service-catalog', [ServiceCatalogController::class, 'store'])->name('service-catalog.store');
             Route::patch('service-catalog/{serviceCatalogItem}', [ServiceCatalogController::class, 'update'])->name('service-catalog.update');
             Route::post('service-catalog/{serviceCatalogItem}/toggle', [ServiceCatalogController::class, 'toggle'])->name('service-catalog.toggle');

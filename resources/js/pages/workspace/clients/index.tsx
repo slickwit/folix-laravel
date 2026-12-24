@@ -10,6 +10,7 @@ import {
     Link2,
     Plus,
     QrCode,
+    Upload,
     UserPlus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -31,6 +32,12 @@ import { TablePaginationBar } from '@/components/data-table/table-pagination-bar
 import { TablePrintMenu } from '@/components/data-table/table-print-menu';
 import { useTableDensity } from '@/components/data-table/use-table-density';
 import { useTableSelection } from '@/components/data-table/use-table-selection';
+import {
+    preview as previewClientsImport,
+    store as storeClientsImport,
+    template as clientsImportTemplate,
+} from '@/actions/App/Http/Controllers/Workspace/ClientImportController';
+import { CsvImportDialog } from '@/components/csv-import-dialog';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
@@ -91,11 +98,12 @@ export default function ClientsIndex({
     publicIntakeQrSvg,
     publicIntakeFormName,
 }: ClientsIndexProps) {
-    const { organization, labels } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
     const isDental = organization?.presetKey === 'dental';
 
     const [searchText, setSearchText] = useState(filters.search);
     const [createOpen, setCreateOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const [prefillSubmission, setPrefillSubmission] =
         useState<IntakeSubmissionItem | null>(null);
     const [activeSubmission, setActiveSubmission] =
@@ -331,6 +339,17 @@ export default function ClientsIndex({
                                         {unlinkedCount}
                                     </Badge>
                                 )}
+                            </Button>
+                        )}
+
+                        {permissions.manageClients && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setImportOpen(true)}
+                            >
+                                <Upload aria-hidden="true" />
+                                <span>Import CSV</span>
                             </Button>
                         )}
 
@@ -885,6 +904,23 @@ export default function ClientsIndex({
                     formName={publicIntakeFormName}
                 />
             )}
+
+            <CsvImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                title={`Import ${labels.clients} from CSV`}
+                description={`Upload a CSV file to bulk-add ${labels.clients.toLowerCase()}. Preview and check for duplicates before saving.`}
+                entityLabel={labels.clients}
+                templateUrl={clientsImportTemplate.url()}
+                previewUrl={previewClientsImport.url()}
+                importUrl={storeClientsImport.url()}
+                expectedColumns={['display_name', 'phone', 'email', 'notes']}
+                previewColumns={[
+                    { key: 'display_name', label: 'Name' },
+                    { key: 'phone', label: 'Phone' },
+                    { key: 'email', label: 'Email' },
+                ]}
+            />
         </>
     );
 }

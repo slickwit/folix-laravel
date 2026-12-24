@@ -6,6 +6,7 @@ import {
     Pencil,
     Plus,
     Tags,
+    Upload,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -15,6 +16,12 @@ import {
     toggle as toggleCatalogItem,
     update as updateCatalogItem,
 } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
+import {
+    preview as previewCatalogImport,
+    store as storeCatalogImport,
+    template as catalogImportTemplate,
+} from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogImportController';
+import { CsvImportDialog } from '@/components/csv-import-dialog';
 import {
     TableActiveFilters,
     type ActiveFilterChip,
@@ -82,6 +89,7 @@ export default function ServiceCatalogIndex({
     const [searchInput, setSearchInput] = useState(filters.search);
     const [categoryInput, setCategoryInput] = useState(filters.category);
     const [dialogOpen, setDialogOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<ServiceCatalogItem | null>(
         null,
     );
@@ -311,10 +319,21 @@ export default function ServiceCatalogIndex({
                     </div>
 
                     {canManage && (
-                        <Button type="button" onClick={openCreate}>
-                            <Plus aria-hidden="true" />
-                            <span>Add Service</span>
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setImportOpen(true)}
+                            >
+                                <Upload aria-hidden="true" />
+                                <span>Import CSV</span>
+                            </Button>
+
+                            <Button type="button" onClick={openCreate}>
+                                <Plus aria-hidden="true" />
+                                <span>Add Service</span>
+                            </Button>
+                        </div>
                     )}
                 </div>
 
@@ -802,6 +821,30 @@ export default function ServiceCatalogIndex({
                     </form>
                 </DialogContent>
             </Dialog>
+
+            <CsvImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                title="Import Service Catalog from CSV"
+                description="Upload a CSV file to bulk-add standard services, prices, and durations. Preview and check for duplicates before saving."
+                entityLabel="Services"
+                templateUrl={catalogImportTemplate.url()}
+                previewUrl={previewCatalogImport.url()}
+                importUrl={storeCatalogImport.url()}
+                expectedColumns={[
+                    'name',
+                    'category',
+                    'default_price',
+                    'default_duration_minutes',
+                    'description',
+                ]}
+                previewColumns={[
+                    { key: 'name', label: 'Name' },
+                    { key: 'category', label: 'Category' },
+                    { key: 'default_price', label: 'Price' },
+                    { key: 'default_duration_minutes', label: 'Min' },
+                ]}
+            />
         </>
     );
 }
