@@ -1,5 +1,11 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings, ShieldCheck } from 'lucide-react';
+import {
+    Compass,
+    ListChecks,
+    LogOut,
+    Settings,
+    ShieldCheck,
+} from 'lucide-react';
 import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
 import {
     DropdownMenuGroup,
@@ -9,8 +15,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { logout } from '@/routes';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { dashboard, logout } from '@/routes';
 import { edit } from '@/routes/profile';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import type { User } from '@/types';
 
 type Props = {
@@ -19,6 +27,17 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const { organization } = useWorkspaceOrganization();
+    const checklistDismissed = useWorkflowTourStore(
+        (state) => state.checklistDismissed,
+    );
+    const checklistCompleted = useWorkflowTourStore(
+        (state) => state.checklistCompleted,
+    );
+    const startTour = useWorkflowTourStore((state) => state.startTour);
+    const restoreChecklist = useWorkflowTourStore(
+        (state) => state.restoreChecklist,
+    );
 
     const handleLogout = () => {
         cleanup();
@@ -45,6 +64,31 @@ export function UserMenuContent({ user }: Props) {
                         Settings
                     </Link>
                 </DropdownMenuItem>
+                {organization && (
+                    <DropdownMenuItem
+                        className="cursor-pointer"
+                        onSelect={() => {
+                            cleanup();
+                            startTour(0);
+                        }}
+                    >
+                        <Compass className="mr-2" />
+                        Workflow Guide
+                    </DropdownMenuItem>
+                )}
+                {organization && checklistDismissed && !checklistCompleted && (
+                    <DropdownMenuItem
+                        className="cursor-pointer"
+                        onSelect={() => {
+                            restoreChecklist();
+                            cleanup();
+                            router.visit(dashboard.url());
+                        }}
+                    >
+                        <ListChecks className="mr-2" />
+                        Show Setup Checklist
+                    </DropdownMenuItem>
+                )}
                 {user.is_super_admin === true && (
                     <DropdownMenuItem asChild>
                         <Link

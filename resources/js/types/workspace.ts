@@ -452,6 +452,14 @@ export type DashboardSummary = {
     } | null;
 };
 
+export type OnboardingChecklist = {
+    has_intake_submission: boolean;
+    has_client: boolean;
+    has_appointment: boolean;
+    has_service_record: boolean;
+    has_payment: boolean;
+};
+
 export type IntakeFieldType =
     | 'text'
     | 'tel'

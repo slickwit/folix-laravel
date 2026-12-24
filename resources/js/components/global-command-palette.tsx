@@ -7,6 +7,7 @@ import {
     CalendarPlus,
     ClipboardCheck,
     ClipboardList,
+    Compass,
     FileText,
     History,
     LayoutGrid,
@@ -53,6 +54,7 @@ import {
     formatPhPhoneDisplay,
     normalizePhPhoneSearch,
 } from '@/lib/format-phone';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -400,6 +402,18 @@ export function GlobalCommandPalette() {
                 icon: QrCode,
                 allowed: Boolean(organization && permissions.manageClients),
                 onSelect: () => navigateTo(checkInsIndex.url()),
+            },
+            {
+                id: 'action-workflow-guide',
+                group: 'actions',
+                title: `Workflow Guide: Receive a ${labels.client}`,
+                subtitle: 'Interactive 5-step walkthrough across the workspace',
+                icon: Compass,
+                allowed: Boolean(organization),
+                onSelect: () => {
+                    setOpen(false);
+                    useWorkflowTourStore.getState().startTour(0);
+                },
             },
         ];
 

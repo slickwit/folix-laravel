@@ -38,6 +38,7 @@ class DashboardController extends Controller
             return Inertia::render('dashboard', [
                 'hasOrganization' => false,
                 'summary' => null,
+                'onboarding_checklist' => null,
             ]);
         }
 
@@ -343,8 +344,21 @@ class DashboardController extends Controller
         $serviceRecordsTotal = ServiceRecord::query()->count();
         $showOnboarding = $clientsTotal === 0 && $serviceRecordsTotal === 0;
 
+        $hasIntakeSubmission = IntakeSubmission::query()->exists();
+        $hasClient = $clientsTotal > 0;
+        $hasAppointment = Appointment::query()->exists();
+        $hasServiceRecord = $serviceRecordsTotal > 0;
+        $hasPayment = Payment::query()->exists();
+
         return Inertia::render('dashboard', [
             'hasOrganization' => true,
+            'onboarding_checklist' => [
+                'has_intake_submission' => $hasIntakeSubmission,
+                'has_client' => $hasClient,
+                'has_appointment' => $hasAppointment,
+                'has_service_record' => $hasServiceRecord,
+                'has_payment' => $hasPayment,
+            ],
             'summary' => [
                 'range' => $range,
                 'rangeLabel' => $rangeLabel,

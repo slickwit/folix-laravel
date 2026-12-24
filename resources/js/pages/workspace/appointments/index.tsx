@@ -667,7 +667,11 @@ export default function AppointmentsIndex({
                             })}
                         </div>
 
-                        <Button type="button" onClick={openCreate}>
+                        <Button
+                            type="button"
+                            data-tour="new-appointment-button"
+                            onClick={openCreate}
+                        >
                             <Plus aria-hidden="true" />
                             <span>New Appointment</span>
                         </Button>

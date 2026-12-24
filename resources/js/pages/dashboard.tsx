@@ -2,33 +2,21 @@ import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import {
     ArrowRight,
     CalendarClock,
-    CalendarDays,
-    CheckCircle2,
-    Circle,
     ClipboardCheck,
     ClipboardList,
     Clock,
     Plus,
     QrCode,
-    Sparkles,
     Stethoscope,
-    Tags,
     TrendingDown,
     TrendingUp,
     Wallet,
-    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
-import {
-    index as clientsIndex,
-    show as showClient,
-} from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
-import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
-import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,6 +27,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import { WorkflowChecklistCard } from '@/components/workflow-checklist-card';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { IntakeQrDialog } from '@/components/workspace/intake-qr-dialog';
@@ -48,11 +37,16 @@ import { RevenueTrendChart } from '@/components/workspace/revenue-trend-chart';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
-import type { DashboardRange, DashboardSummary } from '@/types';
+import type {
+    DashboardRange,
+    DashboardSummary,
+    OnboardingChecklist,
+} from '@/types';
 
 type DashboardProps = {
     hasOrganization: boolean;
     summary: DashboardSummary | null;
+    onboarding_checklist?: OnboardingChecklist | null;
 };
 
 const RANGE_OPTIONS: Array<{ key: DashboardRange; label: string }> = [
@@ -115,32 +109,11 @@ function CountComparison({
 export default function Dashboard({
     hasOrganization,
     summary,
+    onboarding_checklist = null,
 }: DashboardProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const [qrOpen, setQrOpen] = useState(false);
     const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
-    const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-
-    useEffect(() => {
-        if (!organization?.id || typeof window === 'undefined') {
-            return;
-        }
-        setOnboardingDismissed(
-            window.localStorage.getItem(
-                `folix.onboarding.dismissed.${organization.id}`,
-            ) === '1',
-        );
-    }, [organization?.id]);
-
-    const dismissOnboarding = () => {
-        setOnboardingDismissed(true);
-        if (organization?.id && typeof window !== 'undefined') {
-            window.localStorage.setItem(
-                `folix.onboarding.dismissed.${organization.id}`,
-                '1',
-            );
-        }
-    };
 
     useEffect(() => {
         setLayoutProps({
@@ -186,144 +159,14 @@ export default function Dashboard({
             <Head title="Dashboard" />
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                {/* Quick-Start Checklist Card */}
-                {summary.showOnboarding && !onboardingDismissed && (
-                    <Card className="border-primary/30 bg-primary/5">
-                        <CardHeader className="flex flex-row items-start justify-between gap-4 pb-3">
-                            <div className="flex items-start gap-2.5">
-                                <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                                    <Sparkles
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
-                                </div>
-                                <div>
-                                    <CardTitle className="text-base">
-                                        Get Started with Folix
-                                    </CardTitle>
-                                    <CardDescription>
-                                        Set up your workspace in three quick
-                                        steps to start checking in{' '}
-                                        {labels.clients.toLowerCase()}.
-                                    </CardDescription>
-                                </div>
-                            </div>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-8 shrink-0"
-                                aria-label="Dismiss quick-start checklist"
-                                onClick={dismissOnboarding}
-                            >
-                                <X aria-hidden="true" className="size-4" />
-                            </Button>
-                        </CardHeader>
-                        <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                            <Link
-                                href={serviceCatalogIndex()}
-                                className="flex items-start gap-3 rounded-lg border bg-card p-3.5 transition-colors hover:border-primary/50"
-                            >
-                                {summary.onboarding?.hasCatalogItems ? (
-                                    <CheckCircle2
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                                    />
-                                ) : (
-                                    <Circle
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                                    />
-                                )}
-                                <div className="min-w-0">
-                                    <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                                        <Tags
-                                            aria-hidden="true"
-                                            className="size-3.5 text-muted-foreground"
-                                        />
-                                        <span>1. Service Catalog</span>
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        Add your standard services, fees, and
-                                        durations.
-                                    </p>
-                                </div>
-                            </Link>
-
-                            <Link
-                                href={
-                                    permissions.manageIntakeForms
-                                        ? intakeFormsIndex()
-                                        : checkInsIndex()
-                                }
-                                className="flex items-start gap-3 rounded-lg border bg-card p-3.5 transition-colors hover:border-primary/50"
-                            >
-                                {summary.onboarding?.hasPublishedForm ? (
-                                    <CheckCircle2
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                                    />
-                                ) : (
-                                    <Circle
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                                    />
-                                )}
-                                <div className="min-w-0">
-                                    <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                                        <ClipboardList
-                                            aria-hidden="true"
-                                            className="size-3.5 text-muted-foreground"
-                                        />
-                                        <span>
-                                            2. Intake Form &amp; QR Code
-                                        </span>
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        Review or customize your digital
-                                        check-in form and QR code.
-                                    </p>
-                                </div>
-                            </Link>
-
-                            <Link
-                                href={
-                                    permissions.manageAppointments
-                                        ? appointmentsIndex()
-                                        : clientsIndex()
-                                }
-                                className="flex items-start gap-3 rounded-lg border bg-card p-3.5 transition-colors hover:border-primary/50"
-                            >
-                                {summary.onboarding?.hasAppointmentOrClient ? (
-                                    <CheckCircle2
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                                    />
-                                ) : (
-                                    <Circle
-                                        aria-hidden="true"
-                                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                                    />
-                                )}
-                                <div className="min-w-0">
-                                    <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                                        <CalendarDays
-                                            aria-hidden="true"
-                                            className="size-3.5 text-muted-foreground"
-                                        />
-                                        <span>
-                                            3. First Appointment or{' '}
-                                            {labels.client}
-                                        </span>
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                        Book an appointment or add your first{' '}
-                                        {labels.client.toLowerCase()}.
-                                    </p>
-                                </div>
-                            </Link>
-                        </CardContent>
-                    </Card>
+                {/* First Client Workflow Checklist Card */}
+                {onboarding_checklist && (
+                    <WorkflowChecklistCard
+                        checklist={onboarding_checklist}
+                        publicIntakeUrl={summary.publicIntakeUrl}
+                        publicIntakeQrSvg={summary.publicIntakeQrSvg}
+                        onOpenIntakeQr={() => setQrOpen(true)}
+                    />
                 )}
 
                 {/* Header & Timeframe Selector */}

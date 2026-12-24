@@ -323,7 +323,7 @@ export default function ServiceRecordsIndex({
             <Head title={labels.serviceRecords} />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
-                <div>
+                <div data-tour="service-records-page-header">
                     <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                         {labels.serviceRecords}
                     </h1>

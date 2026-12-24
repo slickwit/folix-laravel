@@ -275,7 +275,10 @@ export default function ClientsIndex({
             <Head title={labels.clients} />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
-                <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                <div
+                    data-tour="clients-page-header"
+                    className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center"
+                >
                     <div className="min-w-0">
                         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                             {labels.clients}

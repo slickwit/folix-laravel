@@ -1,6 +1,7 @@
 import { AlertTriangle, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GlobalCommandPalette } from '@/components/global-command-palette';
+import { WorkflowTourController } from '@/components/workflow-tour-controller';
 import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
@@ -75,6 +76,7 @@ export default function AppLayout({
             )}
             {children}
             <GlobalCommandPalette />
+            <WorkflowTourController />
         </AppLayoutTemplate>
     );
 }

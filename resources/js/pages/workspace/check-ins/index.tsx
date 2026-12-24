@@ -302,8 +302,11 @@ export default function CheckInsIndex({
                         </p>
                     </div>
 
-                    {publicIntakeUrl && (
-                        <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+                    {publicIntakeUrl ? (
+                        <div
+                            data-tour="intake-qr-button"
+                            className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end"
+                        >
                             <Button
                                 type="button"
                                 variant="outline"
@@ -333,6 +336,26 @@ export default function CheckInsIndex({
                                     <span>QR Code</span>
                                 </Button>
                             )}
+                        </div>
+                    ) : permissions.manageIntakeForms ? (
+                        <div
+                            data-tour="intake-qr-button"
+                            className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end"
+                        >
+                            <Button asChild variant="outline">
+                                <Link href={intakeFormsIndex()}>
+                                    <QrCode aria-hidden="true" />
+                                    <span>Publish Intake Form &amp; QR</span>
+                                </Link>
+                            </Button>
+                        </div>
+                    ) : (
+                        <div
+                            data-tour="intake-qr-button"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground lg:shrink-0"
+                        >
+                            <QrCode aria-hidden="true" className="size-3.5" />
+                            <span>No published intake QR yet</span>
                         </div>
                     )}
                 </div>
