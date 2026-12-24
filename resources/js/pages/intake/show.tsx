@@ -1070,6 +1070,17 @@ export default function Show({
                                                                 : undefined
                                                         }
                                                         autoComplete="off"
+                                                        autoCapitalize={
+                                                            field.type ===
+                                                                'text' &&
+                                                            (field.maps_to ===
+                                                                'client.display_name' ||
+                                                                /name/i.test(
+                                                                    field.key,
+                                                                ))
+                                                                ? 'words'
+                                                                : undefined
+                                                        }
                                                         required={
                                                             field.required
                                                         }
@@ -1290,6 +1301,7 @@ export default function Show({
                                                         name="signer_name"
                                                         type="text"
                                                         autoComplete="off"
+                                                        autoCapitalize="words"
                                                         required
                                                         placeholder="Full name of person signing…"
                                                         value={data.signer_name}

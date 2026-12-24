@@ -604,6 +604,7 @@ export default function SetupIndex({
                                                             <FormControl>
                                                                 <Input
                                                                     autoComplete="organization"
+                                                                    autoCapitalize="words"
                                                                     placeholder="e.g. Ngiti Dental Clinic"
                                                                     className="h-10"
                                                                     {...field}
@@ -713,6 +714,7 @@ export default function SetupIndex({
                                                                     maxLength={
                                                                         160
                                                                     }
+                                                                    autoCapitalize="sentences"
                                                                     placeholder="e.g. Gentle care for every smile"
                                                                     className="h-10"
                                                                     {...field}

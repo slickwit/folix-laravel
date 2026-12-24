@@ -1483,6 +1483,7 @@ export default function AppointmentsIndex({
                                                 </FormLabel>
                                                 <FormControl>
                                                     <Input
+                                                        autoCapitalize="words"
                                                         placeholder="Full name"
                                                         {...field}
                                                     />
@@ -1658,6 +1659,7 @@ export default function AppointmentsIndex({
                                         </FormLabel>
                                         <FormControl>
                                             <Input
+                                                autoCapitalize="words"
                                                 placeholder="e.g. Consultation"
                                                 {...field}
                                             />

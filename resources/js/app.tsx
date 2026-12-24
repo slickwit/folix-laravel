@@ -54,7 +54,6 @@ void createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name === 'error':
-            case name === 'welcome':
             case name === 'subscription-expired':
             case name.startsWith('setup/'):
             case name.startsWith('intake/'):

@@ -32,7 +32,7 @@ use App\Support\WorkspaceOrganization;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::redirect('/', '/dashboard')->name('home');
 
 Route::get('invites/{token}', [OrganizationInvitationController::class, 'show'])->name('invites.show');
 Route::post('invites/{token}', [OrganizationInvitationController::class, 'accept'])

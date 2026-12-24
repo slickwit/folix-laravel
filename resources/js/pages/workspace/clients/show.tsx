@@ -447,6 +447,7 @@ function ServiceRecordComposer({
                         type="text"
                         required
                         autoComplete="off"
+                        autoCapitalize="words"
                         placeholder={`${serviceRecordLabel} title…`}
                         value={data.title}
                         onChange={(event) => {
@@ -549,6 +550,7 @@ function ServiceRecordComposer({
                     name="summary"
                     type="text"
                     autoComplete="off"
+                    autoCapitalize="sentences"
                     placeholder="Concise outcome or visit summary…"
                     value={data.summary}
                     onChange={(event) => setData('summary', event.target.value)}
@@ -569,6 +571,7 @@ function ServiceRecordComposer({
                     id={`sr-followup-note-${existingRecord?.id ?? 'new'}`}
                     name="follow_up_note"
                     type="text"
+                    autoCapitalize="sentences"
                     maxLength={500}
                     placeholder="e.g. Check suture healing or crown fitting"
                     value={data.follow_up_note}

@@ -258,6 +258,7 @@ export function ClientFormDialog({
                                         <Input
                                             type="text"
                                             autoComplete="off"
+                                            autoCapitalize="words"
                                             placeholder="Full name…"
                                             className="h-10"
                                             {...field}

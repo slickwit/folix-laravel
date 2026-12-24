@@ -829,6 +829,7 @@ export function PaymentFormDialog({
                                             <Input
                                                 type="text"
                                                 autoComplete="off"
+                                                autoCapitalize="words"
                                                 placeholder="Insurer, sponsor, or company name…"
                                                 className="h-10"
                                                 {...field}

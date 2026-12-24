@@ -247,6 +247,7 @@ export default function OrganizationSettings({
                                             <FormControl>
                                                 <Input
                                                     maxLength={160}
+                                                    autoCapitalize="words"
                                                     className="h-9"
                                                     {...field}
                                                 />
@@ -267,6 +268,7 @@ export default function OrganizationSettings({
                                             <FormControl>
                                                 <Input
                                                     maxLength={160}
+                                                    autoCapitalize="sentences"
                                                     placeholder="e.g. Gentle care for every smile"
                                                     className="h-9"
                                                     {...field}

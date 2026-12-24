@@ -78,10 +78,6 @@ class RegistrationTest extends TestCase
             );
 
         $this->get(route('home'))
-            ->assertOk()
-            ->assertInertia(
-                fn (AssertableInertia $page) => $page
-                    ->where('canRegister', false),
-            );
+            ->assertRedirect('/dashboard');
     }
 }

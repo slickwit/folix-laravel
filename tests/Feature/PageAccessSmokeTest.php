@@ -65,9 +65,20 @@ class PageAccessSmokeTest extends TestCase
     public static function publicPageProvider(): array
     {
         return [
-            'home' => ['/'],
             'public intake' => ['/intake/{public_token}'],
         ];
+    }
+
+    public function test_root_route_redirects_to_dashboard(): void
+    {
+        [, $owner] = $this->seedFixture();
+
+        $this->get('/')->assertRedirect('/dashboard');
+        $this->followingRedirects()->get('/')->assertOk();
+
+        $this->actingAs($owner)
+            ->get('/')
+            ->assertRedirect('/dashboard');
     }
 
     #[DataProvider('sharedPageProvider')]

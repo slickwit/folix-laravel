@@ -683,6 +683,7 @@ export default function ServiceCatalogIndex({
                             <Input
                                 id="catalog-name"
                                 required
+                                autoCapitalize="words"
                                 value={data.name}
                                 onChange={(event) =>
                                     setData('name', event.target.value)
@@ -761,6 +762,7 @@ export default function ServiceCatalogIndex({
                             </Label>
                             <Input
                                 id="catalog-category-input"
+                                autoCapitalize="words"
                                 value={data.category}
                                 onChange={(event) =>
                                     setData('category', event.target.value)
