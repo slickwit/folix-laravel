@@ -222,6 +222,7 @@ export default function PrintVisitSummary({
                                             hideFindingsIfMatchesSummary={
                                                 serviceRecord.summary
                                             }
+                                            forPrint
                                         />
                                     </div>
                                 )}
