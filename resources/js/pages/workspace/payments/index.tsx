@@ -53,6 +53,13 @@ import {
     VoidPaymentDialog,
 } from '@/components/workspace/payment-lifecycle-dialogs';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import { exportMethod as exportPayments } from '@/routes/workspace/payments';
 import type { PaymentItem, PaymentServiceRecordOption } from '@/types';
@@ -139,7 +146,7 @@ export default function PaymentsIndex({
     methodOptions,
     payments,
 }: PaymentsIndexProps) {
-    const { labels, permissions } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
     const [dateFromInput, setDateFromInput] = useState(filters.date_from);
     const [dateToInput, setDateToInput] = useState(filters.date_to);
@@ -421,6 +428,13 @@ export default function PaymentsIndex({
         });
     }
 
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'record-payments',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
+
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printPayments.url({
             query: ids
@@ -466,7 +480,10 @@ export default function PaymentsIndex({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
+                    <div
+                        data-tour="payments-export-print"
+                        className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end"
+                    >
                         {permissions.createPayments && (
                             <Button asChild variant="outline">
                                 <a href={exportUrl}>
@@ -704,7 +721,7 @@ export default function PaymentsIndex({
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {payments.data.length === 0 ? (
+                        {payments.data.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={Wallet}
                                 title="No payments found"
@@ -775,6 +792,219 @@ export default function PaymentsIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <>
+                                                <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-top">
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <Checkbox
+                                                            disabled
+                                                            aria-label="Sample pending payment row"
+                                                        />
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span>Today</span>
+                                                            <span className="text-[11px]">
+                                                                Created
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span className="font-medium text-foreground">
+                                                                    {
+                                                                        TOUR_SAMPLE_CLIENT_NAME
+                                                                    }
+                                                                </span>
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                                >
+                                                                    Tour Sample
+                                                                </Badge>
+                                                            </div>
+                                                            <span className="text-xs text-muted-foreground">
+                                                                {
+                                                                    sampleService.title
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <Badge variant="outline">
+                                                            GCash
+                                                        </Badge>
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <Badge variant="warning">
+                                                            Pending
+                                                        </Badge>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} text-right font-medium text-foreground tabular-nums`}
+                                                    >
+                                                        {formatMinorAmount(
+                                                            50000,
+                                                            currency,
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} text-right`}
+                                                    >
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                data-tour="sample-payment-edit-btn"
+                                                                onClick={
+                                                                    notifyTourSampleAction
+                                                                }
+                                                            >
+                                                                <Pencil aria-hidden="true" />
+                                                                <span>
+                                                                    Edit
+                                                                </span>
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="default"
+                                                                data-tour="sample-payment-confirm-btn"
+                                                                onClick={
+                                                                    notifyTourSampleAction
+                                                                }
+                                                            >
+                                                                <Check aria-hidden="true" />
+                                                                <span>
+                                                                    Confirm
+                                                                </span>
+                                                            </Button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                {organization?.currentRole ===
+                                                    'owner' && (
+                                                    <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-top">
+                                                        <td
+                                                            className={
+                                                                cellPaddingClass
+                                                            }
+                                                        >
+                                                            <Checkbox
+                                                                disabled
+                                                                aria-label="Sample confirmed payment row"
+                                                            />
+                                                        </td>
+                                                        <td
+                                                            className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                        >
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <span>
+                                                                    Today
+                                                                </span>
+                                                                <span className="text-[11px]">
+                                                                    Paid
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                cellPaddingClass
+                                                            }
+                                                        >
+                                                            <div className="flex flex-col gap-0.5">
+                                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                                    <span className="font-medium text-foreground">
+                                                                        {
+                                                                            TOUR_SAMPLE_CLIENT_NAME
+                                                                        }
+                                                                    </span>
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                                    >
+                                                                        Tour
+                                                                        Sample
+                                                                    </Badge>
+                                                                </div>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    {
+                                                                        sampleService.title
+                                                                    }
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                cellPaddingClass
+                                                            }
+                                                        >
+                                                            <Badge variant="outline">
+                                                                Cash
+                                                            </Badge>
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                cellPaddingClass
+                                                            }
+                                                        >
+                                                            <Badge variant="success">
+                                                                Confirmed
+                                                            </Badge>
+                                                        </td>
+                                                        <td
+                                                            className={`${cellPaddingClass} text-right font-medium text-foreground tabular-nums`}
+                                                        >
+                                                            {formatMinorAmount(
+                                                                100000,
+                                                                currency,
+                                                            )}
+                                                        </td>
+                                                        <td
+                                                            className={`${cellPaddingClass} text-right`}
+                                                        >
+                                                            <div className="flex items-center justify-end gap-1">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    data-tour="sample-payment-void-replace-btn"
+                                                                    onClick={
+                                                                        notifyTourSampleAction
+                                                                    }
+                                                                >
+                                                                    <RefreshCw aria-hidden="true" />
+                                                                    <span>
+                                                                        Void /
+                                                                        Replace
+                                                                    </span>
+                                                                </Button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </>
+                                        )}
                                         {payments.data.map((payment) => {
                                             const isVoided =
                                                 payment.status === 'voided';

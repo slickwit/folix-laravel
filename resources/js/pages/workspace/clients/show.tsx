@@ -54,7 +54,9 @@ import { DentalClientSummary } from '@/components/modules/dental/dental-client-s
 import { DentalServiceRecordBadge } from '@/components/modules/dental/dental-service-record-badge';
 import { DentalServiceRecordFields } from '@/components/modules/dental/dental-service-record-fields';
 import { parseDentalConfig } from '@/components/modules/dental/types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -132,6 +134,7 @@ type ClientShowProps = {
     defaultOccurredAtLocal: string;
     defaultPaidAtLocal: string;
     prefillAppointment?: PrefillAppointment | null;
+    is_tour_preview?: boolean;
 };
 
 type PrefillAppointment = {
@@ -828,6 +831,7 @@ function ServiceRecordCard({
     serviceRecordLabel,
     defaultOccurredAtLocal,
     canCreatePayments,
+    isTourPreview = false,
     onRecordPayment,
     onSendSummary,
 }: {
@@ -844,6 +848,7 @@ function ServiceRecordCard({
     serviceRecordLabel: string;
     defaultOccurredAtLocal: string;
     canCreatePayments: boolean;
+    isTourPreview?: boolean;
     onRecordPayment: (serviceRecordId: string) => void;
     onSendSummary: (record: ServiceRecordItem) => void;
 }) {
@@ -931,6 +936,11 @@ function ServiceRecordCard({
                             type="button"
                             variant="outline"
                             size="sm"
+                            data-tour={
+                                isTourPreview
+                                    ? 'sample-record-send-summary-btn'
+                                    : undefined
+                            }
                             onClick={() => onSendSummary(record)}
                         >
                             <Mail aria-hidden="true" />
@@ -945,12 +955,28 @@ function ServiceRecordCard({
                             )}
                         </Button>
 
-                        <Button asChild variant="outline" size="sm">
-                            <Link href={printServiceRecord.url(record.id)}>
+                        {isTourPreview ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                    toast.info(
+                                        'Sample preview mode — click Next in the walkthrough to continue.',
+                                    )
+                                }
+                            >
                                 <Printer aria-hidden="true" />
                                 <span>Print Summary</span>
-                            </Link>
-                        </Button>
+                            </Button>
+                        ) : (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={printServiceRecord.url(record.id)}>
+                                    <Printer aria-hidden="true" />
+                                    <span>Print Summary</span>
+                                </Link>
+                            </Button>
+                        )}
 
                         {!isClientArchived && (
                             <Button
@@ -1267,7 +1293,14 @@ export default function ClientShow({
     publicIntakeUrl = null,
     publicIntakeQrSvg = null,
     publicIntakeFormName = null,
+    is_tour_preview = false,
 }: ClientShowProps) {
+    const isTourPreview = Boolean(is_tour_preview);
+    const notifyTourPreview = () => {
+        toast.info(
+            'Sample preview mode — click Next in the walkthrough to continue.',
+        );
+    };
     const { organization, permissions, labels } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
     const { auth } = usePage<{ auth?: { user?: { id?: number | string } } }>()
@@ -1388,16 +1421,47 @@ export default function ClientShow({
             <Head title={`${client.displayName} — ${labels.clients}`} />
 
             <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-                <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link
-                        href={clientsIndex.url()}
+                        href={
+                            isTourPreview
+                                ? '/workspace/workflows'
+                                : clientsIndex.url()
+                        }
                         prefetch
                         className="inline-flex min-h-8 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                         <ArrowLeft aria-hidden="true" className="size-4" />
-                        <span>All {labels.clients}</span>
+                        <span>
+                            {isTourPreview
+                                ? 'Back to Workflows'
+                                : `All ${labels.clients}`}
+                        </span>
                     </Link>
                 </div>
+
+                {isTourPreview && (
+                    <Alert className="border-primary/30 bg-primary/5">
+                        <ShieldCheck aria-hidden="true" className="size-4" />
+                        <AlertTitle>Sample Client Preview</AlertTitle>
+                        <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <span>
+                                Viewing temporary walkthrough data. No real
+                                records will be changed.
+                            </span>
+                            <Button
+                                asChild
+                                size="sm"
+                                variant="outline"
+                                className="shrink-0 bg-background"
+                            >
+                                <Link href="/workspace/workflows">
+                                    Back to Workflows
+                                </Link>
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {client.isArchived && (
                     <div
@@ -1420,7 +1484,7 @@ export default function ClientShow({
                     </div>
                 )}
 
-                <Card>
+                <Card data-tour="client-profile-header">
                     <CardContent className="flex flex-col gap-4">
                         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                             <div className="min-w-0 flex-1">
@@ -1486,8 +1550,11 @@ export default function ClientShow({
                                     <Button
                                         type="button"
                                         size="sm"
+                                        data-tour="client-log-service-btn"
                                         onClick={() =>
-                                            setLoggingNewRecord(true)
+                                            isTourPreview
+                                                ? notifyTourPreview()
+                                                : setLoggingNewRecord(true)
                                         }
                                     >
                                         <Plus aria-hidden="true" />
@@ -1501,6 +1568,7 @@ export default function ClientShow({
                                             type="button"
                                             variant="outline"
                                             size="sm"
+                                            data-tour="client-print-dropdown"
                                         >
                                             <Printer aria-hidden="true" />
                                             <span>Print</span>
@@ -1510,32 +1578,64 @@ export default function ClientShow({
                                         align="end"
                                         className="w-56"
                                     >
-                                        <DropdownMenuItem asChild>
-                                            <Link
-                                                href={printClientProfile.url(
-                                                    client.id,
-                                                )}
-                                            >
-                                                <FileCheck2
-                                                    aria-hidden="true"
-                                                    className="mr-2 size-4"
-                                                />
-                                                Full {labels.client} Profile
-                                            </Link>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem asChild>
-                                            <Link
-                                                href={printClientPayments.url(
-                                                    client.id,
-                                                )}
-                                            >
-                                                <Printer
-                                                    aria-hidden="true"
-                                                    className="mr-2 size-4"
-                                                />
-                                                Payment Statement (All)
-                                            </Link>
-                                        </DropdownMenuItem>
+                                        {isTourPreview ? (
+                                            <>
+                                                <DropdownMenuItem
+                                                    onSelect={(e) => {
+                                                        e.preventDefault();
+                                                        notifyTourPreview();
+                                                    }}
+                                                >
+                                                    <FileCheck2
+                                                        aria-hidden="true"
+                                                        className="mr-2 size-4"
+                                                    />
+                                                    Full {labels.client} Profile
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    onSelect={(e) => {
+                                                        e.preventDefault();
+                                                        notifyTourPreview();
+                                                    }}
+                                                >
+                                                    <Printer
+                                                        aria-hidden="true"
+                                                        className="mr-2 size-4"
+                                                    />
+                                                    Payment Statement (All)
+                                                </DropdownMenuItem>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <DropdownMenuItem asChild>
+                                                    <Link
+                                                        href={printClientProfile.url(
+                                                            client.id,
+                                                        )}
+                                                    >
+                                                        <FileCheck2
+                                                            aria-hidden="true"
+                                                            className="mr-2 size-4"
+                                                        />
+                                                        Full {labels.client}{' '}
+                                                        Profile
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem asChild>
+                                                    <Link
+                                                        href={printClientPayments.url(
+                                                            client.id,
+                                                        )}
+                                                    >
+                                                        <Printer
+                                                            aria-hidden="true"
+                                                            className="mr-2 size-4"
+                                                        />
+                                                        Payment Statement (All)
+                                                    </Link>
+                                                </DropdownMenuItem>
+                                            </>
+                                        )}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
 
@@ -1543,7 +1643,11 @@ export default function ClientShow({
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => setEditOpen(true)}
+                                    onClick={() =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setEditOpen(true)
+                                    }
                                 >
                                     <Pencil aria-hidden="true" />
                                     <span>Edit {labels.client}</span>
@@ -1555,7 +1659,9 @@ export default function ClientShow({
                                         variant="ghost"
                                         size="sm"
                                         onClick={() =>
-                                            setArchiveConfirmOpen(true)
+                                            isTourPreview
+                                                ? notifyTourPreview()
+                                                : setArchiveConfirmOpen(true)
                                         }
                                     >
                                         <Archive aria-hidden="true" />
@@ -1602,7 +1708,10 @@ export default function ClientShow({
                 )}
 
                 {balanceSummary && (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div
+                        data-tour="client-balance-summary"
+                        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+                    >
                         <Card className="py-3.5">
                             <CardContent className="px-4">
                                 <p className="text-xs font-medium text-muted-foreground">
@@ -1749,15 +1858,24 @@ export default function ClientShow({
                                             canCreatePayments={
                                                 permissions.createPayments
                                             }
+                                            isTourPreview={isTourPreview}
                                             onRecordPayment={(
                                                 serviceRecordId,
                                             ) => {
+                                                if (isTourPreview) {
+                                                    notifyTourPreview();
+                                                    return;
+                                                }
                                                 setInitialPaymentServiceRecordId(
                                                     serviceRecordId,
                                                 );
                                                 setRecordPaymentOpen(true);
                                             }}
-                                            onSendSummary={(targetRecord) =>
+                                            onSendSummary={(targetRecord) => {
+                                                if (isTourPreview) {
+                                                    notifyTourPreview();
+                                                    return;
+                                                }
                                                 setSendSummaryTarget({
                                                     id: targetRecord.id,
                                                     title: targetRecord.title,
@@ -1807,8 +1925,8 @@ export default function ClientShow({
                                                     summaryLastRecipient:
                                                         targetRecord.summaryLastRecipient ??
                                                         null,
-                                                })
-                                            }
+                                                });
+                                            }}
                                         />
                                     ))}
                                 </div>
@@ -1824,7 +1942,12 @@ export default function ClientShow({
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    onClick={() => setRecordPaymentOpen(true)}
+                                    data-tour="client-record-payment-btn"
+                                    onClick={() =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setRecordPaymentOpen(true)
+                                    }
                                 >
                                     <Plus aria-hidden="true" />
                                     <span>Record Payment</span>
@@ -1834,10 +1957,26 @@ export default function ClientShow({
                                 <PaymentLedgerList
                                     payments={payments}
                                     emptyMessage={`No payments recorded for this ${labels.client.toLowerCase()} yet.`}
-                                    onConfirm={setConfirmingPayment}
-                                    onEdit={setEditingPayment}
-                                    onReplace={setReplacingPayment}
-                                    onVoid={setVoidingPayment}
+                                    onConfirm={(p) =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setConfirmingPayment(p)
+                                    }
+                                    onEdit={(p) =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setEditingPayment(p)
+                                    }
+                                    onReplace={(p) =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setReplacingPayment(p)
+                                    }
+                                    onVoid={(p) =>
+                                        isTourPreview
+                                            ? notifyTourPreview()
+                                            : setVoidingPayment(p)
+                                    }
                                 />
                             </CardContent>
                         </Card>

@@ -369,6 +369,7 @@ export default function NotificationSettingsPage({
                         <Button
                             type="button"
                             variant="outline"
+                            data-tour="settings-notifications-test"
                             disabled={sendingTest}
                             onClick={handleSendTest}
                         >

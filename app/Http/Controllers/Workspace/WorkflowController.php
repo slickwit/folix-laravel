@@ -10,6 +10,7 @@ use App\Models\QrCard;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
+use App\Services\WorkflowPreviewService;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -36,5 +37,19 @@ class WorkflowController extends Controller
                 'user_role' => $isOwner ? 'owner' : 'staff',
             ],
         ]);
+    }
+
+    public function previewClient(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        WorkflowPreviewService $previewService,
+    ): Response {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+
+        return Inertia::render(
+            'workspace/clients/show',
+            $previewService->clientProfilePayload($organization, $actor instanceof User ? $actor : null),
+        );
     }
 }

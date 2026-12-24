@@ -129,4 +129,85 @@ class WorkflowsHubTest extends TestCase
             ->get('/workspace/workflows')
             ->assertRedirect('/subscription-expired');
     }
+
+    public function test_preview_client_returns_in_memory_vertical_adapted_payload_without_db_writes(): void
+    {
+        [$dentalOrg, $owner, $staff] = $this->createOrgWithMembers([
+            'name' => 'Smile Dental',
+            'metadata' => ['preset' => ['key' => 'dental']],
+        ]);
+        [$salonOrg, $salonOwner] = $this->createOrgWithMembers([
+            'name' => 'Glow Salon',
+            'metadata' => ['preset' => ['key' => 'salon']],
+        ]);
+
+        $clientsBefore = Client::query()->withoutGlobalScopes()->count();
+        $recordsBefore = ServiceRecord::query()->withoutGlobalScopes()->count();
+        $paymentsBefore = Payment::query()->withoutGlobalScopes()->count();
+
+        $this->actingAs($owner)
+            ->get('/workspace/workflows/preview/client')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workspace/clients/show')
+                ->where('is_tour_preview', true)
+                ->where('client.displayName', 'Maria Santos')
+                ->where('client.hasSignedIntake', true)
+                ->where('balanceSummary.totalBilledMinor', 150000)
+                ->where('balanceSummary.totalConfirmedPaidMinor', 100000)
+                ->where('balanceSummary.totalPendingMinor', 0)
+                ->where('balanceSummary.balanceDueMinor', 50000)
+                ->where('serviceRecords.0.title', 'Oral Prophylaxis & Consultation')
+                ->where('serviceRecords.0.summarySentCount', 0)
+                ->has('payments', 1)
+                ->has('intakeSubmissions', 1)
+            );
+
+        $this->actingAs($staff)
+            ->get('/workspace/workflows/preview/client')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workspace/clients/show')
+                ->where('is_tour_preview', true)
+                ->where('client.displayName', 'Maria Santos')
+            );
+
+        $this->actingAs($salonOwner)
+            ->get('/workspace/workflows/preview/client')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workspace/clients/show')
+                ->where('is_tour_preview', true)
+                ->where('serviceRecords.0.title', 'Haircut & Treatment')
+            );
+
+        $this->assertSame($clientsBefore, Client::query()->withoutGlobalScopes()->count());
+        $this->assertSame($recordsBefore, ServiceRecord::query()->withoutGlobalScopes()->count());
+        $this->assertSame($paymentsBefore, Payment::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_preview_client_redirects_guests_unboarded_and_expired_orgs(): void
+    {
+        $this->get('/workspace/workflows/preview/client')->assertRedirect('/login');
+
+        [, $unboardedOwner] = $this->createOrgWithMembers([
+            'onboarding_completed_at' => null,
+            'plan_tier' => Organization::PLAN_FREE_TRIAL,
+            'subscription_status' => Organization::SUBSCRIPTION_PENDING_TRIAL,
+        ]);
+
+        $this->actingAs($unboardedOwner)
+            ->get('/workspace/workflows/preview/client')
+            ->assertRedirect('/setup');
+
+        [, $expiredOwner] = $this->createOrgWithMembers([
+            'plan_tier' => Organization::PLAN_FREE_TRIAL,
+            'subscription_status' => Organization::SUBSCRIPTION_EXPIRED,
+            'trial_ends_at' => now()->subDay(),
+        ]);
+
+        $this->actingAs($expiredOwner)
+            ->get('/workspace/workflows/preview/client')
+            ->assertRedirect('/subscription-expired');
+    }
 }

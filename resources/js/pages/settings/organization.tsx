@@ -435,7 +435,10 @@ export default function OrganizationSettings({
                                     )}
                                 />
 
-                                <div className="space-y-3 rounded-xl border bg-card p-4">
+                                <div
+                                    data-tour="settings-org-display"
+                                    className="space-y-3 rounded-xl border bg-card p-4"
+                                >
                                     <div>
                                         <h3 className="text-sm font-semibold text-foreground">
                                             Display Settings

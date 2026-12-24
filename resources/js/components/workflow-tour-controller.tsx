@@ -109,7 +109,7 @@ export function WorkflowTourController() {
         let cancelled = false;
         let attempts = 0;
         let retryTimer: number | null = null;
-        const maxAttempts = 20;
+        const maxAttempts = 30;
 
         const tryHighlight = () => {
             if (cancelled) {
@@ -128,7 +128,7 @@ export function WorkflowTourController() {
                 if (attempts < maxAttempts) {
                     retryTimer = window.setTimeout(() => {
                         window.requestAnimationFrame(tryHighlight);
-                    }, 40);
+                    }, 50);
 
                     return;
                 }
@@ -145,10 +145,25 @@ export function WorkflowTourController() {
 
             destroyActiveDriver();
 
+            target.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',
+            });
+
             const total = steps.length;
             const stepNumber = tourStepIndex + 1;
             const isFirst = tourStepIndex === 0;
             const isLast = stepNumber === total;
+
+            const currentStepConfig = {
+                element: target,
+                popover: {
+                    title: activeStep.title,
+                    description: `${activeTour.title} · Step ${stepNumber} of ${total}: ${activeStep.body}`,
+                    side: 'bottom' as const,
+                    align: 'start' as const,
+                },
+            };
 
             const instance = driver({
                 animate: true,
@@ -165,17 +180,11 @@ export function WorkflowTourController() {
                 prevBtnText: 'Back',
                 nextBtnText: isLast ? 'Finish' : 'Next',
                 doneBtnText: 'Finish',
-                steps: [
-                    {
-                        element: target,
-                        popover: {
-                            title: activeStep.title,
-                            description: `${activeTour.title} · Step ${stepNumber} of ${total}: ${activeStep.body}`,
-                            side: 'bottom',
-                            align: 'start',
-                        },
-                    },
-                ],
+                // Include a placeholder step at index 0 when !isFirst so driver.js
+                // sees hasPrevious === true and does not disable the Back button.
+                steps: isFirst
+                    ? [currentStepConfig]
+                    : [{ popover: { title: '' } }, currentStepConfig],
                 onPrevClick: () => {
                     if (tourStepIndex > 0) {
                         instance.destroy();
@@ -214,7 +223,7 @@ export function WorkflowTourController() {
             });
 
             driverRef.current = instance;
-            instance.drive(0);
+            instance.drive(isFirst ? 0 : 1);
         };
 
         window.requestAnimationFrame(tryHighlight);

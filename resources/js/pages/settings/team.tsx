@@ -234,7 +234,11 @@ export default function TeamSettings({
                                 <InputError message={errors.role} />
                             </div>
 
-                            <Button type="submit" disabled={processing}>
+                            <Button
+                                type="submit"
+                                data-tour="settings-team-invite"
+                                disabled={processing}
+                            >
                                 {processing ? (
                                     <Loader2
                                         aria-hidden="true"

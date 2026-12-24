@@ -89,6 +89,14 @@ import {
 import { EmptyState } from '@/components/workspace/empty-state';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+    TOUR_SAMPLE_CLIENT_PHONE,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { cn } from '@/lib/utils';
 import type { ProviderOption, ServiceCatalogItem } from '@/types';
@@ -244,7 +252,7 @@ export default function AppointmentsIndex({
     catalogItems,
     recentUnlinkedCheckIns,
 }: AppointmentsIndexProps) {
-    const { labels } = useWorkspaceOrganization();
+    const { organization, labels } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
     const [searchInput, setSearchInput] = useState(filters.search);
     const [statusInput, setStatusInput] = useState(filters.status);
@@ -516,6 +524,20 @@ export default function AppointmentsIndex({
             },
         });
     }
+
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const tourStepIndex = useWorkflowTourStore((state) => state.tourStepIndex);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'receive-client',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
+    const sampleApptStage: 'scheduled' | 'checked_in' | 'in_progress' =
+        tourStepIndex >= 5
+            ? 'in_progress'
+            : tourStepIndex >= 4
+              ? 'checked_in'
+              : 'scheduled';
 
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printAppointments.url({
@@ -953,7 +975,7 @@ export default function AppointmentsIndex({
                 {/* Schedule Table */}
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {appointments.length === 0 ? (
+                        {appointments.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={Calendar}
                                 title={`No appointments for this ${filters.view === 'week' ? 'week' : 'day'}`}
@@ -1015,6 +1037,154 @@ export default function AppointmentsIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-middle">
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Checkbox
+                                                        disabled
+                                                        aria-label="Sample tour row"
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} whitespace-nowrap tabular-nums`}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span className="text-sm font-medium text-foreground">
+                                                            10:00 AM
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            to 10:45 AM
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_NAME
+                                                                }
+                                                            </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                            >
+                                                                Tour Sample
+                                                            </Badge>
+                                                            <Badge
+                                                                variant="secondary"
+                                                                className="text-[10px]"
+                                                            >
+                                                                Walk-In
+                                                            </Badge>
+                                                        </div>
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            {
+                                                                TOUR_SAMPLE_CLIENT_PHONE
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span className="font-medium text-foreground">
+                                                            {
+                                                                sampleService.title
+                                                            }
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {providerLabel}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col items-start gap-1">
+                                                        <Badge
+                                                            variant={
+                                                                sampleApptStage ===
+                                                                'in_progress'
+                                                                    ? 'success'
+                                                                    : sampleApptStage ===
+                                                                        'checked_in'
+                                                                      ? 'info'
+                                                                      : 'secondary'
+                                                            }
+                                                        >
+                                                            {sampleApptStage ===
+                                                            'in_progress'
+                                                                ? 'In Progress'
+                                                                : sampleApptStage ===
+                                                                    'checked_in'
+                                                                  ? 'Checked In'
+                                                                  : 'Scheduled'}
+                                                        </Badge>
+                                                        {sampleApptStage ===
+                                                            'checked_in' && (
+                                                            <Badge variant="warning">
+                                                                No Intake Form
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right`}
+                                                >
+                                                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-appt-checkin-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <UserCheck aria-hidden="true" />
+                                                            <span>
+                                                                Check In
+                                                            </span>
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-appt-link-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <Link2 aria-hidden="true" />
+                                                            <span>
+                                                                Link{' '}
+                                                                {labels.client}
+                                                            </span>
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="default"
+                                                            data-tour="sample-appt-log-service-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <Stethoscope aria-hidden="true" />
+                                                            <span>
+                                                                Log Service
+                                                            </span>
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
                                         {appointments.map((item) => {
                                             const statusMeta =
                                                 STATUS_META[item.status];

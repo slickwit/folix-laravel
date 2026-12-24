@@ -39,6 +39,14 @@ import {
 } from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+    TOUR_SAMPLE_CLIENT_PHONE,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import type { IntakeSubmissionItem } from '@/types';
 
@@ -85,7 +93,7 @@ export default function CheckInsIndex({
     publicIntakeFormName,
     todaysUnlinkedAppointments = [],
 }: CheckInsIndexProps) {
-    const { labels, permissions } = useWorkspaceOrganization();
+    const { organization, labels, permissions } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
     const [dateFromInput, setDateFromInput] = useState(filters.date_from);
     const [dateToInput, setDateToInput] = useState(filters.date_to);
@@ -215,6 +223,13 @@ export default function CheckInsIndex({
             },
         );
     };
+
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'receive-client',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
 
     const activeFilterChips: ActiveFilterChip[] = [];
     if (filters.status !== 'all') {
@@ -455,7 +470,7 @@ export default function CheckInsIndex({
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {submissions.data.length === 0 ? (
+                        {submissions.data.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={ClipboardCheck}
                                 title="No intake submissions yet"
@@ -528,6 +543,88 @@ export default function CheckInsIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-middle">
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Checkbox
+                                                        disabled
+                                                        aria-label="Sample tour row"
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground`}
+                                                >
+                                                    Just now
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_NAME
+                                                                }
+                                                            </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                            >
+                                                                Tour Sample
+                                                            </Badge>
+                                                        </div>
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            {
+                                                                TOUR_SAMPLE_CLIENT_PHONE
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-foreground">
+                                                            {
+                                                                sampleService.intakeFormName
+                                                            }
+                                                        </span>
+                                                        <Badge variant="secondary">
+                                                            v1
+                                                        </Badge>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="warning">
+                                                        Needs Link
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right`}
+                                                >
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-intake-inspect-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <Link2 aria-hidden="true" />
+                                                            <span>
+                                                                Inspect / Link
+                                                            </span>
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
                                         {submissions.data.map((submission) => {
                                             const displayName =
                                                 submission.suggestedClient

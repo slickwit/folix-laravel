@@ -130,7 +130,7 @@ export default function ReportsIndex({
                             </a>
                         </Button>
 
-                        <Button asChild>
+                        <Button asChild data-tour="reports-print-button">
                             <Link href={printUrl}>
                                 <Printer aria-hidden="true" />
                                 <span>Print Close-Out Report</span>

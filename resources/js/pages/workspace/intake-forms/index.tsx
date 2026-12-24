@@ -826,7 +826,10 @@ export default function IntakeFormsIndex({
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div
+                        data-tour="intake-forms-actions"
+                        className="flex flex-wrap items-center gap-2"
+                    >
                         <Button
                             type="button"
                             variant="outline"

@@ -34,6 +34,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+    TOUR_SAMPLE_CLIENT_PHONE,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import {
@@ -104,7 +112,7 @@ export default function FollowUpsIndex({
     todayDateLocal,
     followUps,
 }: FollowUpsIndexProps) {
-    const { labels } = useWorkspaceOrganization();
+    const { organization, labels } = useWorkspaceOrganization();
     const [searchInput, setSearchInput] = useState(filters.search);
     const [completingItem, setCompletingItem] =
         useState<FollowUpPageItem | null>(null);
@@ -213,6 +221,13 @@ export default function FollowUpsIndex({
             onRemove: clearSearch,
         });
     }
+
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'daily-monthly-closeout',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
 
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printFollowUps.url({
@@ -362,7 +377,7 @@ export default function FollowUpsIndex({
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {followUps.data.length === 0 ? (
+                        {followUps.data.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={CalendarClock}
                                 title="No follow-ups in this queue"
@@ -423,6 +438,78 @@ export default function FollowUpsIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-top">
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Checkbox
+                                                        disabled
+                                                        aria-label="Sample follow-up row"
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_NAME
+                                                                }
+                                                            </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                            >
+                                                                Tour Sample
+                                                            </Badge>
+                                                        </div>
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            {
+                                                                TOUR_SAMPLE_CLIENT_PHONE
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <span className="font-medium text-foreground">
+                                                        {sampleService.title}
+                                                    </span>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="warning">
+                                                        Due Today
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs text-muted-foreground`}
+                                                >
+                                                    {sampleService.followUpNote}
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right`}
+                                                >
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-followup-done-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            Mark Done
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
                                         {followUps.data.map((item) => {
                                             const bucket =
                                                 BUCKET_META[item.bucket];

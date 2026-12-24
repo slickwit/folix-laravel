@@ -55,6 +55,12 @@ import {
 import { EmptyState } from '@/components/workspace/empty-state';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import type { ServiceCatalogItem } from '@/types';
 
@@ -359,6 +365,13 @@ export default function ServiceCatalogIndex({
         });
     }
 
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'service-catalog',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
+
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printServiceCatalog.url({
             query: ids
@@ -405,13 +418,18 @@ export default function ServiceCatalogIndex({
                             <Button
                                 type="button"
                                 variant="outline"
+                                data-tour="catalog-import-button"
                                 onClick={() => setImportOpen(true)}
                             >
                                 <Upload aria-hidden="true" />
                                 <span>Import CSV</span>
                             </Button>
 
-                            <Button type="button" onClick={openCreate}>
+                            <Button
+                                type="button"
+                                data-tour="catalog-new-button"
+                                onClick={openCreate}
+                            >
                                 <Plus aria-hidden="true" />
                                 <span>Add Service</span>
                             </Button>
@@ -513,7 +531,7 @@ export default function ServiceCatalogIndex({
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {items.length === 0 ? (
+                        {items.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={Tags}
                                 title="No catalog services yet"
@@ -584,6 +602,91 @@ export default function ServiceCatalogIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-middle">
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Checkbox
+                                                        disabled
+                                                        aria-label="Sample catalog row"
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {
+                                                                    sampleService.title
+                                                                }
+                                                            </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                            >
+                                                                Tour Sample
+                                                            </Badge>
+                                                        </div>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            Has defaults ·
+                                                            Follow-up:{' '}
+                                                            {
+                                                                sampleService.followUpDays
+                                                            }
+                                                            d
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    {sampleService.category}
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} tabular-nums`}
+                                                >
+                                                    {
+                                                        sampleService.durationMinutes
+                                                    }{' '}
+                                                    min
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right font-medium text-foreground tabular-nums`}
+                                                >
+                                                    {formatMinorAmount(
+                                                        sampleService.priceMinor,
+                                                        currency,
+                                                    )}
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="success">
+                                                        Active
+                                                    </Badge>
+                                                </td>
+                                                {canManage && (
+                                                    <td
+                                                        className={`${cellPaddingClass} text-right`}
+                                                    >
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-catalog-edit-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <Pencil aria-hidden="true" />
+                                                            <span>Edit</span>
+                                                        </Button>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        )}
                                         {items.map((item) => {
                                             const isToggling =
                                                 togglingId === item.id;

@@ -47,6 +47,13 @@ import {
     type EditablePendingPayment,
 } from '@/components/workspace/payment-form-dialog';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { cn } from '@/lib/utils';
 import { edit as editOrganization } from '@/routes/organization';
 
@@ -308,6 +315,13 @@ export default function ReceivablesIndex({
             },
         });
     }
+
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'record-payments',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
 
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printReceivables.url({
@@ -680,7 +694,7 @@ export default function ReceivablesIndex({
                 {/* Receivables Table */}
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {receivables.data.length === 0 ? (
+                        {receivables.data.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={Building2}
                                 title="No third-party receivables"
@@ -743,6 +757,93 @@ export default function ReceivablesIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-middle">
+                                                {permissions.confirmPayments && (
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <Checkbox
+                                                            disabled
+                                                            aria-label="Sample receivable row"
+                                                        />
+                                                    </td>
+                                                )}
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span>Today</span>
+                                                        <span className="text-[11px]">
+                                                            0d aging
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="font-medium text-foreground">
+                                                            {
+                                                                TOUR_SAMPLE_CLIENT_NAME
+                                                            }
+                                                        </span>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                        >
+                                                            Tour Sample
+                                                        </Badge>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <span className="text-foreground">
+                                                        {sampleService.title}
+                                                    </span>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="outline">
+                                                        Maxicare
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        data-tour="sample-receivable-action"
+                                                        onClick={
+                                                            notifyTourSampleAction
+                                                        }
+                                                    >
+                                                        LOA-DEMO-2026
+                                                    </Button>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="warning">
+                                                        Pending
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right font-medium text-foreground tabular-nums`}
+                                                >
+                                                    {formatMinorAmount(
+                                                        150000,
+                                                        currency,
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        )}
                                         {receivables.data.map((item) => (
                                             <tr
                                                 key={item.id}

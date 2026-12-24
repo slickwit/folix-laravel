@@ -221,6 +221,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('qr-studio/{qrCard}/print', [QrCardController::class, 'print'])->name('qr-studio.print');
 
             Route::get('workflows', [WorkflowController::class, 'index'])->name('workflows.index');
+            Route::get('workflows/preview/client', [WorkflowController::class, 'previewClient'])->name('workflows.preview-client');
         });
 });
 

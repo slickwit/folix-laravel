@@ -467,7 +467,11 @@ export default function QrStudioIndex({
                     </div>
 
                     {can_manage && (
-                        <Button type="button" onClick={startNewCard}>
+                        <Button
+                            type="button"
+                            data-tour="qr-new-card-button"
+                            onClick={startNewCard}
+                        >
                             <Plus aria-hidden="true" />
                             <span>New QR Card</span>
                         </Button>
@@ -521,6 +525,11 @@ export default function QrStudioIndex({
                                             asChild
                                             size="sm"
                                             variant="outline"
+                                            data-tour={
+                                                card.is_default_intake
+                                                    ? 'qr-default-intake-print'
+                                                    : undefined
+                                            }
                                             className="h-7 flex-1 text-xs"
                                         >
                                             <Link
@@ -575,7 +584,10 @@ export default function QrStudioIndex({
                 {/* Split-Screen Editor + Sticky Preview */}
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                     {can_manage && (
-                        <Card className="lg:col-span-7">
+                        <Card
+                            data-tour="qr-editor-panel"
+                            className="lg:col-span-7"
+                        >
                             <CardHeader>
                                 <CardTitle className="text-base">
                                     {creatingNew
@@ -1405,6 +1417,7 @@ export default function QrStudioIndex({
 
                     {/* Sticky Light-Mode Live Standee Preview */}
                     <div
+                        data-tour="qr-live-preview"
                         className={cn(
                             'lg:sticky lg:top-20',
                             can_manage

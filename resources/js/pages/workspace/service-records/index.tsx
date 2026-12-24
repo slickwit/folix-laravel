@@ -40,6 +40,14 @@ import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+    TOUR_SAMPLE_CLIENT_PHONE,
+} from '@/lib/workflow-sample-data';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 import type { MetadataMap, ProviderOption } from '@/types';
@@ -313,6 +321,13 @@ export default function ServiceRecordsIndex({
         });
     }
 
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'daily-monthly-closeout',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
+
     const buildPrintUrl = (ids?: (string | number)[]) =>
         printServiceRecords.url({
             query: ids
@@ -478,7 +493,7 @@ export default function ServiceRecordsIndex({
 
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
-                        {records.data.length === 0 ? (
+                        {records.data.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={FileText}
                                 title={`No ${labels.serviceRecords.toLowerCase()} yet`}
@@ -540,6 +555,102 @@ export default function ServiceRecordsIndex({
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-dashed divide-border/80">
+                                        {showTourSample && (
+                                            <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-top">
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Checkbox
+                                                        disabled
+                                                        aria-label="Sample tour row"
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-xs whitespace-nowrap text-muted-foreground tabular-nums`}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span>Today</span>
+                                                        <span className="text-[11px] font-medium text-foreground">
+                                                            {providerLabel}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="font-medium text-foreground">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_NAME
+                                                                }
+                                                            </span>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
+                                                            >
+                                                                Tour Sample
+                                                            </Badge>
+                                                        </div>
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
+                                                            {
+                                                                TOUR_SAMPLE_CLIENT_PHONE
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <div className="flex flex-col gap-0.5">
+                                                        <span className="font-medium text-foreground">
+                                                            {
+                                                                sampleService.title
+                                                            }
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {
+                                                                sampleService.summary
+                                                            }
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="warning">
+                                                        Due Today
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={cellPaddingClass}
+                                                >
+                                                    <Badge variant="warning">
+                                                        Partial
+                                                    </Badge>
+                                                </td>
+                                                <td
+                                                    className={`${cellPaddingClass} text-right`}
+                                                >
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            data-tour="sample-service-record-send-btn"
+                                                            onClick={
+                                                                notifyTourSampleAction
+                                                            }
+                                                        >
+                                                            <Mail aria-hidden="true" />
+                                                            <span>
+                                                                Send Summary
+                                                            </span>
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        )}
                                         {records.data.map((record) => {
                                             const fuMeta =
                                                 record.followUpBucket !== 'none'
