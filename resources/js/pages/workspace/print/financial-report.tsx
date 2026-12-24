@@ -181,13 +181,14 @@ export default function PrintFinancialReport({
                             <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                                 <p className="text-xs text-slate-600">
                                     {organization.labels.serviceRecords} /
-                                    Check-Ins
+                                    Intake Forms
                                 </p>
                                 <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
                                     {report.summary.serviceRecordsCount}
                                 </p>
                                 <p className="text-[11px] text-slate-500 tabular-nums">
-                                    {report.summary.submissionsCount} check-ins
+                                    {report.summary.submissionsCount} intake
+                                    forms
                                 </p>
                             </div>
                         </div>

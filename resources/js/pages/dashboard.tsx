@@ -520,7 +520,7 @@ export default function Dashboard({
                     <Card className="gap-2 py-5">
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 px-5 pb-0">
                             <CardTitle className="text-sm font-medium text-muted-foreground">
-                                Check-Ins
+                                Intake Queue
                             </CardTitle>
                             <span className="flex size-8 items-center justify-center rounded-lg bg-status-info text-status-info-foreground">
                                 <ClipboardList
@@ -580,7 +580,7 @@ export default function Dashboard({
 
                 {/* Compact Needs Attention Strip */}
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {/* 1. Unlinked Check-Ins */}
+                    {/* 1. Unlinked Intake Forms */}
                     <Card className="flex flex-col justify-between">
                         <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
                             <div className="flex items-center gap-2">
@@ -589,7 +589,7 @@ export default function Dashboard({
                                     className="size-4 text-muted-foreground"
                                 />
                                 <CardTitle className="text-sm font-semibold">
-                                    Unlinked Check-Ins
+                                    Unlinked Intake Forms
                                 </CardTitle>
                             </div>
                             <Badge
@@ -606,7 +606,7 @@ export default function Dashboard({
                         <CardContent className="flex flex-1 flex-col justify-between gap-3 pt-0">
                             {unlinkedCheckIns.items.length === 0 ? (
                                 <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                                    All check-ins are linked to{' '}
+                                    All intake submissions are linked to{' '}
                                     {labels.clients.toLowerCase()}.
                                 </p>
                             ) : (
@@ -651,7 +651,7 @@ export default function Dashboard({
                                 prefetch
                                 className="inline-flex items-center gap-1 border-t border-dashed pt-3 text-xs font-medium text-primary underline-offset-4 hover:underline"
                             >
-                                <span>Review in Check-Ins</span>
+                                <span>Review in Intake Queue</span>
                                 <ArrowRight
                                     aria-hidden="true"
                                     className="size-3.5"

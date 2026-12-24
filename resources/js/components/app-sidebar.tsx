@@ -82,7 +82,7 @@ export function AppSidebar() {
                           ...(permissions.manageClients
                               ? [
                                     {
-                                        title: 'Check-Ins',
+                                        title: 'Intake Queue',
                                         href: checkInsIndex(),
                                         icon: ClipboardCheck,
                                         badge: sidebarCounts.unlinkedCheckIns,

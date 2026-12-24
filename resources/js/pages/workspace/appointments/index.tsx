@@ -70,6 +70,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -1050,6 +1055,50 @@ export default function AppointmentsIndex({
                                                                             Form
                                                                         </Badge>
                                                                     )}
+                                                                {!item.clientId &&
+                                                                    (item.status ===
+                                                                        'checked_in' ||
+                                                                        item.status ===
+                                                                            'in_progress') && (
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger
+                                                                                asChild
+                                                                            >
+                                                                                <Badge
+                                                                                    variant="warning"
+                                                                                    tabIndex={
+                                                                                        0
+                                                                                    }
+                                                                                >
+                                                                                    No
+                                                                                    Intake
+                                                                                    Form
+                                                                                </Badge>
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent className="max-w-64">
+                                                                                No
+                                                                                signed
+                                                                                intake
+                                                                                form
+                                                                                linked
+                                                                                yet
+                                                                                —
+                                                                                use
+                                                                                Link
+                                                                                Client
+                                                                                to
+                                                                                match
+                                                                                a
+                                                                                submission
+                                                                                or
+                                                                                hand
+                                                                                over
+                                                                                the
+                                                                                Intake
+                                                                                QR.
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    )}
                                                             </div>
                                                             {item.clientPhone && (
                                                                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
@@ -1862,12 +1911,12 @@ export default function AppointmentsIndex({
                         ) : linkForm.data.mode === 'check_in' ? (
                             <div className="flex flex-col gap-2">
                                 <Label>
-                                    Recent Unlinked Check-Ins (Last 48h)
+                                    Recent Unlinked Intake Forms (Last 48h)
                                 </Label>
                                 {recentUnlinkedCheckIns.length === 0 ? (
                                     <p className="rounded-lg border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-                                        No unlinked check-ins in the last 48
-                                        hours.
+                                        No unlinked intake submissions in the
+                                        last 48 hours.
                                     </p>
                                 ) : (
                                     <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">

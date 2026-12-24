@@ -311,7 +311,7 @@ class CheckInController extends Controller
 
         return Inertia::render('workspace/print/table-report', TablePagination::buildPrintProps(
             organization: $organization,
-            title: 'Check-Ins',
+            title: 'Intake Queue',
             columns: [
                 ['key' => 'submittedAt', 'label' => 'Submitted'],
                 ['key' => 'respondent', 'label' => 'Respondent'],

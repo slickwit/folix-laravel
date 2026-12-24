@@ -204,8 +204,8 @@ export function GlobalCommandPalette() {
             {
                 id: 'page-check-ins',
                 group: 'pages',
-                title: 'Check-Ins',
-                subtitle: 'Public intake submissions queue',
+                title: 'Intake Queue',
+                subtitle: 'Public intake submissions queue (check-ins)',
                 icon: ClipboardCheck,
                 allowed: Boolean(organization && permissions.manageClients),
                 onSelect: () => navigateTo(checkInsIndex.url()),

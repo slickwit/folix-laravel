@@ -101,7 +101,7 @@ export default function CheckInsIndex({
         setLayoutProps({
             breadcrumbs: [
                 {
-                    title: 'Check-Ins',
+                    title: 'Intake Queue',
                     href: checkInsIndex(),
                 },
             ],
@@ -287,18 +287,18 @@ export default function CheckInsIndex({
 
     return (
         <>
-            <Head title="Check-Ins" />
+            <Head title="Intake Queue" />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
                 <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
                     <div className="min-w-0">
                         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                            Check-Ins
+                            Intake Queue
                         </h1>
                         <p className="mt-0.5 text-sm text-muted-foreground">
-                            Review signed intake submissions, link waiting-room
-                            check-ins to {labels.clients.toLowerCase()}, and
-                            print consent copies ({timezone}).
+                            Review signed intake submissions, match waiting-room
+                            forms to {labels.clients.toLowerCase()}, and print
+                            consent copies ({timezone}).
                         </p>
                     </div>
 
@@ -380,7 +380,7 @@ export default function CheckInsIndex({
                                 visitWithFilters({ search: value })
                             }
                             searchPlaceholder={`Search by ${labels.client.toLowerCase()} name or phone…`}
-                            searchAriaLabel="Search check-ins"
+                            searchAriaLabel="Search intake queue"
                             isLoading={isFetching}
                             selectedCount={selectedIds.length}
                             onClearSelection={clearSelection}
@@ -435,8 +435,8 @@ export default function CheckInsIndex({
                         {submissions.data.length === 0 ? (
                             <EmptyState
                                 icon={ClipboardCheck}
-                                title="No check-ins yet"
-                                description="Share your public intake link or QR code so respondents can check in from their phone or waiting-room tablet."
+                                title="No intake submissions yet"
+                                description="Share your public intake link or QR code so respondents can submit their form from a phone or waiting-room tablet."
                                 action={
                                     publicIntakeUrl ? (
                                         <Button
@@ -482,7 +482,7 @@ export default function CheckInsIndex({
                                                             checked === true,
                                                         )
                                                     }
-                                                    aria-label="Select all check-ins on page"
+                                                    aria-label="Select all intake submissions on page"
                                                 />
                                             </th>
                                             <th className={headPaddingClass}>
@@ -707,7 +707,7 @@ export default function CheckInsIndex({
                             }}
                             prevPageUrl={submissions.prevPageUrl}
                             nextPageUrl={submissions.nextPageUrl}
-                            itemLabel="check-ins"
+                            itemLabel="submissions"
                         />
                     </CardContent>
                 </Card>

@@ -268,8 +268,8 @@ export default function ReportsIndex({
                     <Card className="gap-1.5 py-4">
                         <CardHeader className="px-5 pb-0">
                             <CardTitle className="text-sm font-medium text-muted-foreground">
-                                Completed {labels.serviceRecords} &amp;
-                                Check-Ins
+                                Completed {labels.serviceRecords} &amp; Intake
+                                Forms
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="px-5">
@@ -279,8 +279,8 @@ export default function ReportsIndex({
                             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                                 {report.summary.submissionsCount}{' '}
                                 {report.summary.submissionsCount === 1
-                                    ? 'check-in submitted'
-                                    : 'check-ins submitted'}
+                                    ? 'intake form submitted'
+                                    : 'intake forms submitted'}
                             </p>
                         </CardContent>
                     </Card>
