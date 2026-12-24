@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings, ShieldCheck } from 'lucide-react';
+import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -44,6 +45,19 @@ export function UserMenuContent({ user }: Props) {
                         Settings
                     </Link>
                 </DropdownMenuItem>
+                {user.is_super_admin === true && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            className="block w-full cursor-pointer"
+                            href={adminIndex()}
+                            prefetch
+                            onClick={cleanup}
+                        >
+                            <ShieldCheck className="mr-2" />
+                            Super Admin
+                        </Link>
+                    </DropdownMenuItem>
+                )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

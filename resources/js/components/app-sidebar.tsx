@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Building2,
@@ -14,6 +14,7 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
+import { AdminSidebar } from '@/components/admin-sidebar';
 import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
@@ -43,8 +44,13 @@ import { edit as editProfile } from '@/routes/profile';
 import type { NavGroup } from '@/types';
 
 export function AppSidebar() {
+    const { auth } = usePage().props;
     const { organization, labels, permissions, sidebarCounts } =
         useWorkspaceOrganization();
+
+    if (auth?.user?.is_super_admin === true && !organization) {
+        return <AdminSidebar />;
+    }
 
     const navGroups: NavGroup[] = [
         {

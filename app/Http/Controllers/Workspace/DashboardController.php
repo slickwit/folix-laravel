@@ -13,6 +13,7 @@ use App\Models\ServiceRecord;
 use App\Support\IntakeQrCode;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -25,11 +26,15 @@ class DashboardController extends Controller
      */
     private const RANGES = ['7d', '30d', 'month'];
 
-    public function __invoke(Request $request, WorkspaceOrganization $workspace): Response
+    public function __invoke(Request $request, WorkspaceOrganization $workspace): Response|RedirectResponse
     {
         $organization = $workspace->model();
 
         if ($organization === null) {
+            if ($request->user()?->isSuperAdmin()) {
+                return to_route('admin.index');
+            }
+
             return Inertia::render('dashboard', [
                 'hasOrganization' => false,
                 'summary' => null,

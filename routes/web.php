@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminOrganizationController;
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\SetupController;
@@ -44,6 +45,14 @@ Route::middleware('intake.form')->group(function () {
         ->middleware('throttle:public-intake')
         ->name('intake.store');
 });
+
+Route::middleware(['auth', 'super-admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::get('/', [AdminOrganizationController::class, 'index'])->name('index');
+        Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
+    });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::middleware('organization.active')->group(function () {

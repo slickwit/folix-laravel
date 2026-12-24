@@ -11,7 +11,7 @@ class EnsureOrganizationOnboarded
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->routeIs('setup.*', 'logout', 'intake.*')) {
+        if ($request->routeIs('setup.*', 'admin.*', 'logout', 'intake.*')) {
             return $next($request);
         }
 
