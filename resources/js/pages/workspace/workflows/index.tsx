@@ -188,11 +188,16 @@ export default function WorkflowsHub({ readiness }: WorkflowsHubProps) {
                         )}
                     </CardHeader>
                     <CardContent className="pt-0">
-                        <Progress
-                            value={progressPercent}
-                            aria-label={`Guided workflows progress: ${completedVisibleCount} of ${visibleTours.length} completed`}
-                            className="max-w-md"
-                        />
+                        <div className="flex items-center gap-3">
+                            <Progress
+                                value={progressPercent}
+                                aria-label={`Guided workflows progress: ${completedVisibleCount} of ${visibleTours.length} completed`}
+                                className="flex-1"
+                            />
+                            <span className="shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
+                                {progressPercent}%
+                            </span>
+                        </div>
                     </CardContent>
                 </Card>
 
