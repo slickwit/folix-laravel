@@ -3,3 +3,11 @@ packages:
 
 publicHoistPattern:
     - '@inertiajs/core'
+
+supportedArchitectures:
+    os:
+        - current
+        - linux
+        - win32
+    cpu:
+        - x64
