@@ -46,6 +46,53 @@ export function parseMajorToMinorHalfUp(
     return roundHalfUp(parsed * 100);
 }
 
+export function getDiscountValidationError({
+    grossAmountMinor,
+    discountType,
+    rawDiscountValue,
+}: {
+    grossAmountMinor: number;
+    discountType: DiscountType;
+    rawDiscountValue: string | number | null | undefined;
+}): string | null {
+    if (discountType !== 'fixed' && discountType !== 'percentage') {
+        return null;
+    }
+
+    const rawString =
+        rawDiscountValue === null || rawDiscountValue === undefined
+            ? ''
+            : String(rawDiscountValue).trim();
+
+    if (rawString === '') {
+        return null;
+    }
+
+    const parsed = Number.parseFloat(rawString);
+    if (!Number.isFinite(parsed)) {
+        return discountType === 'fixed'
+            ? 'Enter a valid fixed discount amount.'
+            : 'Enter a valid percentage between 0 and 100.';
+    }
+
+    if (discountType === 'fixed') {
+        if (parsed < 0) {
+            return 'Fixed discount cannot be negative.';
+        }
+        const fixedMinor = roundHalfUp(parsed * 100);
+        if (fixedMinor > Math.max(0, Math.round(grossAmountMinor))) {
+            return 'Fixed discount cannot exceed the gross fee.';
+        }
+        return null;
+    }
+
+    if (parsed < 0 || parsed > 100) {
+        return 'Percentage must be between 0 and 100.';
+    }
+
+    return null;
+}
+
 export function calculateDiscount({
     grossAmountMinor,
     discountType,

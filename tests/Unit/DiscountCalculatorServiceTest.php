@@ -103,4 +103,41 @@ class DiscountCalculatorServiceTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->service->calculate(50000, 'percentage', 105, false);
     }
+
+    public function test_10_case_centavo_parity_matrix_matches_typescript(): void
+    {
+        // Non-VAT SC/PWD: [grossMinor, expectedDiscountMinor, expectedNetMinor]
+        $nonVatCases = [
+            [100000, 20000, 80000],  // ₱1,000.00 -> -₱200.00, net ₱800.00
+            [50000, 10000, 40000],   // ₱500.00   -> -₱100.00, net ₱400.00
+            [33333, 6667, 26666],    // ₱333.33   -> -₱66.67,  net ₱266.66
+            [150050, 30010, 120040], // ₱1,500.50 -> -₱300.10, net ₱1,200.40
+            [0, 0, 0],               // ₱0.00     -> ₱0.00,    net ₱0.00
+        ];
+
+        foreach ($nonVatCases as [$gross, $expectedDiscount, $expectedNet]) {
+            $result = $this->service->calculate($gross, 'senior_citizen', null, false);
+            $this->assertSame(0, $result['vat_exempt_amount_minor'], "Non-VAT VAT exempt mismatch for {$gross}");
+            $this->assertSame($expectedDiscount, $result['discount_amount_minor'], "Non-VAT discount mismatch for {$gross}");
+            $this->assertSame($expectedNet, $result['net_amount_minor'], "Non-VAT net mismatch for {$gross}");
+            $this->assertFalse($result['is_vat_exempt_applied']);
+        }
+
+        // VAT-Registered SC/PWD: [grossMinor, expectedVatMinor, expectedDiscountMinor, expectedNetMinor]
+        $vatCases = [
+            [112000, 12000, 20000, 80000],  // ₱1,120.00 -> VAT -₱120.00, disc -₱200.00, net ₱800.00
+            [50000, 5357, 8929, 35714],     // ₱500.00   -> VAT -₱53.57,  disc -₱89.29,  net ₱357.14
+            [150000, 16071, 26786, 107143], // ₱1,500.00 -> VAT -₱160.71, disc -₱267.86, net ₱1,071.43
+            [33333, 3571, 5952, 23810],     // ₱333.33   -> VAT -₱35.71,  disc -₱59.52,  net ₱238.10
+            [9999, 1071, 1786, 7142],       // ₱99.99    -> VAT -₱10.71,  disc -₱17.86,  net ₱71.42
+        ];
+
+        foreach ($vatCases as [$gross, $expectedVat, $expectedDiscount, $expectedNet]) {
+            $result = $this->service->calculate($gross, 'pwd', null, true);
+            $this->assertSame($expectedVat, $result['vat_exempt_amount_minor'], "VAT exempt mismatch for {$gross}");
+            $this->assertSame($expectedDiscount, $result['discount_amount_minor'], "VAT discount mismatch for {$gross}");
+            $this->assertSame($expectedNet, $result['net_amount_minor'], "VAT net mismatch for {$gross}");
+            $this->assertTrue($result['is_vat_exempt_applied']);
+        }
+    }
 }

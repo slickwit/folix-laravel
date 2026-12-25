@@ -107,6 +107,7 @@ import {
     calculateDiscount,
     DISCOUNT_OPTIONS,
     formatDiscountBadgeLabel,
+    getDiscountValidationError,
     parseMajorToMinorHalfUp,
     type DiscountType,
 } from '@/lib/discount-calculator';
@@ -311,8 +312,19 @@ function ServiceRecordComposer({
                     : null),
         });
 
+    const discountGrossMinor = parseMajorToMinorHalfUp(data.billed_amount);
+    const discountValidationError = getDiscountValidationError({
+        grossAmountMinor: discountGrossMinor,
+        discountType: data.discount_type,
+        rawDiscountValue: data.discount_value,
+    });
+
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+
+        if (discountValidationError !== null) {
+            return;
+        }
 
         if (isRevising && existingRecord) {
             patch(
@@ -784,9 +796,10 @@ function ServiceRecordComposer({
                             }
                             className="h-10 tabular-nums"
                         />
-                        {errors.discount_value && (
+                        {(discountValidationError || errors.discount_value) && (
                             <p className="text-xs text-destructive">
-                                {errors.discount_value}
+                                {discountValidationError ??
+                                    errors.discount_value}
                             </p>
                         )}
                     </div>
@@ -846,7 +859,10 @@ function ServiceRecordComposer({
             )}
 
             {(() => {
-                const grossMinor = parseMajorToMinorHalfUp(data.billed_amount);
+                if (discountValidationError !== null) {
+                    return null;
+                }
+                const grossMinor = discountGrossMinor;
                 if (data.discount_type === 'none' || grossMinor <= 0) {
                     return null;
                 }
@@ -1052,7 +1068,10 @@ function ServiceRecordComposer({
                     Cancel
                 </Button>
 
-                <Button type="submit" disabled={processing}>
+                <Button
+                    type="submit"
+                    disabled={processing || discountValidationError !== null}
+                >
                     {processing && (
                         <Loader2 aria-hidden="true" className="animate-spin" />
                     )}
