@@ -65,6 +65,30 @@ export function getVerticalSampleService(presetKey?: string | null): {
                 followUpDays: 30,
                 intakeFormName: 'Guest Intake & Consent Form',
             };
+        case 'pet_care':
+            return {
+                title: 'Full Grooming & Nail Trim — Bantay',
+                category: 'Grooming',
+                summary:
+                    'Bath, coat trim, nail clipping, and ear cleaning completed.',
+                followUpNote: 'Schedule next monthly full grooming session.',
+                priceMinor: 65000,
+                durationMinutes: 90,
+                followUpDays: 30,
+                intakeFormName: 'Pet Care Intake, Waiver & Consent Form',
+            };
+        case 'tattoo_studio':
+            return {
+                title: 'Custom Forearm Piece — Session 1',
+                category: 'Tattoo',
+                summary:
+                    'Outline and primary shading completed with sterile setup.',
+                followUpNote: 'Two-week healing check and aftercare review.',
+                priceMinor: 350000,
+                durationMinutes: 180,
+                followUpDays: 14,
+                intakeFormName: 'Tattoo & Piercing Waiver & Consent Form',
+            };
         default:
             return {
                 title: 'Consultation & Standard Service',

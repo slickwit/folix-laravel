@@ -194,6 +194,18 @@ class WorkflowPreviewService
                 'followUpNote' => 'Invite back for monthly wellness session.',
                 'intakeFormName' => 'Guest Intake & Consent Form',
             ],
+            'pet_care' => [
+                'title' => 'Full Grooming & Nail Trim — Bantay',
+                'summary' => 'Bath, coat trim, nail clipping, and ear cleaning completed.',
+                'followUpNote' => 'Schedule next monthly full grooming session.',
+                'intakeFormName' => 'Pet Care Intake, Waiver & Consent Form',
+            ],
+            'tattoo_studio' => [
+                'title' => 'Custom Forearm Piece — Session 1',
+                'summary' => 'Outline and primary shading completed with sterile setup.',
+                'followUpNote' => 'Two-week healing check and aftercare review.',
+                'intakeFormName' => 'Tattoo & Piercing Waiver & Consent Form',
+            ],
             default => [
                 'title' => 'Consultation & Standard Service',
                 'summary' => 'Initial consultation and requested service completed.',

@@ -117,6 +117,30 @@ function getCatalogPlaceholders(
                 detailedNotes:
                     'Standard session preferences or aftercare recommendations…',
             };
+        case 'pet_care':
+            return {
+                name: 'e.g. Full Grooming',
+                price: '650.00',
+                duration: '90',
+                category: 'e.g. Grooming, Preventive Care, Consultation',
+                summary: 'e.g. Bath, coat trim, and nail clipping completed',
+                followUpDays: 'e.g. 30',
+                followUpNote: 'e.g. Schedule next monthly grooming visit',
+                detailedNotes:
+                    'Post-grooming or post-vaccine home care instructions…',
+            };
+        case 'tattoo_studio':
+            return {
+                name: 'e.g. Minimalist / Fine Line Tattoo',
+                price: '1500.00',
+                duration: '60',
+                category: 'e.g. Tattoo, Piercing, Touch-Up',
+                summary: 'e.g. Custom linework completed with sterile setup',
+                followUpDays: 'e.g. 14',
+                followUpNote: 'e.g. Two-week healing check',
+                detailedNotes:
+                    'Washing, ointment, sun protection, and healing instructions…',
+            };
         default:
             return {
                 name: 'e.g. Standard Service Session',

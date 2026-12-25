@@ -37,7 +37,7 @@ class SetupWizardTest extends TestCase
                 ->component('setup/index')
                 ->where('canManage', true)
                 ->where('organization.name', 'New Studio')
-                ->has('presets', 4));
+                ->has('presets', 6));
     }
 
     public function test_owner_completing_setup_seeds_starter_catalog_and_published_intake_form_and_logs_activity(): void

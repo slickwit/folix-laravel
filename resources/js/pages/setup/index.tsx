@@ -8,6 +8,8 @@ import {
     Clock,
     Loader2,
     LogOut,
+    PawPrint,
+    PenTool,
     QrCode,
     Scissors,
     Sparkles,
@@ -124,6 +126,8 @@ const PRESET_ICONS: Record<string, typeof Building2> = {
     dental: Stethoscope,
     salon: Scissors,
     spa: Sparkles,
+    pet_care: PawPrint,
+    tattoo_studio: PenTool,
     general: Building2,
 };
 
@@ -478,7 +482,7 @@ export default function SetupIndex({
                                                             <div
                                                                 role="radiogroup"
                                                                 aria-label="Business type"
-                                                                className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+                                                                className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
                                                             >
                                                                 {presets.map(
                                                                     (
