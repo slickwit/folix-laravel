@@ -79,6 +79,7 @@ type SetupPageProps = {
         contactEmail?: string;
         address?: string;
         acceptsThirdPartyPayers?: boolean;
+        isVatRegistered?: boolean;
         logoUrl: string | null;
         logoThumbUrl?: string | null;
         logoHeaderUrl?: string | null;
@@ -114,6 +115,7 @@ const setupSchema = z.object({
     timezone: z.string().min(1, 'Select a timezone.'),
     phone: z.string().max(40),
     accepts_third_party_payers: z.boolean(),
+    is_vat_registered: z.boolean(),
     new_password: z.string(),
     new_password_confirmation: z.string(),
     seed_catalog: z.boolean(),
@@ -169,6 +171,7 @@ export default function SetupIndex({
                 organization.acceptsThirdPartyPayers ??
                 initialPreset?.default_accepts_third_party_payers ??
                 (organization.presetKey || 'dental') === 'dental',
+            is_vat_registered: organization.isVatRegistered ?? false,
             new_password: '',
             new_password_confirmation: '',
             seed_catalog: true,
@@ -980,6 +983,46 @@ export default function SetupIndex({
                                                                         field.onChange
                                                                     }
                                                                     aria-label="Accepts HMO / Third-Party Payers"
+                                                                />
+                                                            </FormControl>
+                                                        </label>
+                                                    )}
+                                                />
+
+                                                <FormField
+                                                    control={form.control}
+                                                    name="is_vat_registered"
+                                                    render={({ field }) => (
+                                                        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/30">
+                                                            <div className="space-y-0.5">
+                                                                <p className="text-sm font-medium text-foreground">
+                                                                    VAT-Registered
+                                                                    (12% VAT)
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Enable if
+                                                                    your
+                                                                    business is
+                                                                    VAT-registered.
+                                                                    Used to
+                                                                    compute
+                                                                    Senior
+                                                                    Citizen
+                                                                    &amp; PWD
+                                                                    VAT
+                                                                    exemption
+                                                                    automatically.
+                                                                </p>
+                                                            </div>
+                                                            <FormControl>
+                                                                <Switch
+                                                                    checked={
+                                                                        field.value
+                                                                    }
+                                                                    onCheckedChange={
+                                                                        field.onChange
+                                                                    }
+                                                                    aria-label="VAT-Registered (12% VAT)"
                                                                 />
                                                             </FormControl>
                                                         </label>

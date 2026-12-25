@@ -60,6 +60,7 @@ class OrganizationSettingsController extends Controller
                 'timezone' => $organization->timezone,
                 'defaultCurrency' => $organization->default_currency ?? 'PHP',
                 'acceptsThirdPartyPayers' => (bool) $organization->accepts_third_party_payers,
+                'isVatRegistered' => (bool) $organization->is_vat_registered,
                 'displaySettings' => $organization->resolvedDisplaySettings(),
                 'presetKey' => $presetKey,
                 'presetLabel' => $presetLabel,
@@ -80,6 +81,7 @@ class OrganizationSettingsController extends Controller
             'address' => $organization->resolvedAddress(),
             'timezone' => $organization->timezone,
             'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+            'is_vat_registered' => (bool) $organization->is_vat_registered,
             'display_settings' => $organization->resolvedDisplaySettings(),
         ];
 
@@ -101,6 +103,10 @@ class OrganizationSettingsController extends Controller
         $acceptsThirdPartyPayers = $request->has('accepts_third_party_payers')
             ? $request->boolean('accepts_third_party_payers')
             : (bool) $organization->accepts_third_party_payers;
+
+        $isVatRegistered = $request->has('is_vat_registered')
+            ? $request->boolean('is_vat_registered')
+            : (bool) $organization->is_vat_registered;
 
         $currentDisplaySettings = $organization->resolvedDisplaySettings();
         $incomingDisplaySettings = $request->validated('display_settings');
@@ -131,6 +137,7 @@ class OrganizationSettingsController extends Controller
             'address' => $address,
             'timezone' => (string) $request->validated('timezone'),
             'accepts_third_party_payers' => $acceptsThirdPartyPayers,
+            'is_vat_registered' => $isVatRegistered,
             'display_settings' => $nextDisplaySettings,
             'metadata' => $metadata,
         ]);
@@ -162,6 +169,7 @@ class OrganizationSettingsController extends Controller
                     'address' => $organization->resolvedAddress(),
                     'timezone' => $organization->timezone,
                     'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+                    'is_vat_registered' => (bool) $organization->is_vat_registered,
                     'display_settings' => $nextDisplaySettings,
                 ],
                 'has_logo' => $organization->logoUrl() !== null,
@@ -169,6 +177,7 @@ class OrganizationSettingsController extends Controller
                 'slogan_updated' => $before['slogan'] !== $organization->slogan,
                 'display_settings_updated' => $before['display_settings'] !== $nextDisplaySettings,
                 'accepts_third_party_payers' => (bool) $organization->accepts_third_party_payers,
+                'is_vat_registered' => (bool) $organization->is_vat_registered,
             ],
         );
 

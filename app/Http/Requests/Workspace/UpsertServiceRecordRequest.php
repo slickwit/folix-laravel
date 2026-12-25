@@ -4,6 +4,8 @@ namespace App\Http\Requests\Workspace;
 
 use App\Models\Client;
 use App\Models\Organization;
+use App\Models\ServiceRecord;
+use App\Services\DiscountCalculatorService;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -54,6 +56,11 @@ class UpsertServiceRecordRequest extends FormRequest
                     : 'prohibited',
             ],
             'billed_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
+            'gross_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
+            'discount_type' => ['nullable', 'string', Rule::in(DiscountCalculatorService::TYPES)],
+            'discount_value' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
+            'discount_id_number' => ['nullable', 'string', 'max:64'],
+            'discount_reason' => ['nullable', 'string', 'max:120'],
             'title' => ['required', 'string', 'max:255'],
             'occurred_at' => ['required', 'date'],
             'summary' => ['nullable', 'string', 'max:4000'],
@@ -89,6 +96,34 @@ class UpsertServiceRecordRequest extends FormRequest
                     $validator->errors()->add('client', 'Restore this archived record before adding or revising service history.');
 
                     return;
+                }
+
+                $discountType = (string) ($this->input('discount_type') ?: DiscountCalculatorService::TYPE_NONE);
+                $rawGross = $this->input('gross_amount');
+                if ($rawGross === null || $rawGross === '') {
+                    $rawGross = $this->input('billed_amount');
+                }
+                $grossMinor = ($rawGross !== null && $rawGross !== '' && is_numeric($rawGross))
+                    ? PaymentPresenter::parseAmountMinor((string) $rawGross)
+                    : 0;
+                $rawDiscountValue = $this->input('discount_value');
+
+                if ($discountType === DiscountCalculatorService::TYPE_FIXED) {
+                    $fixedMinor = ($rawDiscountValue !== null && $rawDiscountValue !== '' && is_numeric($rawDiscountValue))
+                        ? PaymentPresenter::parseAmountMinor((string) $rawDiscountValue)
+                        : 0;
+
+                    if ($fixedMinor > $grossMinor) {
+                        $validator->errors()->add('discount_value', 'Fixed discount cannot exceed the gross fee.');
+                    }
+                } elseif ($discountType === DiscountCalculatorService::TYPE_PERCENTAGE) {
+                    $rate = ($rawDiscountValue !== null && $rawDiscountValue !== '' && is_numeric($rawDiscountValue))
+                        ? (float) $rawDiscountValue
+                        : 0.0;
+
+                    if ($rate < 0 || $rate > 100) {
+                        $validator->errors()->add('discount_value', 'Percentage discount must be between 0% and 100%.');
+                    }
                 }
 
                 if ($validator->errors()->has('metadata')) {
@@ -130,24 +165,87 @@ class UpsertServiceRecordRequest extends FormRequest
     }
 
     /**
-     * @return array{service_catalog_item_id: ?string, billed_amount_minor: ?int, title: string, summary: ?string, notes: ?string, occurred_at: CarbonImmutable, next_follow_up_at: ?string, follow_up_note: ?string, metadata?: ?array<string, mixed>}
+     * @return array<string, mixed>
      */
-    public function serviceRecordAttributes(Organization $organization): array
+    public function serviceRecordAttributes(Organization $organization, ?ServiceRecord $existing = null): array
     {
         $catalogItemId = $this->validated('service_catalog_item_id');
         $assignedUserId = $this->validated('assigned_user_id');
-        $rawBilled = $this->validated('billed_amount');
+        $rawGross = $this->validated('gross_amount');
+        if ($rawGross === null || $rawGross === '') {
+            $rawGross = $this->validated('billed_amount');
+        }
         $summary = $this->validated('summary');
         $notes = $this->validated('notes');
         $nextFollowUpAt = $this->validated('next_follow_up_at');
         $followUpNote = $this->validated('follow_up_note');
 
+        $grossMinor = ($rawGross !== null && $rawGross !== '')
+            ? PaymentPresenter::parseAmountMinor((string) $rawGross)
+            : null;
+
+        $discountType = (string) ($this->validated('discount_type') ?: DiscountCalculatorService::TYPE_NONE);
+        $rawDiscountValue = $this->validated('discount_value');
+        $discountValue = ($rawDiscountValue !== null && $rawDiscountValue !== '' && is_numeric($rawDiscountValue))
+            ? (float) $rawDiscountValue
+            : null;
+        $rawIdNumber = $this->validated('discount_id_number');
+        $discountIdNumber = is_string($rawIdNumber) && trim($rawIdNumber) !== '' ? trim($rawIdNumber) : null;
+        $rawReason = $this->validated('discount_reason');
+        $discountReason = is_string($rawReason) && trim($rawReason) !== '' ? trim($rawReason) : null;
+
+        // Preserve historical VAT-exemption snapshot when editing an existing statutory discount record
+        // without changing its discount type.
+        $isVatRegistered = (bool) $organization->is_vat_registered;
+        if (
+            $existing !== null
+            && in_array($discountType, DiscountCalculatorService::STATUTORY_TYPES, true)
+            && $existing->discount_type === $discountType
+            && $existing->gross_amount_minor === $grossMinor
+        ) {
+            $isVatRegistered = (bool) $existing->is_vat_exempt_applied;
+        }
+
+        if ($grossMinor !== null) {
+            $computed = app(DiscountCalculatorService::class)->calculate(
+                grossAmountMinor: $grossMinor,
+                discountType: $discountType,
+                discountValue: $discountValue,
+                isVatRegistered: $isVatRegistered,
+                discountIdNumber: $discountIdNumber,
+                discountReason: $discountReason,
+            );
+
+            $billedAmountMinor = $computed['net_amount_minor'];
+            $discountColumns = [
+                'gross_amount_minor' => $computed['gross_amount_minor'],
+                'discount_type' => $computed['discount_type'],
+                'discount_value' => $computed['discount_value'],
+                'vat_exempt_amount_minor' => $computed['vat_exempt_amount_minor'],
+                'discount_amount_minor' => $computed['discount_amount_minor'],
+                'is_vat_exempt_applied' => $computed['is_vat_exempt_applied'],
+                'discount_id_number' => $computed['discount_id_number'],
+                'discount_reason' => $computed['discount_reason'],
+            ];
+        } else {
+            $billedAmountMinor = null;
+            $discountColumns = [
+                'gross_amount_minor' => null,
+                'discount_type' => DiscountCalculatorService::TYPE_NONE,
+                'discount_value' => null,
+                'vat_exempt_amount_minor' => 0,
+                'discount_amount_minor' => 0,
+                'is_vat_exempt_applied' => false,
+                'discount_id_number' => null,
+                'discount_reason' => null,
+            ];
+        }
+
         $attributes = [
             'service_catalog_item_id' => is_string($catalogItemId) && trim($catalogItemId) !== '' ? trim($catalogItemId) : null,
             'assigned_user_id' => is_numeric($assignedUserId) ? (int) $assignedUserId : null,
-            'billed_amount_minor' => ($rawBilled !== null && $rawBilled !== '')
-                ? PaymentPresenter::parseAmountMinor((string) $rawBilled)
-                : null,
+            'billed_amount_minor' => $billedAmountMinor,
+            ...$discountColumns,
             'title' => trim((string) $this->validated('title')),
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : null,
             'notes' => is_string($notes) && trim($notes) !== '' ? trim($notes) : null,

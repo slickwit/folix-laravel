@@ -74,6 +74,14 @@ type ServiceRecordListItem = {
     followUpCompletedAt: string | null;
     followUpBucket: 'overdue' | 'due_today' | 'upcoming' | 'completed' | 'none';
     billedAmountMinor?: number | null;
+    grossAmountMinor?: number | null;
+    discountType?: string | null;
+    discountValue?: number | null;
+    vatExemptAmountMinor?: number;
+    discountAmountMinor?: number;
+    isVatExemptApplied?: boolean;
+    discountIdNumber?: string | null;
+    discountReason?: string | null;
     confirmedPaidMinor?: number;
     pendingPaidMinor?: number;
     remainingBalanceMinor?: number;
@@ -902,6 +910,27 @@ export default function ServiceRecordsIndex({
                                                                                 null,
                                                                             billedAmountMinor:
                                                                                 record.billedAmountMinor ??
+                                                                                null,
+                                                                            grossAmountMinor:
+                                                                                record.grossAmountMinor ??
+                                                                                null,
+                                                                            discountType:
+                                                                                record.discountType ??
+                                                                                null,
+                                                                            discountValue:
+                                                                                record.discountValue ??
+                                                                                null,
+                                                                            vatExemptAmountMinor:
+                                                                                record.vatExemptAmountMinor ??
+                                                                                0,
+                                                                            discountAmountMinor:
+                                                                                record.discountAmountMinor ??
+                                                                                0,
+                                                                            isVatExemptApplied:
+                                                                                record.isVatExemptApplied ??
+                                                                                false,
+                                                                            discountIdNumber:
+                                                                                record.discountIdNumber ??
                                                                                 null,
                                                                             confirmedPaidMinor:
                                                                                 record.confirmedPaidMinor ??

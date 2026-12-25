@@ -672,6 +672,17 @@ class ClientController extends Controller
             'billedAmountFormatted' => $record->billed_amount_minor !== null
                 ? number_format($record->billed_amount_minor / 100, 2, '.', '')
                 : null,
+            'grossAmountMinor' => $record->gross_amount_minor ?? $record->billed_amount_minor,
+            'grossAmountFormatted' => ($record->gross_amount_minor ?? $record->billed_amount_minor) !== null
+                ? number_format(($record->gross_amount_minor ?? $record->billed_amount_minor) / 100, 2, '.', '')
+                : null,
+            'discountType' => $record->discount_type ?: 'none',
+            'discountValue' => $record->discount_value,
+            'vatExemptAmountMinor' => (int) ($record->vat_exempt_amount_minor ?? 0),
+            'discountAmountMinor' => (int) ($record->discount_amount_minor ?? 0),
+            'isVatExemptApplied' => (bool) $record->is_vat_exempt_applied,
+            'discountIdNumber' => $record->discount_id_number,
+            'discountReason' => $record->discount_reason,
             'suggestedPaymentFormatted' => $suggestedPaymentFormatted,
             ...$balance,
             'title' => $record->title,

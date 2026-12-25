@@ -95,7 +95,28 @@ final class ServiceRecordSummaryService
         }
 
         $lines[] = '';
-        $lines[] = "Billed: {$formatMoney($paymentState['billed_amount_minor'])}";
+        $hasDiscount = ($record->discount_type ?? 'none') !== 'none'
+            && (((int) ($record->discount_amount_minor ?? 0)) > 0 || ((int) ($record->vat_exempt_amount_minor ?? 0)) > 0);
+        if ($hasDiscount) {
+            $grossMinor = (int) ($record->gross_amount_minor ?? $paymentState['billed_amount_minor']);
+            $lines[] = "Gross Fee: {$formatMoney($grossMinor)}";
+            if ((bool) $record->is_vat_exempt_applied && (int) ($record->vat_exempt_amount_minor ?? 0) > 0) {
+                $lines[] = "Less 12% VAT Exempt: -{$formatMoney((int) $record->vat_exempt_amount_minor)}";
+            }
+            $discountLabel = DiscountCalculatorService::badgeLabel(
+                (string) $record->discount_type,
+                $record->discount_value !== null ? (float) $record->discount_value : null,
+                (int) ($record->discount_amount_minor ?? 0),
+                $currency,
+            ) ?? 'Discount';
+            $idSuffix = is_string($record->discount_id_number) && trim($record->discount_id_number) !== ''
+                ? ' (ID: '.trim($record->discount_id_number).')'
+                : '';
+            $lines[] = "Less Discount ({$discountLabel}{$idSuffix}): -{$formatMoney((int) ($record->discount_amount_minor ?? 0))}";
+            $lines[] = "Net Payable: {$formatMoney($paymentState['billed_amount_minor'])}";
+        } else {
+            $lines[] = "Billed: {$formatMoney($paymentState['billed_amount_minor'])}";
+        }
         $lines[] = "Confirmed Paid: {$formatMoney($paymentState['confirmed_paid_minor'])}";
         if ($paymentState['pending_paid_minor'] > 0) {
             $lines[] = "Pending Confirmation: {$formatMoney($paymentState['pending_paid_minor'])}";
@@ -151,6 +172,18 @@ final class ServiceRecordSummaryService
             'billing' => [
                 ...$paymentState,
                 'billed_formatted' => $formatMoney($paymentState['billed_amount_minor']),
+                'gross_formatted' => $hasDiscount ? $formatMoney((int) ($record->gross_amount_minor ?? $paymentState['billed_amount_minor'])) : null,
+                'vat_exempt_formatted' => ($hasDiscount && (bool) $record->is_vat_exempt_applied && (int) ($record->vat_exempt_amount_minor ?? 0) > 0)
+                    ? $formatMoney((int) $record->vat_exempt_amount_minor)
+                    : null,
+                'discount_formatted' => $hasDiscount ? $formatMoney((int) ($record->discount_amount_minor ?? 0)) : null,
+                'discount_label' => $hasDiscount ? DiscountCalculatorService::badgeLabel(
+                    (string) $record->discount_type,
+                    $record->discount_value !== null ? (float) $record->discount_value : null,
+                    (int) ($record->discount_amount_minor ?? 0),
+                    $currency,
+                ) : null,
+                'discount_id_number' => $hasDiscount ? $record->discount_id_number : null,
                 'confirmed_paid_formatted' => $formatMoney($paymentState['confirmed_paid_minor']),
                 'pending_paid_formatted' => $formatMoney($paymentState['pending_paid_minor']),
                 'remaining_balance_formatted' => $formatMoney($paymentState['remaining_balance_minor']),

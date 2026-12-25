@@ -82,6 +82,7 @@ export type WorkspaceOrganizationProp = {
     address?: string | null;
     phone?: string | null;
     acceptsThirdPartyPayers?: boolean;
+    isVatRegistered?: boolean;
     displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;
@@ -176,6 +177,16 @@ export type ServiceRecordItem = {
     defaultPriceFormatted: string | null;
     billedAmountMinor?: number | null;
     billedAmountFormatted?: string | null;
+    grossAmountMinor?: number | null;
+    grossAmountFormatted?: string | null;
+    discountType?:
+        'none' | 'fixed' | 'percentage' | 'senior_citizen' | 'pwd' | string;
+    discountValue?: number | null;
+    vatExemptAmountMinor?: number;
+    discountAmountMinor?: number;
+    isVatExemptApplied?: boolean;
+    discountIdNumber?: string | null;
+    discountReason?: string | null;
     confirmedPaidMinor?: number;
     pendingAmountMinor?: number;
     balanceDueMinor?: number;
@@ -284,6 +295,8 @@ export type PaymentItem = {
     id: string;
     clientId: string;
     clientName: string | null;
+    clientEmail?: string | null;
+    clientPhone?: string | null;
     serviceRecordId: string | null;
     serviceRecordTitle: string | null;
     serviceRecordBilledMinor?: number | null;
@@ -299,6 +312,7 @@ export type PaymentItem = {
     providerReference: string | null;
     paidAt: string | null;
     paidAtLocal: string | null;
+    lastReceiptSentAt?: string | null;
     createdAt: string | null;
     replacesPaymentId: string | null;
     voidedAt: string | null;
@@ -573,6 +587,7 @@ export type OrganizationSettingsDetail = {
     contactEmail?: string | null;
     address?: string | null;
     acceptsThirdPartyPayers?: boolean;
+    isVatRegistered?: boolean;
     displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;

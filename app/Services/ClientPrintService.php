@@ -61,6 +61,14 @@ final class ClientPrintService
                     'nextFollowUpAt' => $record->next_follow_up_at?->format('Y-m-d'),
                     'followUpNote' => $record->follow_up_note,
                     'followUpCompleted' => $record->follow_up_completed_at !== null,
+                    'grossAmountMinor' => $record->gross_amount_minor ?? $record->billed_amount_minor,
+                    'discountType' => $record->discount_type ?: 'none',
+                    'discountValue' => $record->discount_value,
+                    'vatExemptAmountMinor' => (int) ($record->vat_exempt_amount_minor ?? 0),
+                    'discountAmountMinor' => (int) ($record->discount_amount_minor ?? 0),
+                    'isVatExemptApplied' => (bool) $record->is_vat_exempt_applied,
+                    'discountIdNumber' => $record->discount_id_number,
+                    'discountReason' => $record->discount_reason,
                     ...$balance,
                 ];
             })
