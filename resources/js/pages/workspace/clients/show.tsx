@@ -39,6 +39,7 @@ import {
 import {
     index as clientsIndex,
     show as showClient,
+    updateAlerts as updateClientAlerts,
 } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import {
@@ -50,6 +51,7 @@ import { show as printIntakeSubmission } from '@/actions/App/Http/Controllers/Wo
 import { show as showSignature } from '@/actions/App/Http/Controllers/Workspace/IntakeSubmissionSignatureController';
 import { show as printServiceRecord } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordPrintController';
 import { complete as completeFollowUp } from '@/routes/workspace/service-records/follow-up';
+import { ClientAlertBanner } from '@/components/client-alert-banner';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
 import { DentalServiceRecordBadge } from '@/components/modules/dental/dental-service-record-badge';
 import { DentalServiceRecordFields } from '@/components/modules/dental/dental-service-record-fields';
@@ -86,6 +88,7 @@ import {
     SendServiceRecordDialog,
     type SendSummaryTarget,
 } from '@/components/send-service-record-dialog';
+import { ServiceRecordAttachments } from '@/components/service-record-attachments';
 import { ClientAttachmentsCard } from '@/components/workspace/client-attachments-card';
 import { ClientFormDialog } from '@/components/workspace/client-form-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
@@ -1380,6 +1383,13 @@ function ServiceRecordCard({
                     </div>
                 )}
 
+                <div className="border-t border-dashed pt-2.5">
+                    <ServiceRecordAttachments
+                        serviceRecordId={record.id}
+                        attachments={record.attachments ?? []}
+                    />
+                </div>
+
                 <Dialog
                     open={confirmingFollowUpDone}
                     onOpenChange={(open) => {
@@ -1599,6 +1609,22 @@ export default function ClientShow({
     const verticalConfig = organization?.verticalConfig ?? null;
 
     const [editOpen, setEditOpen] = useState(false);
+    const [alertDialogOpen, setAlertDialogOpen] = useState(false);
+    const [alertDraft, setAlertDraft] = useState('');
+    const [savingAlert, setSavingAlert] = useState(false);
+
+    const handleSaveAlert = (nextAlerts: string | null) => {
+        setSavingAlert(true);
+        router.patch(
+            updateClientAlerts.url(client.id),
+            { important_alerts: nextAlerts },
+            {
+                preserveScroll: true,
+                onSuccess: () => setAlertDialogOpen(false),
+                onFinish: () => setSavingAlert(false),
+            },
+        );
+    };
     const [loggingNewRecord, setLoggingNewRecord] = useState(
         Boolean(prefillAppointment),
     );
@@ -1770,6 +1796,21 @@ export default function ClientShow({
 
                 <Card data-tour="client-profile-header">
                     <CardContent className="flex flex-col gap-4">
+                        {client.importantAlerts && (
+                            <ClientAlertBanner
+                                alerts={client.importantAlerts}
+                                onEdit={
+                                    !client.isArchived && !isTourPreview
+                                        ? () => {
+                                              setAlertDraft(
+                                                  client.importantAlerts ?? '',
+                                              );
+                                              setAlertDialogOpen(true);
+                                          }
+                                        : undefined
+                                }
+                            />
+                        )}
                         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                             <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2.5">
@@ -1830,6 +1871,25 @@ export default function ClientShow({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
+                                {!client.isArchived &&
+                                    !client.importantAlerts && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                if (isTourPreview) {
+                                                    notifyTourPreview();
+                                                    return;
+                                                }
+                                                setAlertDraft('');
+                                                setAlertDialogOpen(true);
+                                            }}
+                                        >
+                                            <AlertTriangle aria-hidden="true" />
+                                            <span>Add Alert</span>
+                                        </Button>
+                                    )}
                                 {!client.isArchived && (
                                     <Button
                                         type="button"
@@ -2609,6 +2669,12 @@ export default function ClientShow({
                                 .
                             </DialogDescription>
                         </DialogHeader>
+                        {client.importantAlerts && (
+                            <ClientAlertBanner
+                                alerts={client.importantAlerts}
+                                compact
+                            />
+                        )}
                         <ServiceRecordComposer
                             clientId={client.id}
                             defaultOccurredAtLocal={defaultOccurredAtLocal}
@@ -2751,6 +2817,75 @@ export default function ClientShow({
                     formName={publicIntakeFormName}
                 />
             )}
+
+            <Dialog open={alertDialogOpen} onOpenChange={setAlertDialogOpen}>
+                <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {client.importantAlerts
+                                ? `Edit ${labels.client} Alert`
+                                : `Add ${labels.client} Alert`}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Pin allergies, medical precautions, or handling
+                            notes so front desk and staff see them on the
+                            profile, appointments, and new{' '}
+                            {labels.serviceRecord.toLowerCase()} forms.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-2">
+                        <Label htmlFor="client-quick-alert-input">
+                            Important Alerts
+                        </Label>
+                        <textarea
+                            id="client-quick-alert-input"
+                            rows={4}
+                            maxLength={1000}
+                            value={alertDraft}
+                            onChange={(e) => setAlertDraft(e.target.value)}
+                            placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
+                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        />
+                        <p className="text-right text-xs text-muted-foreground tabular-nums">
+                            {alertDraft.length} / 1,000
+                        </p>
+                    </div>
+
+                    <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            {client.importantAlerts && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    disabled={savingAlert}
+                                    onClick={() => handleSaveAlert(null)}
+                                >
+                                    Clear Alert
+                                </Button>
+                            )}
+                        </div>
+                        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={savingAlert}
+                                onClick={() => setAlertDialogOpen(false)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="button"
+                                disabled={savingAlert}
+                                onClick={() => handleSaveAlert(alertDraft)}
+                            >
+                                {savingAlert ? 'Saving…' : 'Save Alert'}
+                            </Button>
+                        </div>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

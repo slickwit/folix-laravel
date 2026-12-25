@@ -34,6 +34,7 @@ class Client extends Model implements HasMedia
         'display_name',
         'email',
         'phone',
+        'important_alerts',
         'metadata',
     ];
 

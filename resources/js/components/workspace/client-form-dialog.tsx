@@ -61,6 +61,9 @@ const clientFormSchema = z.object({
             (val) => val === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
             'Enter a valid email address.',
         ),
+    important_alerts: z
+        .string()
+        .max(1000, 'Alert must not exceed 1,000 characters.'),
     link_submission_id: z.string(),
     add_to_queue: z.boolean(),
     appointment_id: z.string(),
@@ -93,6 +96,7 @@ export function ClientFormDialog({
             display_name: '',
             phone: '',
             email: '',
+            important_alerts: '',
             link_submission_id: '',
             add_to_queue: false,
             appointment_id: '',
@@ -118,6 +122,7 @@ export function ClientFormDialog({
                 display_name: client.displayName,
                 phone: formatPhPhoneDisplay(client.phone),
                 email: client.email ?? '',
+                important_alerts: client.importantAlerts ?? '',
                 link_submission_id: '',
                 add_to_queue: false,
                 appointment_id: '',
@@ -175,6 +180,7 @@ export function ClientFormDialog({
             display_name: '',
             phone: '',
             email: '',
+            important_alerts: '',
             link_submission_id: '',
             add_to_queue: false,
             appointment_id: '',
@@ -321,6 +327,28 @@ export function ClientFormDialog({
                                 )}
                             />
                         </div>
+
+                        <FormField
+                            control={form.control}
+                            name="important_alerts"
+                            render={({ field }) => (
+                                <FormItem className="gap-1.5">
+                                    <FormLabel>
+                                        Important Alerts (optional)
+                                    </FormLabel>
+                                    <FormControl>
+                                        <textarea
+                                            rows={3}
+                                            maxLength={1000}
+                                            placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
+                                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            {...field}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
 
                         {isDental && (
                             <DentalClientFields

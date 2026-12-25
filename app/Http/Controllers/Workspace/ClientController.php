@@ -14,6 +14,7 @@ use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
+use App\Services\ServiceRecordAttachmentService;
 use App\Support\AuditLog;
 use App\Support\BillingBalance;
 use App\Support\IntakeQrCode;
@@ -188,7 +189,7 @@ class ClientController extends Controller
         }
 
         $serviceRecords = $client->serviceRecords()
-            ->with(['recordedBy:id,name', 'assignedUser:id,name', 'catalogItem:id,default_price_minor', 'revisions'])
+            ->with(['recordedBy:id,name', 'assignedUser:id,name', 'catalogItem:id,default_price_minor', 'revisions', 'media'])
             ->withSum(['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor')
             ->withSum(['payments as pending_amount_minor' => static fn ($q) => $q->where('status', Payment::STATUS_PENDING)], 'amount_minor')
             ->orderByDesc('occurred_at')
@@ -329,6 +330,7 @@ class ClientController extends Controller
                 'displayName' => $client->display_name,
                 'phone' => $client->phone,
                 'email' => $client->email,
+                'importantAlerts' => $client->important_alerts,
                 'metadata' => $client->metadata,
                 'isArchived' => $client->isArchived(),
                 'archivedAt' => $client->archived_at?->toIso8601String(),
@@ -575,15 +577,29 @@ class ClientController extends Controller
 
         $client->fill($request->clientAttributes());
         $changedFields = array_keys($client->getDirty());
+        $alertsChanged = $client->isDirty('important_alerts');
         $client->save();
 
-        AuditLog::record(
-            'clients',
-            'updated',
-            "Updated client {$client->display_name}.",
-            $client,
-            ['changed_fields' => $changedFields],
-        );
+        if ($changedFields !== []) {
+            AuditLog::record(
+                'clients',
+                'updated',
+                "Updated client {$client->display_name}.",
+                $client,
+                ['changed_fields' => $changedFields],
+            );
+        }
+
+        if ($alertsChanged) {
+            AuditLog::record(
+                'clients',
+                $client->important_alerts !== null ? 'alert_updated' : 'alert_cleared',
+                $client->important_alerts !== null
+                    ? "Updated pinned alert for {$client->display_name}."
+                    : "Cleared pinned alert for {$client->display_name}.",
+                $client,
+            );
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -591,6 +607,42 @@ class ClientController extends Controller
         ]);
 
         return to_route('workspace.clients.show', $client);
+    }
+
+    public function updateAlerts(Request $request, WorkspaceOrganization $workspace, Client $client): RedirectResponse
+    {
+        $organization = $workspace->requireModel();
+        $labels = WorkspaceOrganization::labelsFor($organization);
+        abort_unless($request->user()?->can(WorkspacePermission::ClientsManage->value), 403);
+
+        $validated = $request->validate([
+            'important_alerts' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $rawAlerts = $validated['important_alerts'] ?? null;
+        $normalized = is_string($rawAlerts) && trim($rawAlerts) !== '' ? trim($rawAlerts) : null;
+
+        if ($client->important_alerts !== $normalized) {
+            $client->forceFill(['important_alerts' => $normalized])->save();
+
+            AuditLog::record(
+                'clients',
+                $normalized !== null ? 'alert_updated' : 'alert_cleared',
+                $normalized !== null
+                    ? "Updated pinned alert for {$client->display_name}."
+                    : "Cleared pinned alert for {$client->display_name}.",
+                $client,
+            );
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $normalized !== null
+                ? "{$labels['client']} alert saved."
+                : "{$labels['client']} alert cleared.",
+        ]);
+
+        return back();
     }
 
     /**
@@ -702,6 +754,7 @@ class ClientController extends Controller
             'summaryLastChannel' => $record->summary_last_channel,
             'summaryLastRecipient' => $record->summary_last_recipient,
             'isFullyPaid' => $balance['billedAmountMinor'] === null || $balance['billedAmountMinor'] === 0 || $balance['balanceDueMinor'] === 0,
+            'attachments' => ServiceRecordAttachmentService::serializeCollection($record),
             'revisions' => $record->relationLoaded('revisions')
                 ? $record->revisions->map(static fn (ServiceRecordRevision $revision): array => [
                     'id' => $revision->id,

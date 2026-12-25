@@ -40,6 +40,7 @@ import {
     BulkClientReminderDialog,
     type BulkReminderItem,
 } from '@/components/bulk-client-reminder-dialog';
+import { ClientAlertBanner } from '@/components/client-alert-banner';
 import { ClientCombobox } from '@/components/client-combobox';
 import {
     SendClientMessageDialog,
@@ -124,6 +125,7 @@ type AppointmentItem = {
     id: string;
     clientId: string | null;
     clientEmail?: string | null;
+    clientImportantAlerts?: string | null;
     clientHasSignedIntake: boolean;
     serviceCatalogItemId: string | null;
     serviceRecordId: string | null;
@@ -1498,6 +1500,34 @@ export default function AppointmentsIndex({
                                                                         )}
                                                                     </span>
                                                                 )}
+                                                                {item.clientImportantAlerts && (
+                                                                    <Tooltip>
+                                                                        <TooltipTrigger
+                                                                            asChild
+                                                                        >
+                                                                            <Badge
+                                                                                variant="warning"
+                                                                                tabIndex={
+                                                                                    0
+                                                                                }
+                                                                                className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
+                                                                            >
+                                                                                <AlertTriangle
+                                                                                    aria-hidden="true"
+                                                                                    className="size-3"
+                                                                                />
+                                                                                <span>
+                                                                                    Alert
+                                                                                </span>
+                                                                            </Badge>
+                                                                        </TooltipTrigger>
+                                                                        <TooltipContent className="max-w-64 break-words whitespace-pre-wrap">
+                                                                            {
+                                                                                item.clientImportantAlerts
+                                                                            }
+                                                                        </TooltipContent>
+                                                                    </Tooltip>
+                                                                )}
                                                                 {item.clientId &&
                                                                     !item.clientHasSignedIntake && (
                                                                         <Badge
@@ -1896,6 +1926,13 @@ export default function AppointmentsIndex({
                             walk-in visit ({timezone}).
                         </DialogDescription>
                     </DialogHeader>
+
+                    {editingItem?.clientImportantAlerts && (
+                        <ClientAlertBanner
+                            alerts={editingItem.clientImportantAlerts}
+                            compact
+                        />
+                    )}
 
                     <Form {...appointmentForm}>
                         <form

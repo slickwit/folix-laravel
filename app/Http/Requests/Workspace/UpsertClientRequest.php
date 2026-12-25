@@ -29,6 +29,7 @@ class UpsertClientRequest extends FormRequest
             'display_name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'string', 'email', 'max:255'],
+            'important_alerts' => ['nullable', 'string', 'max:1000'],
             'metadata' => ['nullable', 'array'],
             'link_submission_id' => [
                 'nullable',
@@ -99,7 +100,7 @@ class UpsertClientRequest extends FormRequest
     }
 
     /**
-     * @return array{display_name: string, phone: ?string, email: ?string, metadata?: ?array<string, mixed>}
+     * @return array{display_name: string, phone: ?string, email: ?string, important_alerts?: ?string, metadata?: ?array<string, mixed>}
      */
     public function clientAttributes(): array
     {
@@ -111,6 +112,13 @@ class UpsertClientRequest extends FormRequest
             'phone' => is_string($phone) && trim($phone) !== '' ? trim($phone) : null,
             'email' => is_string($email) && trim($email) !== '' ? trim($email) : null,
         ];
+
+        if ($this->has('important_alerts')) {
+            $alerts = $this->validated('important_alerts');
+            $attributes['important_alerts'] = is_string($alerts) && trim($alerts) !== ''
+                ? trim($alerts)
+                : null;
+        }
 
         if ($this->has('metadata')) {
             $attributes['metadata'] = $this->validatedMetadata;

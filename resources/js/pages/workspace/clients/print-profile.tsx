@@ -72,6 +72,7 @@ type PrintClientProfileProps = {
         displayName: string;
         phone: string | null;
         email: string | null;
+        importantAlerts?: string | null;
         isArchived: boolean;
         createdAtFormatted: string;
         hasSignedIntake: boolean | null;
@@ -275,6 +276,18 @@ export default function PrintClientProfile({
                             </p>
                         </div>
                     </section>
+
+                    {client.importantAlerts &&
+                        client.importantAlerts.trim() !== '' && (
+                            <section className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                                <p className="font-semibold uppercase tracking-wide text-amber-800">
+                                    Important Alert
+                                </p>
+                                <p className="mt-1 break-words whitespace-pre-wrap leading-relaxed">
+                                    {client.importantAlerts.trim()}
+                                </p>
+                            </section>
+                        )}
 
                     {/* Financial Summary */}
                     <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
