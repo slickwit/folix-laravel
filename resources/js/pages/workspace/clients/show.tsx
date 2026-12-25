@@ -2675,8 +2675,8 @@ export default function ClientShow({
                     open={loggingNewRecord}
                     onOpenChange={setLoggingNewRecord}
                 >
-                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-                        <DialogHeader>
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col overflow-hidden p-0 sm:max-w-2xl md:max-w-3xl">
+                        <DialogHeader className="shrink-0 border-b px-5 py-4">
                             <DialogTitle>
                                 Log {labels.serviceRecord}
                             </DialogTitle>
@@ -2688,27 +2688,29 @@ export default function ClientShow({
                                 .
                             </DialogDescription>
                         </DialogHeader>
-                        {client.importantAlerts && (
-                            <ClientAlertBanner
-                                alerts={client.importantAlerts}
-                                compact
+                        <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
+                            {client.importantAlerts && (
+                                <ClientAlertBanner
+                                    alerts={client.importantAlerts}
+                                    compact
+                                />
+                            )}
+                            <ServiceRecordComposer
+                                clientId={client.id}
+                                defaultOccurredAtLocal={defaultOccurredAtLocal}
+                                prefillAppointment={prefillAppointment}
+                                serviceCatalogItems={serviceCatalogItems}
+                                providers={providers}
+                                providerLabel={providerLabel}
+                                defaultProviderId={defaultProviderId}
+                                currency={currency}
+                                isDental={isDental}
+                                verticalConfig={verticalConfig}
+                                serviceRecordLabel={labels.serviceRecord}
+                                inDialog
+                                onClose={() => setLoggingNewRecord(false)}
                             />
-                        )}
-                        <ServiceRecordComposer
-                            clientId={client.id}
-                            defaultOccurredAtLocal={defaultOccurredAtLocal}
-                            prefillAppointment={prefillAppointment}
-                            serviceCatalogItems={serviceCatalogItems}
-                            providers={providers}
-                            providerLabel={providerLabel}
-                            defaultProviderId={defaultProviderId}
-                            currency={currency}
-                            isDental={isDental}
-                            verticalConfig={verticalConfig}
-                            serviceRecordLabel={labels.serviceRecord}
-                            inDialog
-                            onClose={() => setLoggingNewRecord(false)}
-                        />
+                        </div>
                     </DialogContent>
                 </Dialog>
             )}

@@ -255,7 +255,11 @@ class ClientController extends Controller
             ->orderByRaw('coalesce(paid_at, created_at) desc')
             ->orderByDesc('id')
             ->get()
-            ->map(static fn (Payment $payment): array => PaymentPresenter::toArray($payment, $organization->timezone, $methodLabels))
+            ->map(static function (Payment $payment) use ($client, $organization, $methodLabels): array {
+                $payment->setRelation('client', $client);
+
+                return PaymentPresenter::toArray($payment, $organization->timezone, $methodLabels);
+            })
             ->values()
             ->all();
 
