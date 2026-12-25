@@ -165,12 +165,14 @@ class WalkInIntakeLinkingTest extends TestCase
             $submission = IntakeSubmission::factory()->for($form)->for($version, 'formVersion')->create();
             $submission->linkClient($signedClient, $staff);
 
+            $visitStart = now('Asia/Manila')->setTime(10, 0)->utc();
+
             Appointment::query()->create([
                 'client_id' => $signedClient->id,
                 'client_name' => $signedClient->display_name,
                 'title' => 'Visit A',
-                'scheduled_start_at' => now(),
-                'scheduled_end_at' => now()->addMinutes(30),
+                'scheduled_start_at' => $visitStart,
+                'scheduled_end_at' => $visitStart->copy()->addMinutes(30),
                 'booking_type' => Appointment::BOOKING_SCHEDULED,
                 'status' => Appointment::STATUS_SCHEDULED,
             ]);
@@ -179,8 +181,8 @@ class WalkInIntakeLinkingTest extends TestCase
                 'client_id' => $unsignedClient->id,
                 'client_name' => $unsignedClient->display_name,
                 'title' => 'Visit B',
-                'scheduled_start_at' => now()->addHour(),
-                'scheduled_end_at' => now()->addMinutes(90),
+                'scheduled_start_at' => $visitStart->copy()->addHour(),
+                'scheduled_end_at' => $visitStart->copy()->addMinutes(90),
                 'booking_type' => Appointment::BOOKING_SCHEDULED,
                 'status' => Appointment::STATUS_SCHEDULED,
             ]);

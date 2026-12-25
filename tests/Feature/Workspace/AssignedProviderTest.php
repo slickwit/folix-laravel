@@ -136,21 +136,22 @@ class AssignedProviderTest extends TestCase
         app(OrganizationContext::class)->set($org->id);
         $client = Client::factory()->create(['display_name' => 'Pedro Cruz']);
         $today = now('Asia/Manila')->format('Y-m-d');
+        $visitStart = now('Asia/Manila')->setTime(10, 0)->utc();
 
         Appointment::factory()->create([
             'client_id' => $client->id,
             'assigned_user_id' => $owner->id,
             'title' => 'Owner Appt',
-            'scheduled_start_at' => now('Asia/Manila')->utc(),
-            'scheduled_end_at' => now('Asia/Manila')->addMinutes(30)->utc(),
+            'scheduled_start_at' => $visitStart,
+            'scheduled_end_at' => $visitStart->copy()->addMinutes(30),
         ]);
 
         Appointment::factory()->create([
             'client_id' => $client->id,
             'assigned_user_id' => null,
             'title' => 'Unassigned Appt',
-            'scheduled_start_at' => now('Asia/Manila')->addHour()->utc(),
-            'scheduled_end_at' => now('Asia/Manila')->addMinutes(90)->utc(),
+            'scheduled_start_at' => $visitStart->copy()->addHour(),
+            'scheduled_end_at' => $visitStart->copy()->addMinutes(90),
         ]);
 
         $ownerRecord = ServiceRecord::factory()->create([
