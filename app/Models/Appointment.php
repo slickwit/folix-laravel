@@ -67,16 +67,18 @@ class Appointment extends Model
         'booking_type',
         'status',
         'notes',
+        'last_reminded_at',
     ];
 
     /**
-     * @return array{scheduled_start_at: 'datetime', scheduled_end_at: 'datetime'}
+     * @return array{scheduled_start_at: 'datetime', scheduled_end_at: 'datetime', last_reminded_at: 'datetime'}
      */
     protected function casts(): array
     {
         return [
             'scheduled_start_at' => 'datetime',
             'scheduled_end_at' => 'datetime',
+            'last_reminded_at' => 'datetime',
         ];
     }
 

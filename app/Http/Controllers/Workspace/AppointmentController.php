@@ -4,12 +4,16 @@ namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Workspace\LinkAppointmentClientRequest;
+use App\Http\Requests\Workspace\SendAppointmentReminderRequest;
+use App\Http\Requests\Workspace\SendBulkAppointmentRemindersRequest;
 use App\Http\Requests\Workspace\UpsertAppointmentRequest;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\IntakeSubmission;
+use App\Models\Organization;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
+use App\Services\AppointmentReminderService;
 use App\Support\AuditLog;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\TablePagination;
@@ -29,10 +33,13 @@ class AppointmentController extends Controller
     /**
      * @var list<string>
      */
-    private const VIEWS = ['day', 'week', 'all', 'all_time'];
+    private const VIEWS = ['day', 'tomorrow', 'week', 'all', 'all_time'];
 
-    public function index(Request $request, WorkspaceOrganization $workspace): Response
-    {
+    public function index(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        AppointmentReminderService $reminderService,
+    ): Response {
         $organization = $workspace->requireModel();
         Gate::authorize('viewAny', [Appointment::class, $organization]);
 
@@ -67,6 +74,13 @@ class AppointmentController extends Controller
             $prevDate = $todayDateLocal;
             $nextDate = $todayDateLocal;
             $periodLabel = 'All from '.$nowLocal->format('M j, Y');
+        } elseif ($view === 'tomorrow') {
+            $tomorrowLocal = $nowLocal->addDay();
+            $periodStartLocal = $tomorrowLocal->startOfDay();
+            $periodEndLocal = $tomorrowLocal->endOfDay();
+            $prevDate = $todayDateLocal;
+            $nextDate = $tomorrowLocal->addDay()->format('Y-m-d');
+            $periodLabel = 'Tomorrow, '.$tomorrowLocal->format('M j, Y');
         } elseif ($view === 'week') {
             $periodStartLocal = $anchorLocal->startOfWeek();
             $periodEndLocal = $anchorLocal->endOfWeek();
@@ -122,20 +136,25 @@ class AppointmentController extends Controller
         $appointments = $query
             ->with([
                 'client' => static fn ($clientQuery) => $clientQuery
-                    ->select(['id', 'display_name'])
+                    ->select(['id', 'display_name', 'email', 'phone'])
                     ->withExists(['intakeSubmissions as has_signed_intake']),
                 'assignedUser:id,name',
             ])
             ->orderBy('scheduled_start_at')
             ->orderBy('id')
             ->get()
-            ->map(static function (Appointment $appointment) use ($timezone): array {
+            ->map(static function (Appointment $appointment) use ($organization, $reminderService, $timezone): array {
                 $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
                 $endLocal = $appointment->scheduled_end_at->setTimezone($timezone);
+                $clientEmail = $appointment->relationLoaded('client') ? $appointment->client?->email : null;
+                $reminder = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_REMINDER);
+                $noShow = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_NO_SHOW);
+                $cancelled = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_CANCELLED);
 
                 return [
                     'id' => $appointment->id,
                     'clientId' => $appointment->client_id,
+                    'clientEmail' => $clientEmail,
                     'clientHasSignedIntake' => $appointment->relationLoaded('client') && $appointment->client !== null
                         ? (bool) $appointment->client->getAttribute('has_signed_intake')
                         : false,
@@ -157,6 +176,12 @@ class AppointmentController extends Controller
                     'bookingType' => $appointment->booking_type,
                     'status' => $appointment->status,
                     'notes' => $appointment->notes,
+                    'lastRemindedAt' => $appointment->last_reminded_at?->toIso8601String(),
+                    'reminderMessages' => [
+                        'reminder' => $reminder,
+                        'no_show' => $noShow,
+                        'cancelled' => $cancelled,
+                    ],
                     'canLogService' => $appointment->client_id !== null
                         && $appointment->service_record_id === null
                         && ! in_array($appointment->status, [Appointment::STATUS_CANCELLED, Appointment::STATUS_NO_SHOW], true),
@@ -221,6 +246,8 @@ class AppointmentController extends Controller
 
         $defaultStartLocal = $anchorLocal->setTime($nowLocal->addHour()->hour, 0);
 
+        $bookingPrefill = $this->resolveBookingPrefill($request, $organization, $timezone);
+
         return Inertia::render('workspace/appointments/index', [
             'filters' => [
                 'view' => $view,
@@ -243,7 +270,73 @@ class AppointmentController extends Controller
             'appointments' => $appointments,
             'catalogItems' => $catalogItems,
             'recentUnlinkedCheckIns' => $recentUnlinkedCheckIns,
+            'bookingPrefill' => $bookingPrefill,
         ]);
+    }
+
+    /**
+     * @return ?array{clientId: string, clientName: string, clientPhone: string, serviceCatalogItemId: string, assignedUserId: string, title: string, notes: string, suggestedDate: string}
+     */
+    private function resolveBookingPrefill(
+        Request $request,
+        Organization $organization,
+        string $timezone,
+    ): ?array {
+        if (! $request->boolean('book')) {
+            return null;
+        }
+
+        $clientId = '';
+        $clientName = '';
+        $clientPhone = '';
+        $rawClientId = $request->query('client_id');
+        if (is_string($rawClientId) && $rawClientId !== '') {
+            $client = Client::query()->find($rawClientId, ['id', 'display_name', 'phone']);
+            if ($client !== null) {
+                $clientId = $client->id;
+                $clientName = $client->display_name;
+                $clientPhone = $client->phone ?? '';
+            }
+        }
+
+        $serviceCatalogItemId = '';
+        $serviceTitle = '';
+        $rawServiceId = $request->query('service_id');
+        if (is_string($rawServiceId) && $rawServiceId !== '') {
+            $service = ServiceCatalogItem::query()->active()->find($rawServiceId, ['id', 'name']);
+            if ($service !== null) {
+                $serviceCatalogItemId = $service->id;
+                $serviceTitle = $service->name;
+            }
+        }
+
+        $assignedUserId = '';
+        $rawAssignedUserId = $request->query('assigned_user_id');
+        if (is_string($rawAssignedUserId) && ctype_digit($rawAssignedUserId)) {
+            $isOrgMember = $organization->users()->where('users.id', (int) $rawAssignedUserId)->exists();
+            if ($isOrgMember) {
+                $assignedUserId = $rawAssignedUserId;
+            }
+        }
+
+        $rawDate = $request->query('date');
+        $suggestedDate = is_string($rawDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate) === 1
+            ? $rawDate
+            : CarbonImmutable::now($timezone)->format('Y-m-d');
+
+        $rawNotes = $request->query('notes');
+        $notes = is_string($rawNotes) ? trim(mb_substr($rawNotes, 0, 500)) : '';
+
+        return [
+            'clientId' => $clientId,
+            'clientName' => $clientName,
+            'clientPhone' => $clientPhone,
+            'serviceCatalogItemId' => $serviceCatalogItemId,
+            'assignedUserId' => $assignedUserId,
+            'title' => $serviceTitle !== '' ? $serviceTitle : $notes,
+            'notes' => $notes !== '' ? "Follow-up from: {$notes}" : '',
+            'suggestedDate' => $suggestedDate,
+        ];
     }
 
     public function store(UpsertAppointmentRequest $request, WorkspaceOrganization $workspace): RedirectResponse
@@ -657,5 +750,82 @@ class AppointmentController extends Controller
             backUrl: route('workspace.appointments.index'),
             truncated: $truncated,
         ));
+    }
+
+    public function sendReminder(
+        SendAppointmentReminderRequest $request,
+        WorkspaceOrganization $workspace,
+        Appointment $appointment,
+        AppointmentReminderService $reminderService,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        $validated = $request->validated();
+        $channel = (string) $validated['channel'];
+        $kind = is_string($validated['kind'] ?? null) ? $validated['kind'] : AppointmentReminderService::KIND_REMINDER;
+        $recipientEmail = is_string($validated['recipient_email'] ?? null) ? $validated['recipient_email'] : null;
+
+        $reminderService->send(
+            organization: $organization,
+            appointment: $appointment,
+            actor: $actor,
+            channel: $channel,
+            recipientEmail: $recipientEmail,
+            subject: (string) $validated['subject'],
+            message: (string) $validated['message'],
+            kind: $kind,
+        );
+
+        $toastMessage = match ($channel) {
+            AppointmentReminderService::CHANNEL_EMAIL => $kind === AppointmentReminderService::KIND_REMINDER
+                ? 'Appointment reminder emailed.'
+                : 'Rebook email sent.',
+            AppointmentReminderService::CHANNEL_SMS => 'SMS action logged.',
+            default => 'Message copy logged.',
+        };
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $toastMessage,
+        ]);
+
+        return back();
+    }
+
+    public function sendBulkReminders(
+        SendBulkAppointmentRemindersRequest $request,
+        WorkspaceOrganization $workspace,
+        AppointmentReminderService $reminderService,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        $ids = array_values(array_unique(array_map('strval', (array) $request->validated('appointment_ids'))));
+
+        $appointments = Appointment::query()
+            ->whereIn('id', $ids)
+            ->with(['assignedUser:id,name', 'client:id,display_name,email,phone'])
+            ->get();
+
+        $result = $reminderService->sendBulk($organization, $appointments, $actor);
+
+        $summaryParts = ["Queued {$result['queued_count']} appointment ".($result['queued_count'] === 1 ? 'reminder' : 'reminders')];
+        if ($result['skipped_inactive_count'] > 0) {
+            $summaryParts[] = "skipped {$result['skipped_inactive_count']} inactive";
+        }
+        if ($result['skipped_no_email_count'] > 0) {
+            $summaryParts[] = "skipped {$result['skipped_no_email_count']} without email";
+        }
+
+        Inertia::flash('toast', [
+            'type' => $result['queued_count'] > 0 ? 'success' : 'warning',
+            'message' => implode(' · ', $summaryParts).'.',
+        ]);
+        Inertia::flash('bulk_reminder_result', $result);
+
+        return back();
     }
 }

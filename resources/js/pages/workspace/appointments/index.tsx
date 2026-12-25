@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
     AlertTriangle,
     Ban,
+    Bell,
     Calendar,
     Check,
     ChevronLeft,
@@ -24,16 +25,26 @@ import {
     UserX,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import {
     index as appointmentsIndex,
     linkClient as linkAppointmentClient,
     print as printAppointments,
+    sendBulkReminders as sendBulkAppointmentReminders,
     store as storeAppointment,
     transition as transitionAppointment,
     update as updateAppointment,
 } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    BulkClientReminderDialog,
+    type BulkReminderItem,
+} from '@/components/bulk-client-reminder-dialog';
 import { ClientCombobox } from '@/components/client-combobox';
+import {
+    SendClientMessageDialog,
+    type ClientMessageWarning,
+} from '@/components/send-client-message-dialog';
 import {
     TableActiveFilters,
     type ActiveFilterChip,
@@ -112,6 +123,7 @@ type AppointmentStatus =
 type AppointmentItem = {
     id: string;
     clientId: string | null;
+    clientEmail?: string | null;
     clientHasSignedIntake: boolean;
     serviceCatalogItemId: string | null;
     serviceRecordId: string | null;
@@ -131,6 +143,12 @@ type AppointmentItem = {
     bookingType: 'scheduled' | 'walk_in';
     status: AppointmentStatus;
     notes: string | null;
+    lastRemindedAt?: string | null;
+    reminderMessages?: {
+        reminder: { subject: string; body: string };
+        no_show: { subject: string; body: string };
+        cancelled: { subject: string; body: string };
+    };
     canLogService: boolean;
 };
 
@@ -143,9 +161,20 @@ type RecentCheckInOption = {
     submittedAtLocal: string;
 };
 
+type BookingPrefill = {
+    clientId: string;
+    clientName: string;
+    clientPhone: string;
+    serviceCatalogItemId: string;
+    assignedUserId: string;
+    title: string;
+    notes: string;
+    suggestedDate: string;
+};
+
 type AppointmentsIndexProps = {
     filters: {
-        view: 'day' | 'week' | 'all' | 'all_time';
+        view: 'day' | 'tomorrow' | 'week' | 'all' | 'all_time';
         date: string;
         status: string;
         booking_type: string;
@@ -165,6 +194,7 @@ type AppointmentsIndexProps = {
     appointments: AppointmentItem[];
     catalogItems: ServiceCatalogItem[];
     recentUnlinkedCheckIns: RecentCheckInOption[];
+    bookingPrefill?: BookingPrefill | null;
 };
 
 const STATUS_META: Record<
@@ -251,6 +281,7 @@ export default function AppointmentsIndex({
     appointments,
     catalogItems,
     recentUnlinkedCheckIns,
+    bookingPrefill = null,
 }: AppointmentsIndexProps) {
     const { organization, labels } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
@@ -268,6 +299,95 @@ export default function AppointmentsIndex({
         null,
     );
     const [transitioningId, setTransitioningId] = useState<string | null>(null);
+    const [messageTarget, setMessageTarget] = useState<{
+        item: AppointmentItem;
+        kind: 'reminder' | 'no_show' | 'cancelled';
+        alreadyRemindedLabel: string | null;
+    } | null>(null);
+    const [sendingReminder, setSendingReminder] = useState(false);
+    const [bulkReminderOpen, setBulkReminderOpen] = useState(false);
+    const [bulkReminderItems, setBulkReminderItems] = useState<
+        BulkReminderItem[]
+    >([]);
+    const [bulkEmailSubmitting, setBulkEmailSubmitting] = useState(false);
+
+    const openBulkReminderDialog = () => {
+        const nowMs = new Date().getTime();
+        const activeStatuses: AppointmentStatus[] = [
+            'scheduled',
+            'checked_in',
+            'in_progress',
+        ];
+        const statusVariants: Record<
+            AppointmentStatus,
+            'danger' | 'warning' | 'info' | 'success' | 'secondary'
+        > = {
+            scheduled: 'info',
+            checked_in: 'warning',
+            in_progress: 'info',
+            completed: 'success',
+            cancelled: 'secondary',
+            no_show: 'danger',
+        };
+        const statusLabels: Record<AppointmentStatus, string> = {
+            scheduled: 'Scheduled',
+            checked_in: 'Checked In',
+            in_progress: 'In Progress',
+            completed: 'Completed',
+            cancelled: 'Cancelled',
+            no_show: 'No-Show',
+        };
+        const selected = appointments.filter((item) =>
+            selectedIds.includes(item.id),
+        );
+        const mapped: BulkReminderItem[] = selected.map((item) => {
+            const remindedMs = item.lastRemindedAt
+                ? nowMs - new Date(item.lastRemindedAt).getTime()
+                : -1;
+            const recentlyReminded =
+                remindedMs >= 0 && remindedMs <= 24 * 60 * 60 * 1000;
+            const eligible = activeStatuses.includes(item.status);
+            return {
+                id: item.id,
+                clientName: item.clientName,
+                clientEmail: item.clientEmail ?? null,
+                clientPhone: item.clientPhone ?? null,
+                subtitle: `${item.title} · ${item.dateLocal} ${item.startTimeLocal}`,
+                statusLabel: statusLabels[item.status],
+                statusVariant: statusVariants[item.status],
+                eligible,
+                recentlyReminded,
+                lastRemindedLabel: recentlyReminded ? 'within 24h' : null,
+                defaultSubject: item.reminderMessages?.reminder.subject ?? '',
+                defaultMessage: item.reminderMessages?.reminder.body ?? '',
+            };
+        });
+        setBulkReminderItems(mapped);
+        setBulkReminderOpen(true);
+    };
+
+    const openMessageDialog = (
+        item: AppointmentItem,
+        kind: 'reminder' | 'no_show' | 'cancelled',
+    ) => {
+        let alreadyRemindedLabel: string | null = null;
+        if (item.lastRemindedAt) {
+            const diffMs = Date.now() - new Date(item.lastRemindedAt).getTime();
+            if (
+                !Number.isNaN(diffMs) &&
+                diffMs >= 0 &&
+                diffMs <= 24 * 60 * 60 * 1000
+            ) {
+                const diffMinutes = Math.max(1, Math.floor(diffMs / 60000));
+                alreadyRemindedLabel =
+                    diffMinutes < 60
+                        ? `${diffMinutes}m ago`
+                        : `${Math.floor(diffMinutes / 60)}h ago`;
+            }
+        }
+
+        setMessageTarget({ item, kind, alreadyRemindedLabel });
+    };
     const [confirmCancelItem, setConfirmCancelItem] =
         useState<AppointmentItem | null>(null);
     const [linkingItem, setLinkingItem] = useState<AppointmentItem | null>(
@@ -571,6 +691,48 @@ export default function AppointmentsIndex({
         setDialogOpen(true);
     };
 
+    useEffect(() => {
+        if (!bookingPrefill) {
+            return;
+        }
+
+        const startAt = `${bookingPrefill.suggestedDate}T09:00`;
+        setEditingItem(null);
+        setSelectedClientLabel(
+            bookingPrefill.clientId
+                ? `${bookingPrefill.clientName}${bookingPrefill.clientPhone ? ` (${bookingPrefill.clientPhone})` : ''}`
+                : '',
+        );
+        appointmentForm.reset({
+            client_id: bookingPrefill.clientId,
+            service_catalog_item_id: bookingPrefill.serviceCatalogItemId,
+            assigned_user_id: bookingPrefill.assignedUserId,
+            client_name: bookingPrefill.clientName,
+            client_phone: bookingPrefill.clientPhone,
+            title: bookingPrefill.title,
+            scheduled_start_at: startAt,
+            scheduled_end_at: addMinutesToLocalDatetime(startAt, 30),
+            booking_type: 'scheduled',
+            notes: bookingPrefill.notes,
+        });
+        setDialogOpen(true);
+
+        const cleanUrl = new URL(window.location.href);
+        [
+            'book',
+            'client_id',
+            'service_id',
+            'assigned_user_id',
+            'date',
+            'notes',
+        ].forEach((param) => cleanUrl.searchParams.delete(param));
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`,
+        );
+    }, [bookingPrefill, appointmentForm]);
+
     const openEdit = (item: AppointmentItem) => {
         setEditingItem(item);
         setSelectedClientLabel(
@@ -679,17 +841,50 @@ export default function AppointmentsIndex({
         appointmentId: string,
         nextStatus: AppointmentStatus,
     ) => {
+        const currentItem =
+            appointments.find((item) => item.id === appointmentId) ?? null;
         setTransitioningId(appointmentId);
         router.post(
             transitionAppointment.url(appointmentId),
             { status: nextStatus },
             {
                 preserveScroll: true,
-                onSuccess: () => setConfirmCancelItem(null),
+                onSuccess: () => {
+                    setConfirmCancelItem(null);
+
+                    if (
+                        currentItem &&
+                        (nextStatus === 'no_show' || nextStatus === 'cancelled')
+                    ) {
+                        const label =
+                            nextStatus === 'no_show'
+                                ? 'Marked as No-Show'
+                                : 'Appointment cancelled';
+                        toast(label, {
+                            description: `Send a rebook message to ${currentItem.clientName}?`,
+                            action: {
+                                label: 'Send Rebook Message',
+                                onClick: () =>
+                                    openMessageDialog(currentItem, nextStatus),
+                            },
+                        });
+                    }
+                },
                 onFinish: () => setTransitioningId(null),
             },
         );
     };
+
+    const messageWarnings: ClientMessageWarning[] =
+        messageTarget?.alreadyRemindedLabel
+            ? [
+                  {
+                      key: 'already-reminded',
+                      variant: 'warning',
+                      message: `Already reminded ${messageTarget.alreadyRemindedLabel}. You can still send another message if needed.`,
+                  },
+              ]
+            : [];
 
     return (
         <>
@@ -708,10 +903,11 @@ export default function AppointmentsIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
-                        <div className="inline-flex items-center rounded-full border border-border bg-card p-1">
+                        <div className="inline-flex flex-wrap items-center rounded-full border border-border bg-card p-1">
                             {(
                                 [
                                     ['day', 'Day'],
+                                    ['tomorrow', 'Tomorrow'],
                                     ['week', 'Week'],
                                     ['all', 'From Today'],
                                     ['all_time', 'All Time'],
@@ -856,6 +1052,17 @@ export default function AppointmentsIndex({
                                 onClearSelection={clearSelection}
                                 onPrintSelected={() =>
                                     router.visit(buildPrintUrl(selectedIds))
+                                }
+                                selectionActions={
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={openBulkReminderDialog}
+                                    >
+                                        <Bell aria-hidden="true" />
+                                        <span>Send Reminders</span>
+                                    </Button>
                                 }
                                 printMenu={
                                     <TablePrintMenu
@@ -1566,6 +1773,51 @@ export default function AppointmentsIndex({
                                                                         Edit /
                                                                         Reschedule
                                                                     </DropdownMenuItem>
+                                                                    {(item.status ===
+                                                                        'scheduled' ||
+                                                                        item.status ===
+                                                                            'checked_in' ||
+                                                                        item.status ===
+                                                                            'in_progress') && (
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() =>
+                                                                                openMessageDialog(
+                                                                                    item,
+                                                                                    'reminder',
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Bell
+                                                                                aria-hidden="true"
+                                                                                className="mr-2 size-4"
+                                                                            />
+                                                                            Send
+                                                                            Reminder
+                                                                        </DropdownMenuItem>
+                                                                    )}
+                                                                    {(item.status ===
+                                                                        'no_show' ||
+                                                                        item.status ===
+                                                                            'cancelled') && (
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() =>
+                                                                                openMessageDialog(
+                                                                                    item,
+                                                                                    item.status as
+                                                                                        | 'no_show'
+                                                                                        | 'cancelled',
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Bell
+                                                                                aria-hidden="true"
+                                                                                className="mr-2 size-4"
+                                                                            />
+                                                                            Send
+                                                                            Rebook
+                                                                            Message
+                                                                        </DropdownMenuItem>
+                                                                    )}
                                                                     {(item.status ===
                                                                         'scheduled' ||
                                                                         item.status ===
@@ -2451,6 +2703,137 @@ export default function AppointmentsIndex({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <SendClientMessageDialog
+                open={messageTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !sendingReminder) {
+                        setMessageTarget(null);
+                    }
+                }}
+                title={
+                    messageTarget?.kind === 'no_show'
+                        ? 'Send No-Show Rebook Message'
+                        : messageTarget?.kind === 'cancelled'
+                          ? 'Send Reschedule Message'
+                          : 'Send Appointment Reminder'
+                }
+                description={
+                    messageTarget
+                        ? `${messageTarget.item.title} · ${messageTarget.item.dayLabel} at ${messageTarget.item.startTimeLocal}`
+                        : undefined
+                }
+                badgeLabel={
+                    messageTarget?.kind === 'no_show'
+                        ? 'No-Show'
+                        : messageTarget?.kind === 'cancelled'
+                          ? 'Cancelled'
+                          : 'Reminder'
+                }
+                clientName={messageTarget?.item.clientName ?? ''}
+                clientEmail={messageTarget?.item.clientEmail ?? null}
+                clientPhone={messageTarget?.item.clientPhone ?? null}
+                defaultSubject={
+                    messageTarget
+                        ? (messageTarget.item.reminderMessages?.[
+                              messageTarget.kind
+                          ]?.subject ??
+                          `Appointment Reminder — ${messageTarget.item.title}`)
+                        : ''
+                }
+                defaultMessage={
+                    messageTarget
+                        ? (messageTarget.item.reminderMessages?.[
+                              messageTarget.kind
+                          ]?.body ?? '')
+                        : ''
+                }
+                warnings={messageWarnings}
+                sendingEmail={sendingReminder}
+                onSendEmail={({ recipientEmail, subject, message }) => {
+                    if (!messageTarget) {
+                        return;
+                    }
+                    setSendingReminder(true);
+                    router.post(
+                        `/workspace/appointments/${messageTarget.item.id}/send-reminder`,
+                        {
+                            channel: 'email',
+                            kind: messageTarget.kind,
+                            recipient_email: recipientEmail,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => setMessageTarget(null),
+                            onFinish: () => setSendingReminder(false),
+                        },
+                    );
+                }}
+                onLogChannel={({ channel, subject, message }) => {
+                    if (!messageTarget) {
+                        return;
+                    }
+                    router.post(
+                        `/workspace/appointments/${messageTarget.item.id}/send-reminder`,
+                        {
+                            channel,
+                            kind: messageTarget.kind,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                            preserveState: true,
+                        },
+                    );
+                }}
+            />
+
+            <BulkClientReminderDialog
+                open={bulkReminderOpen}
+                onOpenChange={setBulkReminderOpen}
+                title="Send Appointment Reminders"
+                description="Send personalized email reminders in batch, or step through SMS and Messenger one client at a time."
+                items={bulkReminderItems}
+                skippedLabel="completed, cancelled, or no-show appointments"
+                duplicateWindowLabel="24 hours"
+                batchEmailSubmitting={bulkEmailSubmitting}
+                onSendBatchEmails={(eligibleIds) => {
+                    setBulkEmailSubmitting(true);
+                    router.post(
+                        sendBulkAppointmentReminders.url(),
+                        { appointment_ids: eligibleIds },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                setBulkReminderOpen(false);
+                                clearSelection();
+                            },
+                            onFinish: () => setBulkEmailSubmitting(false),
+                        },
+                    );
+                }}
+                onMarkSingleSent={(item, channel, message) =>
+                    new Promise<void>((resolve) => {
+                        router.post(
+                            `/workspace/appointments/${item.id}/send-reminder`,
+                            {
+                                channel,
+                                kind: 'reminder',
+                                subject: item.defaultSubject,
+                                message,
+                            },
+                            {
+                                preserveScroll: true,
+                                preserveState: true,
+                                onFinish: () => resolve(),
+                            },
+                        );
+                    })
+                }
+            />
         </>
     );
 }

@@ -78,10 +78,42 @@ class ClientServiceRecordController extends Controller
             causer: $actor,
         );
 
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => "{$labels['serviceRecord']} logged.",
-        ]);
+        if ($record->next_follow_up_at !== null) {
+            $suggestedDate = $record->next_follow_up_at->format('Y-m-d');
+            $formattedDate = $record->next_follow_up_at->format('M j, Y');
+            $bookingQuery = array_filter([
+                'book' => 1,
+                'client_id' => $client->id,
+                'service_id' => $record->service_catalog_item_id,
+                'assigned_user_id' => $record->assigned_user_id,
+                'date' => $suggestedDate,
+                'notes' => $record->title,
+            ], static fn (mixed $value): bool => $value !== null && $value !== '');
+
+            Inertia::flash('next_appointment_prompt', [
+                'client_id' => $client->id,
+                'client_name' => $client->display_name,
+                'service_catalog_item_id' => $record->service_catalog_item_id,
+                'service_name' => $record->title,
+                'assigned_user_id' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
+                'suggested_date' => $suggestedDate,
+            ]);
+
+            Inertia::flash('toast', [
+                'type' => 'success',
+                'message' => "{$labels['serviceRecord']} saved. Follow-up set for {$formattedDate}.",
+                'action' => [
+                    'label' => 'Book Appointment',
+                    'url' => route('workspace.appointments.index', $bookingQuery),
+                    'method' => 'get',
+                ],
+            ]);
+        } else {
+            Inertia::flash('toast', [
+                'type' => 'success',
+                'message' => "{$labels['serviceRecord']} logged.",
+            ]);
+        }
 
         return to_route('workspace.clients.show', $client);
     }
