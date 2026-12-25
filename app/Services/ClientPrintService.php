@@ -242,6 +242,7 @@ final class ClientPrintService
             'displayName' => $client->display_name,
             'phone' => $client->phone,
             'email' => $client->email,
+            'importantAlerts' => $client->important_alerts,
             'isArchived' => $client->isArchived(),
             'createdAtFormatted' => $client->created_at?->setTimezone($timezone)->format('M j, Y') ?? '—',
             'hasSignedIntake' => $hasSignedIntake,

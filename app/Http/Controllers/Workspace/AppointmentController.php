@@ -136,7 +136,7 @@ class AppointmentController extends Controller
         $appointments = $query
             ->with([
                 'client' => static fn ($clientQuery) => $clientQuery
-                    ->select(['id', 'display_name', 'email', 'phone'])
+                    ->select(['id', 'display_name', 'email', 'phone', 'important_alerts'])
                     ->withExists(['intakeSubmissions as has_signed_intake']),
                 'assignedUser:id,name',
             ])
@@ -147,6 +147,7 @@ class AppointmentController extends Controller
                 $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
                 $endLocal = $appointment->scheduled_end_at->setTimezone($timezone);
                 $clientEmail = $appointment->relationLoaded('client') ? $appointment->client?->email : null;
+                $clientImportantAlerts = $appointment->relationLoaded('client') ? $appointment->client?->important_alerts : null;
                 $reminder = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_REMINDER);
                 $noShow = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_NO_SHOW);
                 $cancelled = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_CANCELLED);
@@ -155,6 +156,7 @@ class AppointmentController extends Controller
                     'id' => $appointment->id,
                     'clientId' => $appointment->client_id,
                     'clientEmail' => $clientEmail,
+                    'clientImportantAlerts' => $clientImportantAlerts,
                     'clientHasSignedIntake' => $appointment->relationLoaded('client') && $appointment->client !== null
                         ? (bool) $appointment->client->getAttribute('has_signed_intake')
                         : false,
