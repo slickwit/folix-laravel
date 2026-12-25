@@ -1,12 +1,30 @@
-import { Link } from '@inertiajs/react';
-import { Ban, Check, Pencil, Printer, RefreshCw } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import {
+    Ban,
+    Check,
+    Mail,
+    Pencil,
+    Printer,
+    Receipt,
+    RefreshCw,
+} from 'lucide-react';
+import { useState } from 'react';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
+import {
+    send as sendPaymentReceipt,
+    show as showPaymentReceipt,
+} from '@/actions/App/Http/Controllers/Workspace/PaymentReceiptController';
+import {
+    SendClientMessageDialog,
+    type ClientMessageWarning,
+} from '@/components/send-client-message-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { buildPaymentReceiptMessage } from '@/lib/payment-receipt-message';
 import type { PaymentItem } from '@/types';
 
 type PaymentLedgerListProps = {
@@ -55,10 +73,45 @@ export function PaymentLedgerList({
     onReplace,
     onVoid,
 }: PaymentLedgerListProps) {
-    const { permissions } = useWorkspaceOrganization();
+    const { organization, permissions } = useWorkspaceOrganization();
     const canVoidOrReplace = permissions.voidOrReplacePayments;
     const canEditPending =
         permissions.createPayments || permissions.confirmPayments;
+    const [receiptTarget, setReceiptTarget] = useState<{
+        payment: PaymentItem;
+        subject: string;
+        body: string;
+        warnings: ClientMessageWarning[];
+    } | null>(null);
+    const [sendingReceipt, setSendingReceipt] = useState(false);
+
+    const openSendReceipt = (payment: PaymentItem) => {
+        const msg = buildPaymentReceiptMessage(payment, organization);
+        const warnings: ClientMessageWarning[] = [];
+        if (payment.lastReceiptSentAt) {
+            const elapsedMs =
+                new Date().getTime() -
+                new Date(payment.lastReceiptSentAt).getTime();
+            const hours = Math.max(0, Math.floor(elapsedMs / (60 * 60 * 1000)));
+            const ago =
+                hours < 1
+                    ? 'less than an hour ago'
+                    : hours < 24
+                      ? `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+                      : `${Math.floor(hours / 24)} ${Math.floor(hours / 24) === 1 ? 'day' : 'days'} ago`;
+            warnings.push({
+                key: 'already-sent',
+                message: `Receipt already sent ${ago}. You can still send it again.`,
+                variant: 'warning',
+            });
+        }
+        setReceiptTarget({
+            payment,
+            subject: msg.subject,
+            body: msg.body,
+            warnings,
+        });
+    };
 
     if (payments.length === 0) {
         return (
@@ -156,11 +209,44 @@ export function PaymentLedgerList({
                             )}
                         </div>
 
-                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                        <div className="flex shrink-0 flex-nowrap items-center gap-1.5">
+                            {payment.status === 'confirmed' && (
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => openSendReceipt(payment)}
+                                    >
+                                        <Mail aria-hidden="true" />
+                                        <span>Send Receipt</span>
+                                    </Button>
+                                    <Button
+                                        asChild
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-8 shrink-0"
+                                        title="Print Receipt"
+                                    >
+                                        <a
+                                            href={showPaymentReceipt.url(
+                                                payment.id,
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            aria-label="Print Receipt"
+                                        >
+                                            <Receipt aria-hidden="true" />
+                                        </a>
+                                    </Button>
+                                </>
+                            )}
+
                             <Button
                                 asChild
                                 variant="ghost"
                                 size="icon"
+                                className="size-8 shrink-0"
                                 title="Print Summary"
                             >
                                 <Link
@@ -225,6 +311,63 @@ export function PaymentLedgerList({
                     </li>
                 );
             })}
+            <SendClientMessageDialog
+                open={receiptTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !sendingReceipt) {
+                        setReceiptTarget(null);
+                    }
+                }}
+                title="Send Acknowledgment Receipt"
+                description={
+                    receiptTarget
+                        ? `${formatMinorAmount(receiptTarget.payment.amountMinor, receiptTarget.payment.currency)} · ${receiptTarget.payment.methodLabel}`
+                        : undefined
+                }
+                clientName={receiptTarget?.payment.clientName ?? ''}
+                clientEmail={receiptTarget?.payment.clientEmail ?? null}
+                clientPhone={receiptTarget?.payment.clientPhone ?? null}
+                defaultSubject={receiptTarget?.subject ?? ''}
+                defaultMessage={receiptTarget?.body ?? ''}
+                warnings={receiptTarget?.warnings ?? []}
+                sendingEmail={sendingReceipt}
+                onSendEmail={({ recipientEmail, subject, message }) => {
+                    if (!receiptTarget) {
+                        return;
+                    }
+                    setSendingReceipt(true);
+                    router.post(
+                        sendPaymentReceipt.url(receiptTarget.payment.id),
+                        {
+                            channel: 'email',
+                            recipient_email: recipientEmail,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => setReceiptTarget(null),
+                            onFinish: () => setSendingReceipt(false),
+                        },
+                    );
+                }}
+                onLogChannel={({ channel, subject, message }) => {
+                    if (!receiptTarget) {
+                        return;
+                    }
+                    router.post(
+                        sendPaymentReceipt.url(receiptTarget.payment.id),
+                        {
+                            channel,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                        },
+                    );
+                }}
+            />
         </ul>
     );
 }

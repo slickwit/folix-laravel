@@ -25,6 +25,7 @@ use App\Http\Controllers\Workspace\NotificationController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
+use App\Http\Controllers\Workspace\PaymentReceiptController;
 use App\Http\Controllers\Workspace\QrCardController;
 use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
@@ -190,6 +191,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
             Route::post('payments/{payment}/replace', [PaymentController::class, 'replace'])->name('payments.replace');
             Route::get('payments/{payment}/print', [PaymentPrintController::class, 'show'])->name('payments.print');
+            Route::get('payments/{payment}/receipt', [PaymentReceiptController::class, 'show'])->name('payments.receipt');
+            Route::post('payments/{payment}/send-receipt', [PaymentReceiptController::class, 'send'])->name('payments.send-receipt');
 
             Route::get('intake-forms', [IntakeFormController::class, 'index'])->name('intake-forms.index');
             Route::post('intake-forms', [IntakeFormController::class, 'store'])->name('intake-forms.store');

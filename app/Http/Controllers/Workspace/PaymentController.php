@@ -126,9 +126,20 @@ class PaymentController extends Controller
 
         $paginator = (clone $filteredQuery)
             ->with([
-                'client:id,display_name',
+                'client:id,display_name,phone,email',
                 'serviceRecord' => static fn ($q) => $q
-                    ->select(['id', 'title', 'billed_amount_minor'])
+                    ->select([
+                        'id',
+                        'title',
+                        'billed_amount_minor',
+                        'gross_amount_minor',
+                        'discount_type',
+                        'discount_value',
+                        'vat_exempt_amount_minor',
+                        'discount_amount_minor',
+                        'is_vat_exempt_applied',
+                        'discount_id_number',
+                    ])
                     ->withSum(['payments as confirmed_paid_minor' => static fn ($p) => $p->where('status', Payment::STATUS_CONFIRMED)], 'amount_minor'),
             ])
             ->orderByRaw('COALESCE(paid_at, created_at) desc')

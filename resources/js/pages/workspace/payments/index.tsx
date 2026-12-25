@@ -3,9 +3,11 @@ import {
     Ban,
     Check,
     Download,
+    Mail,
     Pencil,
     Plus,
     Printer,
+    Receipt,
     RefreshCw,
     Wallet,
 } from 'lucide-react';
@@ -19,6 +21,15 @@ import {
     print as printPayments,
 } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
+import {
+    send as sendPaymentReceipt,
+    show as showPaymentReceipt,
+} from '@/actions/App/Http/Controllers/Workspace/PaymentReceiptController';
+import {
+    SendClientMessageDialog,
+    type ClientMessageWarning,
+} from '@/components/send-client-message-dialog';
+import { buildPaymentReceiptMessage } from '@/lib/payment-receipt-message';
 import {
     TableActiveFilters,
     type ActiveFilterChip,
@@ -161,6 +172,41 @@ export default function PaymentsIndex({
     const [voidingPayment, setVoidingPayment] = useState<PaymentItem | null>(
         null,
     );
+    const [receiptTarget, setReceiptTarget] = useState<{
+        payment: PaymentItem;
+        subject: string;
+        body: string;
+        warnings: ClientMessageWarning[];
+    } | null>(null);
+    const [sendingReceipt, setSendingReceipt] = useState(false);
+
+    const openSendReceipt = (payment: PaymentItem) => {
+        const msg = buildPaymentReceiptMessage(payment, organization);
+        const warnings: ClientMessageWarning[] = [];
+        if (payment.lastReceiptSentAt) {
+            const elapsedMs =
+                new Date().getTime() -
+                new Date(payment.lastReceiptSentAt).getTime();
+            const hours = Math.max(0, Math.floor(elapsedMs / (60 * 60 * 1000)));
+            const ago =
+                hours < 1
+                    ? 'less than an hour ago'
+                    : hours < 24
+                      ? `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+                      : `${Math.floor(hours / 24)} ${Math.floor(hours / 24) === 1 ? 'day' : 'days'} ago`;
+            warnings.push({
+                key: 'already-sent',
+                message: `Receipt already sent ${ago}. You can still send it again.`,
+                variant: 'warning',
+            });
+        }
+        setReceiptTarget({
+            payment,
+            subject: msg.subject,
+            body: msg.body,
+            warnings,
+        });
+    };
 
     useEffect(() => {
         setLayoutProps({
@@ -1155,7 +1201,45 @@ export default function PaymentsIndex({
                                                         </span>
                                                     </td>
                                                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                                                        <div className="inline-flex items-center justify-end gap-1">
+                                                        <div className="inline-flex flex-nowrap items-center justify-end gap-1">
+                                                            {payment.status ===
+                                                                'confirmed' && (
+                                                                <>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="outline"
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            openSendReceipt(
+                                                                                payment,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Mail aria-hidden="true" />
+                                                                        <span>
+                                                                            Receipt
+                                                                        </span>
+                                                                    </Button>
+                                                                    <Button
+                                                                        asChild
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="size-8 shrink-0"
+                                                                        title="Print Receipt"
+                                                                    >
+                                                                        <a
+                                                                            href={showPaymentReceipt.url(
+                                                                                payment.id,
+                                                                            )}
+                                                                            target="_blank"
+                                                                            rel="noreferrer"
+                                                                            aria-label="Print Receipt"
+                                                                        >
+                                                                            <Receipt aria-hidden="true" />
+                                                                        </a>
+                                                                    </Button>
+                                                                </>
+                                                            )}
                                                             {permissions.createPayments && (
                                                                 <Button
                                                                     asChild
@@ -1316,6 +1400,64 @@ export default function PaymentsIndex({
                     if (!nextOpen) {
                         setReplacingPayment(null);
                     }
+                }}
+            />
+
+            <SendClientMessageDialog
+                open={receiptTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !sendingReceipt) {
+                        setReceiptTarget(null);
+                    }
+                }}
+                title="Send Acknowledgment Receipt"
+                description={
+                    receiptTarget
+                        ? `${formatMinorAmount(receiptTarget.payment.amountMinor, receiptTarget.payment.currency)} · ${receiptTarget.payment.methodLabel}`
+                        : undefined
+                }
+                clientName={receiptTarget?.payment.clientName ?? ''}
+                clientEmail={receiptTarget?.payment.clientEmail ?? null}
+                clientPhone={receiptTarget?.payment.clientPhone ?? null}
+                defaultSubject={receiptTarget?.subject ?? ''}
+                defaultMessage={receiptTarget?.body ?? ''}
+                warnings={receiptTarget?.warnings ?? []}
+                sendingEmail={sendingReceipt}
+                onSendEmail={({ recipientEmail, subject, message }) => {
+                    if (!receiptTarget) {
+                        return;
+                    }
+                    setSendingReceipt(true);
+                    router.post(
+                        sendPaymentReceipt.url(receiptTarget.payment.id),
+                        {
+                            channel: 'email',
+                            recipient_email: recipientEmail,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => setReceiptTarget(null),
+                            onFinish: () => setSendingReceipt(false),
+                        },
+                    );
+                }}
+                onLogChannel={({ channel, subject, message }) => {
+                    if (!receiptTarget) {
+                        return;
+                    }
+                    router.post(
+                        sendPaymentReceipt.url(receiptTarget.payment.id),
+                        {
+                            channel,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                        },
+                    );
                 }}
             />
 
