@@ -165,6 +165,9 @@ importers:
       '@rolldown/binding-linux-x64-gnu':
         specifier: 1.4.0
         version: 1.4.0
+      '@rolldown/binding-win32-x64-msvc':
+        specifier: 1.4.0
+        version: 1.4.0
       '@rollup/rollup-linux-x64-gnu':
         specifier: 4.9.5
         version: 4.9.5
