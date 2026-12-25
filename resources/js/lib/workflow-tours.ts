@@ -81,7 +81,7 @@ export function getVisibleWorkflowTours(
         {
             id: 'receive-client',
             title: `Receive a ${ctx.labels.client}`,
-            description: `Walk button-by-button from signed intake QR to appointment check-in, ${recordLower}, payment, and summary sharing.`,
+            description: `Walk button-by-button from signed intake QR to appointment check-in, pinned alerts, ${recordLower} with photos/PDFs, payment, and 1-click next booking.`,
             category: 'operations',
             audience: 'all',
             durationLabel: '~3 min',
@@ -154,7 +154,7 @@ export function getVisibleWorkflowTours(
         {
             id: 'record-payments',
             title: 'Record & Manage Payments',
-            description: `Master balance tracking, partial payments, confirmations${isOwner ? ', void/replace' : ''}${ctx.acceptsThirdPartyPayers ? `, and ${ctx.labels.receivables}` : ''}.`,
+            description: `Master balance tracking, discounts & SC/PWD auto-calculation, acknowledgment receipts, partial payments, confirmations${isOwner ? ', void/replace' : ''}${ctx.acceptsThirdPartyPayers ? `, and ${ctx.labels.receivables}` : ''}.`,
             category: 'finance',
             audience: 'all',
             durationLabel: '~2 min',
@@ -355,7 +355,7 @@ export function getVisibleWorkflowTours(
                     '/settings/organization',
                     '[data-tour="settings-org-display"]',
                     'Branding & Display Settings',
-                    'Upload your logo, manage contact details, toggle Third-Party Payers / HMO, and control where your slogan appears.',
+                    'Upload your logo, manage contact details, toggle Third-Party Payers / HMO and VAT-Registered (12% VAT for SC/PWD exemption), and control where your slogan appears.',
                 ),
                 step(
                     'setup-notifications-test',
@@ -370,6 +370,38 @@ export function getVisibleWorkflowTours(
                     '[data-tour="settings-team-invite"]',
                     'Invite Team Members',
                     'Click Create Invite Link to generate a single-use 7-day link for new owner or staff members.',
+                ),
+            ],
+        },
+        {
+            id: 'reminders-retention',
+            title: 'Reminders & Retention',
+            description:
+                'Use Tomorrow filters, single or bulk reminders, No-Show rebook messages, and follow-up queues to keep schedules full.',
+            category: 'operations',
+            audience: 'all',
+            durationLabel: '~2 min',
+            steps: [
+                step(
+                    'reminders-appts-view',
+                    '/workspace/appointments',
+                    '[data-tour="new-appointment-button"]',
+                    'Tomorrow Filter & Reminders',
+                    'Switch to the Tomorrow filter to review next-day visits. Select rows for bulk reminders or send a 1-click rebook note on No-Show / Cancelled rows.',
+                ),
+                step(
+                    'reminders-followups',
+                    '/workspace/follow-ups',
+                    '[data-tour="sample-followup-done-btn"]',
+                    'Follow-Up Status Tabs & Bulk Queue',
+                    'Filter Overdue, Due Today, or Upcoming rows, send single reminders, or select multiple rows for batch email and 1-by-1 SMS / Messenger reminders.',
+                ),
+                step(
+                    'reminders-receipts',
+                    '/workspace/payments',
+                    '[data-tour="payments-export-print"]',
+                    'Acknowledgment Receipts',
+                    'On confirmed payments, click Receipt to email/SMS/copy proof of payment, or open the light-mode A5 / Thermal 80mm / 58mm print view.',
                 ),
             ],
         },

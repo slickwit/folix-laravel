@@ -257,6 +257,7 @@ export default function FollowUpsIndex({
     const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
     const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
         'daily-monthly-closeout',
+        'reminders-retention',
     ]);
     const sampleService = getVerticalSampleService(organization?.presetKey);
 

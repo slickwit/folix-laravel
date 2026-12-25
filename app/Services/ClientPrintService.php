@@ -78,12 +78,16 @@ final class ClientPrintService
         $totals = $this->computeTotals($serviceRecords, $client->payments);
 
         $payments = $client->payments
-            ->map(static fn (Payment $payment): array => [
-                ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
-                'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-                'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-                'serviceRecordTitle' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
-            ])
+            ->map(static function (Payment $payment) use ($client, $timezone, $methodLabels): array {
+                $payment->setRelation('client', $client);
+
+                return [
+                    ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
+                    'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'serviceRecordTitle' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
+                ];
+            })
             ->values()
             ->all();
 
@@ -165,12 +169,16 @@ final class ClientPrintService
         $totals = $this->computeTotals($serviceRecords, $client->payments);
 
         $payments = $client->payments
-            ->map(static fn (Payment $payment): array => [
-                ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
-                'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-                'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-                'serviceRecordTitle' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
-            ])
+            ->map(static function (Payment $payment) use ($client, $timezone, $methodLabels): array {
+                $payment->setRelation('client', $client);
+
+                return [
+                    ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
+                    'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'serviceRecordTitle' => $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord?->title : null,
+                ];
+            })
             ->values()
             ->all();
 

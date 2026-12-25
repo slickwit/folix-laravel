@@ -57,7 +57,7 @@ function ToothQuadrantRow({
                 aria-pressed={selected}
                 aria-label={`Tooth ${tooth}`}
                 onClick={() => onToggle(tooth)}
-                className={`flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-10 ${
+                className={`flex h-8 w-full min-w-0 touch-manipulation items-center justify-center rounded-md border px-0 text-xs font-medium tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                     selected
                         ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                         : 'border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
@@ -68,23 +68,21 @@ function ToothQuadrantRow({
         );
     };
 
+    const gridColsClass =
+        rightQuadrant.length === 5 ? 'grid-cols-5' : 'grid-cols-8';
+
     return (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex w-full min-w-0 flex-col gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">
                 {leftLabel}
             </span>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                <div className="flex items-center gap-1">
+            <div className="grid w-full min-w-0 grid-cols-1 gap-2 md:grid-cols-2">
+                <div className={`grid min-w-0 gap-1 ${gridColsClass}`}>
                     {rightQuadrant.map(renderButton)}
                 </div>
 
-                <div
-                    aria-hidden="true"
-                    className="h-7 w-px shrink-0 bg-border"
-                />
-
-                <div className="flex items-center gap-1">
+                <div className={`grid min-w-0 gap-1 ${gridColsClass}`}>
                     {leftQuadrant.map(renderButton)}
                 </div>
             </div>
@@ -150,7 +148,7 @@ export function DentalServiceRecordFields({
     };
 
     return (
-        <div className="flex flex-col gap-5 rounded-lg border bg-muted/30 p-4 sm:p-5">
+        <div className="flex w-full min-w-0 max-w-full flex-col gap-5 overflow-hidden rounded-lg border bg-muted/30 p-3.5 sm:p-5">
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="dental-procedure">
                     Dental Procedure
@@ -200,7 +198,7 @@ export function DentalServiceRecordFields({
                     <div
                         role="group"
                         aria-label="Dentition chart type"
-                        className="inline-flex rounded-md border bg-muted p-0.5"
+                        className="inline-flex max-w-full flex-wrap rounded-md border bg-muted p-0.5"
                     >
                         {(
                             [
@@ -279,12 +277,12 @@ export function DentalServiceRecordFields({
                 )}
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex min-w-0 max-w-full flex-col gap-2">
                 <span className="text-sm font-medium text-foreground">
                     Tooth Surfaces
                 </span>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex min-w-0 max-w-full flex-wrap gap-1.5">
                     {config.surfaces.map((surface) => {
                         const selected = current.surfaces.includes(surface);
                         const fullName = SURFACE_NAMES[surface] ?? surface;

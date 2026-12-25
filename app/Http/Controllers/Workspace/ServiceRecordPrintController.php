@@ -51,11 +51,15 @@ class ServiceRecordPrintController extends Controller
         );
 
         $payments = $serviceRecord->payments
-            ->map(static fn ($payment): array => [
-                ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
-                'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-                'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
-            ])
+            ->map(static function ($payment) use ($client, $timezone, $methodLabels): array {
+                $payment->setRelation('client', $client);
+
+                return [
+                    ...PaymentPresenter::toArray($payment, $timezone, $methodLabels),
+                    'paidAtFormatted' => $payment->paid_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                    'createdAtFormatted' => $payment->created_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                ];
+            })
             ->values()
             ->all();
 

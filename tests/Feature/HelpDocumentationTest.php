@@ -75,7 +75,7 @@ class HelpDocumentationTest extends TestCase
             $response = $this->actingAs($user)->get('/workspace/help/guidelines/staff.pdf');
             $response->assertOk();
             $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
-            $this->assertStringContainsString('folix-staff-guidelines-v4.5.2.pdf', (string) $response->headers->get('Content-Disposition'));
+            $this->assertStringContainsString('folix-staff-guidelines-v5.0.0.pdf', (string) $response->headers->get('Content-Disposition'));
             $this->assertStringStartsWith('%PDF', (string) $response->getContent());
         }
 
@@ -83,7 +83,7 @@ class HelpDocumentationTest extends TestCase
         $ownerResponse = $this->actingAs($owner)->get('/workspace/help/guidelines/owner.pdf');
         $ownerResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $ownerResponse->headers->get('Content-Type'));
-        $this->assertStringContainsString('folix-owner-guidelines-v4.5.2.pdf', (string) $ownerResponse->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('folix-owner-guidelines-v5.0.0.pdf', (string) $ownerResponse->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF', (string) $ownerResponse->getContent());
 
         // Staff gets 403 on Owner Guidelines PDF
@@ -144,8 +144,15 @@ class HelpDocumentationTest extends TestCase
         $this->assertContains('QR Studio', $salonPageNames);
         $this->assertContains('Guided Workflows', $salonPageNames);
 
-        // Verify v4.5.2 content and polished user-facing copy (no HTTP codes, raw paths, or dev jargon).
-        $this->assertSame('v4.5.2', $dentalDocs['docs_version']);
+        // Verify v5.0.0 content and polished user-facing copy (no HTTP codes, raw paths, or dev jargon).
+        $this->assertSame('v5.0.0', $dentalDocs['docs_version']);
+        $pageNames = array_column($dentalDocs['pages'], 'name');
+        $this->assertContains('Client Messaging (Email, SMS & Messenger)', $pageNames);
+        $this->assertContains('Reminders, Rebooking & Retention', $pageNames);
+        $this->assertContains('Discounts & SC / PWD Calculator', $pageNames);
+        $this->assertContains('Payment Acknowledgment Receipts', $pageNames);
+        $this->assertContains('Pinned Client Alerts', $pageNames);
+        $this->assertContains('Private Visit Photos & PDF Attachments', $pageNames);
         $encoded = (string) json_encode($dentalDocs);
         $this->assertStringContainsString('Tour Sample', $encoded);
         $this->assertStringContainsString('Upload-to-Regenerate QR', $encoded);

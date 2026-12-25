@@ -83,6 +83,16 @@ class PaymentReceiptTest extends TestCase
         $this->actingAs($staff)
             ->get(route('workspace.payments.index'))
             ->assertOk();
+
+        // Client profile payments must include client contact details so Send Receipt Email/SMS work.
+        $this->actingAs($staff)
+            ->get(route('workspace.clients.show', $payment->client_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('payments.0.clientEmail', 'maria@example.com')
+                ->where('payments.0.clientPhone', '+63 917 555 0198')
+                ->where('payments.0.clientName', 'Maria Santos')
+            );
     }
 
     public function test_can_send_receipt_email_sms_and_copy_and_logs_activity(): void

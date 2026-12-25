@@ -10,9 +10,9 @@ use App\Support\WorkspaceOrganization;
  */
 final class WorkspaceDocumentationService
 {
-    public const DOCS_VERSION = 'v4.5.2';
+    public const DOCS_VERSION = 'v5.0.0';
 
-    public const LAST_UPDATED = 'December 25, 2026';
+    public const LAST_UPDATED = 'December 26, 2026';
 
     /**
      * Build the full structured documentation payload tailored to an organization's preset and settings.
@@ -415,8 +415,79 @@ final class WorkspaceDocumentationService
             'highlights' => [
                 'Settings → Notifications includes a Send Test Notification button (rate-limited to 5 per minute) to test bell and email delivery.',
                 $forOwner
-                    ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP, max 2 MB), Slogan visibility toggles, Address, Contact Email, and the HMO / Third-Party Payers toggle."
+                    ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP, max 2 MB), Slogan visibility toggles, Address, Contact Email, HMO / Third-Party Payers, and the VAT-Registered (12% VAT) toggle for automatic SC/PWD VAT exemption."
                     : 'Contact your workspace owner if business branding, timezone, or team permissions need updating.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Client Messaging (Email, SMS & Messenger)',
+            'path' => 'Appointments · Follow-Ups · Payment Ledger · '.$clients,
+            'access' => 'Owner & Staff',
+            'summary' => 'One shared messaging dialog for sending visit summaries, reminders, rebook notes, and acknowledgment receipts.',
+            'highlights' => [
+                'Choose Send Email, Send via SMS (opens your device SMS app with pre-filled text), or Copy for Messenger / Viber.',
+                'Duplicate-send warnings appear automatically when a message or receipt was recently sent.',
+                'For client privacy (RA 10173), bulk SMS uses a 1-by-1 step-through queue instead of exposing group recipient lists.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Reminders, Rebooking & Retention',
+            'path' => 'Operations → Appointments & Follow-Ups',
+            'access' => 'Owner & Staff',
+            'summary' => 'Keep schedules full with Tomorrow filters, single or bulk reminders, and 1-click rebooking.',
+            'highlights' => [
+                'Use the Tomorrow filter in Appointments to pull up next-day visits and send single or bulk reminders.',
+                'Bulk Follow-Up reminders warn when selected rows mix Overdue, Due Today, and Upcoming buckets, and automatically skip Completed records.',
+                'Marking an appointment No-Show or Cancelled prompts a 1-click Rebook message. Saving a '.$recordLower.' with a follow-up date offers a 1-click Book Appointment button pre-filled for that date.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Discounts & SC / PWD Calculator',
+            'path' => 'Operations → '.$clients.' → Log '.$record,
+            'access' => 'Owner & Staff',
+            'summary' => 'Apply one discount per transaction with exact server-side rounding and historical immutability.',
+            'highlights' => [
+                'Supports Fixed Amount (₱), Percentage (%), Senior Citizen (20% — RA 9994), and PWD (20% — RA 10754), with optional OSCA/PWD ID # or promo note.',
+                'When VAT-Registered is enabled in Organization Settings, Folix removes 12% VAT first before applying the 20% SC/PWD discount. Non-VAT workspaces apply a straight 20% discount.',
+                'Net Payable drives balances, payment auto-fill, overpayment checks, statements, and revenue totals. Changing VAT status later never alters past saved records.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Payment Acknowledgment Receipts',
+            'path' => 'Finance → Payment Ledger · '.$client.' Profile',
+            'access' => 'Owner & Staff (Confirmed payments only)',
+            'summary' => 'Send or print clean Acknowledgment Receipts for confirmed payments in A5 or thermal POS formats.',
+            'highlights' => [
+                'Available exclusively for Confirmed payments (Pending, Failed, and Voided entries cannot generate receipts).',
+                'Supports light-mode A5 / Standard, Thermal 80mm, and Thermal 58mm print layouts, including SC/PWD discount breakdown and remaining balance.',
+                'Includes the BIR EOPT notice: supplementary proof of payment only — not an Official BIR Sales/Service Invoice and not valid for claiming input tax.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Pinned Client Alerts',
+            'path' => 'Operations → '.$clients.' · Appointments · '.$record.' Form',
+            'access' => 'Owner & Staff',
+            'summary' => 'Pin allergies, medical precautions, handling notes, or skin sensitivities so staff never miss critical flags.',
+            'highlights' => [
+                'Add, edit, or clear alerts directly on the '.$client.' Profile (max 1,000 characters; blank values clear the banner automatically).',
+                'Surfaces as a clear amber banner on the '.$client.' Profile, Appointments rows & edit modal, New '.$record.' form, and Full '.$client.' Profile Print.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Private Visit Photos & PDF Attachments',
+            'path' => 'Operations → '.$clients.' → '.$record.' Cards',
+            'access' => 'Owner & Staff',
+            'summary' => 'Attach before/after photos, X-rays, or lab PDFs securely under authenticated private storage (RA 10173).',
+            'highlights' => [
+                'Supports up to 5 files per '.$recordLower.' (JPG, PNG, WebP, or PDF; max 10 MB per file).',
+                'Includes a direct Take Photo button on phones and tablets, a responsive lightbox with Previous/Next navigation, Download, and confirmed Delete.',
+                'Files are stored strictly on private disk and streamed only to authorized members of your workspace — never exposed via public URLs.',
             ],
         ];
 
