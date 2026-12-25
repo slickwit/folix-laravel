@@ -41,7 +41,7 @@ class ServiceRecord extends Model
     ];
 
     /**
-     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', summary_sent_at: 'datetime', summary_sent_count: 'integer', metadata: 'array'}
+     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', last_follow_up_reminded_at: 'datetime', summary_sent_at: 'datetime', summary_sent_count: 'integer', metadata: 'array'}
      */
     protected function casts(): array
     {
@@ -50,6 +50,7 @@ class ServiceRecord extends Model
             'occurred_at' => 'datetime',
             'next_follow_up_at' => 'date',
             'follow_up_completed_at' => 'datetime',
+            'last_follow_up_reminded_at' => 'datetime',
             'summary_sent_at' => 'datetime',
             'summary_sent_count' => 'integer',
             'metadata' => 'array',
@@ -178,6 +179,21 @@ class ServiceRecord extends Model
                 'summary_sent_count' => ((int) $this->summary_sent_count) + 1,
                 'summary_last_channel' => $channel,
                 'summary_last_recipient' => $channel === 'email' ? $recipient : null,
+            ])->save();
+        } finally {
+            $this->updatingDelivery = false;
+        }
+
+        return $this->refresh();
+    }
+
+    public function markFollowUpReminded(): self
+    {
+        $this->updatingDelivery = true;
+
+        try {
+            $this->forceFill([
+                'last_follow_up_reminded_at' => now(),
             ])->save();
         } finally {
             $this->updatingDelivery = false;

@@ -7,6 +7,7 @@ import {
     Loader2,
     Mail,
     MessageSquare,
+    Phone,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -42,6 +43,7 @@ import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
+import { buildSmsHref } from '@/lib/sms-link';
 
 export type SendSummaryTarget = {
     id: string;
@@ -54,6 +56,7 @@ export type SendSummaryTarget = {
     followUpNote: string | null;
     clientName: string;
     clientEmail: string | null;
+    clientPhone?: string | null;
     billedAmountMinor: number | null;
     confirmedPaidMinor: number;
     pendingPaidMinor: number;
@@ -255,6 +258,16 @@ export function SendServiceRecordDialog({
                 onFinish: () => setSending(false),
             },
         );
+    };
+
+    const smsHref = buildSmsHref(target.clientPhone, plainTextMessage);
+    const hasPhone = Boolean(smsHref);
+
+    const handleSendSms = () => {
+        if (!smsHref) {
+            return;
+        }
+        window.location.href = smsHref;
     };
 
     const handleCopyMessage = async () => {
@@ -476,7 +489,7 @@ export function SendServiceRecordDialog({
                                         </p>
                                     </div>
 
-                                    <DialogFooter>
+                                    <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -484,6 +497,20 @@ export function SendServiceRecordDialog({
                                             disabled={sending}
                                         >
                                             Cancel
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={handleSendSms}
+                                            disabled={!hasPhone || sending}
+                                            title={
+                                                hasPhone
+                                                    ? `Send SMS to ${formatPhPhoneDisplay(target.clientPhone)}`
+                                                    : `No phone number on file for this ${labels.client.toLowerCase()}`
+                                            }
+                                        >
+                                            <Phone aria-hidden="true" />
+                                            <span>Send via SMS</span>
                                         </Button>
                                         <Button
                                             type="submit"
@@ -502,6 +529,13 @@ export function SendServiceRecordDialog({
                                             </span>
                                         </Button>
                                     </DialogFooter>
+                                    {!hasPhone && (
+                                        <p className="text-right text-xs text-muted-foreground">
+                                            Add a phone number on the{' '}
+                                            {labels.client.toLowerCase()}{' '}
+                                            profile to enable SMS.
+                                        </p>
+                                    )}
                                 </form>
                             </Form>
                         </TabsContent>
@@ -513,13 +547,27 @@ export function SendServiceRecordDialog({
                             <pre className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-3.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-foreground">
                                 {plainTextMessage}
                             </pre>
-                            <DialogFooter>
+                            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     onClick={() => onOpenChange(false)}
                                 >
                                     Close
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={handleSendSms}
+                                    disabled={!hasPhone}
+                                    title={
+                                        hasPhone
+                                            ? `Send SMS to ${formatPhPhoneDisplay(target.clientPhone)}`
+                                            : `No phone number on file for this ${labels.client.toLowerCase()}`
+                                    }
+                                >
+                                    <Phone aria-hidden="true" />
+                                    <span>Send via SMS</span>
                                 </Button>
                                 <Button
                                     type="button"
@@ -540,6 +588,13 @@ export function SendServiceRecordDialog({
                                     </span>
                                 </Button>
                             </DialogFooter>
+                            {!hasPhone && (
+                                <p className="text-right text-xs text-muted-foreground">
+                                    Add a phone number on the{' '}
+                                    {labels.client.toLowerCase()} profile to
+                                    enable SMS.
+                                </p>
+                            )}
                         </TabsContent>
                     </Tabs>
                 </div>

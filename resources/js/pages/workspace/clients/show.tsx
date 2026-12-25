@@ -1897,6 +1897,7 @@ export default function ClientShow({
                                                     clientName:
                                                         client.displayName,
                                                     clientEmail: client.email,
+                                                    clientPhone: client.phone,
                                                     billedAmountMinor:
                                                         targetRecord.billedAmountMinor ??
                                                         null,

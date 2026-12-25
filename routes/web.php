@@ -109,11 +109,15 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('appointments/{appointment}/transition', [AppointmentController::class, 'transition'])->name('appointments.transition');
             Route::post('appointments/{appointment}/undo-check-in', [AppointmentController::class, 'undoCheckIn'])->name('appointments.undo-check-in');
             Route::post('appointments/{appointment}/link-client', [AppointmentController::class, 'linkClient'])->name('appointments.link-client');
+            Route::post('appointments/send-reminders/bulk', [AppointmentController::class, 'sendBulkReminders'])->name('appointments.send-reminders.bulk');
+            Route::post('appointments/{appointment}/send-reminder', [AppointmentController::class, 'sendReminder'])->name('appointments.send-reminder');
 
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
             Route::get('check-ins/print', [CheckInController::class, 'print'])->name('check-ins.print');
             Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
             Route::get('follow-ups/print', [FollowUpController::class, 'print'])->name('follow-ups.print');
+            Route::post('follow-ups/send-reminders/bulk', [FollowUpController::class, 'sendBulkReminders'])->name('follow-ups.send-reminders.bulk');
+            Route::post('follow-ups/{serviceRecord}/send-reminder', [FollowUpController::class, 'sendReminder'])->name('follow-ups.send-reminder');
 
             Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
             Route::get('clients/print', [ClientController::class, 'print'])->name('clients.print');

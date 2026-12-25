@@ -897,6 +897,9 @@ export default function ServiceRecordsIndex({
                                                                             clientEmail:
                                                                                 record.clientEmail ??
                                                                                 null,
+                                                                            clientPhone:
+                                                                                record.clientPhone ??
+                                                                                null,
                                                                             billedAmountMinor:
                                                                                 record.billedAmountMinor ??
                                                                                 null,

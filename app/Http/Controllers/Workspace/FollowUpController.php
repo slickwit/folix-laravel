@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Workspace\SendBulkFollowUpRemindersRequest;
+use App\Http\Requests\Workspace\SendFollowUpReminderRequest;
 use App\Models\ServiceRecord;
+use App\Models\User;
+use App\Services\FollowUpReminderService;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -21,7 +26,7 @@ class FollowUpController extends Controller
      */
     private const TABS = ['overdue', 'due_today', 'upcoming', 'all_open', 'completed'];
 
-    public function index(Request $request, WorkspaceOrganization $workspace): Response
+    public function index(Request $request, WorkspaceOrganization $workspace, FollowUpReminderService $reminderService): Response
     {
         $organization = $workspace->requireModel();
         Gate::authorize('viewAny', [ServiceRecord::class, $organization]);
@@ -60,7 +65,7 @@ class FollowUpController extends Controller
                 ->count(),
         ];
 
-        $query = (clone $baseQuery)->with(['client:id,display_name,phone']);
+        $query = (clone $baseQuery)->with(['client:id,display_name,phone,email']);
 
         match ($tab) {
             'overdue' => $query
@@ -101,7 +106,7 @@ class FollowUpController extends Controller
             'todayDateLocal' => $todayLocal,
             'followUps' => [
                 'data' => $paginator->getCollection()
-                    ->map(static function (ServiceRecord $record) use ($todayLocal, $timezone): array {
+                    ->map(static function (ServiceRecord $record) use ($todayLocal, $timezone, $organization, $reminderService): array {
                         $followUpDate = $record->next_follow_up_at?->format('Y-m-d') ?? '';
                         $completedAt = $record->follow_up_completed_at;
                         $bucket = match (true) {
@@ -111,11 +116,16 @@ class FollowUpController extends Controller
                             default => 'upcoming',
                         };
 
+                        $reminderMessage = $bucket === 'completed'
+                            ? null
+                            : $reminderService->buildDefaultMessage($organization, $record, $bucket);
+
                         return [
                             'id' => $record->id,
                             'clientId' => $record->client_id,
                             'clientName' => $record->client->display_name,
                             'clientPhone' => $record->client->phone,
+                            'clientEmail' => $record->client->email,
                             'title' => $record->title,
                             'summary' => $record->summary,
                             'occurredAtLocal' => $record->occurred_at->setTimezone($timezone)->format('M j, Y'),
@@ -123,6 +133,9 @@ class FollowUpController extends Controller
                             'followUpNote' => $record->follow_up_note,
                             'followUpCompletedAt' => $completedAt?->toIso8601String(),
                             'followUpCompletedAtLocal' => $completedAt?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                            'lastFollowUpRemindedAt' => $record->last_follow_up_reminded_at?->toIso8601String(),
+                            'lastFollowUpRemindedAtLocal' => $record->last_follow_up_reminded_at?->setTimezone($timezone)->format('M j, Y, g:i A'),
+                            'reminderMessage' => $reminderMessage,
                             'bucket' => $bucket,
                         ];
                     })
@@ -268,5 +281,88 @@ class FollowUpController extends Controller
             backUrl: route('workspace.follow-ups.index'),
             truncated: $truncated,
         ));
+    }
+
+    public function sendReminder(
+        SendFollowUpReminderRequest $request,
+        WorkspaceOrganization $workspace,
+        ServiceRecord $serviceRecord,
+        FollowUpReminderService $reminderService,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $todayLocal = CarbonImmutable::now($timezone)->format('Y-m-d');
+        $bucket = $reminderService->resolveBucket($serviceRecord, $todayLocal);
+
+        abort_if($serviceRecord->next_follow_up_at === null, 422, 'This record does not have a follow-up date.');
+        abort_if($bucket === FollowUpReminderService::BUCKET_COMPLETED, 422, 'Completed follow-ups cannot be reminded.');
+
+        $validated = $request->validated();
+        $channel = (string) $validated['channel'];
+        $recipientEmail = is_string($validated['recipient_email'] ?? null) ? $validated['recipient_email'] : null;
+
+        $serviceRecord->loadMissing('client:id,display_name,email,phone');
+
+        $reminderService->send(
+            organization: $organization,
+            record: $serviceRecord,
+            actor: $actor,
+            channel: $channel,
+            recipientEmail: $recipientEmail,
+            subject: (string) $validated['subject'],
+            message: (string) $validated['message'],
+            bucket: $bucket,
+        );
+
+        $toastMessage = match ($channel) {
+            FollowUpReminderService::CHANNEL_EMAIL => 'Follow-up reminder emailed.',
+            FollowUpReminderService::CHANNEL_SMS => 'SMS action logged.',
+            default => 'Message copy logged.',
+        };
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $toastMessage,
+        ]);
+
+        return back();
+    }
+
+    public function sendBulkReminders(
+        SendBulkFollowUpRemindersRequest $request,
+        WorkspaceOrganization $workspace,
+        FollowUpReminderService $reminderService,
+    ): RedirectResponse {
+        $organization = $workspace->requireModel();
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
+        $ids = array_values(array_unique(array_map('strval', (array) $request->validated('service_record_ids'))));
+
+        $records = ServiceRecord::query()
+            ->whereIn('id', $ids)
+            ->with(['client:id,display_name,email,phone'])
+            ->get();
+
+        $result = $reminderService->sendBulk($organization, $records, $actor);
+
+        $summaryParts = ["Queued {$result['queued_count']} follow-up ".($result['queued_count'] === 1 ? 'reminder' : 'reminders')];
+        if ($result['skipped_completed_count'] > 0) {
+            $summaryParts[] = "skipped {$result['skipped_completed_count']} completed";
+        }
+        if ($result['skipped_no_email_count'] > 0) {
+            $summaryParts[] = "skipped {$result['skipped_no_email_count']} without email";
+        }
+
+        Inertia::flash('toast', [
+            'type' => $result['queued_count'] > 0 ? 'success' : 'warning',
+            'message' => implode(' · ', $summaryParts).'.',
+        ]);
+        Inertia::flash('bulk_reminder_result', $result);
+
+        return back();
     }
 }

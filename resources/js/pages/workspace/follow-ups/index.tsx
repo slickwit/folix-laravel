@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps, useForm } from '@inertiajs/react';
-import { CalendarClock, Check, Loader2, Phone } from 'lucide-react';
+import { Bell, CalendarClock, Check, Loader2, Phone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as clientsIndex,
@@ -8,7 +8,17 @@ import {
 import {
     index as followUpsIndex,
     print as printFollowUps,
+    sendBulkReminders as sendBulkFollowUpReminders,
+    sendReminder as sendFollowUpReminder,
 } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import {
+    BulkClientReminderDialog,
+    type BulkReminderItem,
+} from '@/components/bulk-client-reminder-dialog';
+import {
+    SendClientMessageDialog,
+    type ClientMessageWarning,
+} from '@/components/send-client-message-dialog';
 import {
     TableActiveFilters,
     type ActiveFilterChip,
@@ -32,6 +42,11 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import {
@@ -57,6 +72,7 @@ type FollowUpPageItem = {
     clientId: string;
     clientName: string;
     clientPhone: string | null;
+    clientEmail?: string | null;
     title: string;
     summary: string | null;
     occurredAtLocal: string;
@@ -64,6 +80,9 @@ type FollowUpPageItem = {
     followUpNote: string | null;
     followUpCompletedAt: string | null;
     followUpCompletedAtLocal: string | null;
+    lastFollowUpRemindedAt?: string | null;
+    lastFollowUpRemindedAtLocal?: string | null;
+    reminderMessage?: { subject: string; body: string } | null;
     bucket: 'overdue' | 'due_today' | 'upcoming' | 'completed';
 };
 
@@ -119,6 +138,18 @@ export default function FollowUpsIndex({
     const [completingPending, setCompletingPending] = useState(false);
     const [reschedulingItem, setReschedulingItem] =
         useState<FollowUpPageItem | null>(null);
+    const [remindingItem, setRemindingItem] = useState<FollowUpPageItem | null>(
+        null,
+    );
+    const [remindingWarnings, setRemindingWarnings] = useState<
+        ClientMessageWarning[]
+    >([]);
+    const [sendingReminderEmail, setSendingReminderEmail] = useState(false);
+    const [bulkReminderOpen, setBulkReminderOpen] = useState(false);
+    const [bulkReminderItems, setBulkReminderItems] = useState<
+        BulkReminderItem[]
+    >([]);
+    const [bulkEmailSubmitting, setBulkEmailSubmitting] = useState(false);
 
     const { data, setData, patch, processing, errors, reset, clearErrors } =
         useForm({
@@ -235,6 +266,61 @@ export default function FollowUpsIndex({
                 ? { ids: ids.join(',') }
                 : buildQuery({ tab: filters.tab, search: filters.search }),
         });
+
+    const openReminderDialog = (item: FollowUpPageItem) => {
+        const warnings: ClientMessageWarning[] = [];
+        if (item.lastFollowUpRemindedAt) {
+            const elapsedMs =
+                Date.now() - new Date(item.lastFollowUpRemindedAt).getTime();
+            if (elapsedMs >= 0 && elapsedMs < 48 * 60 * 60 * 1000) {
+                const hours = Math.floor(elapsedMs / (60 * 60 * 1000));
+                const agoLabel =
+                    hours < 1
+                        ? 'less than an hour ago'
+                        : `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+                warnings.push({
+                    key: 'recently-reminded',
+                    message: `Already reminded ${agoLabel}${item.lastFollowUpRemindedAtLocal ? ` (${item.lastFollowUpRemindedAtLocal})` : ''}.`,
+                    variant: 'warning',
+                });
+            }
+        }
+        setRemindingWarnings(warnings);
+        setRemindingItem(item);
+    };
+
+    const openBulkReminderDialog = () => {
+        const nowMs = Date.now();
+        const selected = followUps.data.filter((item) =>
+            selectedIds.includes(item.id),
+        );
+        const mapped: BulkReminderItem[] = selected.map((item) => {
+            const bucketMeta = BUCKET_META[item.bucket];
+            const remindedMs = item.lastFollowUpRemindedAt
+                ? nowMs - new Date(item.lastFollowUpRemindedAt).getTime()
+                : -1;
+            const recentlyReminded =
+                remindedMs >= 0 && remindedMs < 48 * 60 * 60 * 1000;
+            return {
+                id: item.id,
+                clientName: item.clientName,
+                clientEmail: item.clientEmail ?? null,
+                clientPhone: item.clientPhone ?? null,
+                subtitle: `${item.title} · Due ${item.nextFollowUpAt}`,
+                statusLabel: bucketMeta.label,
+                statusVariant: bucketMeta.variant,
+                eligible: item.bucket !== 'completed',
+                bucketKey: item.bucket,
+                bucketLabel: bucketMeta.label,
+                recentlyReminded,
+                lastRemindedLabel: item.lastFollowUpRemindedAtLocal ?? null,
+                defaultSubject: item.reminderMessage?.subject ?? '',
+                defaultMessage: item.reminderMessage?.body ?? '',
+            };
+        });
+        setBulkReminderItems(mapped);
+        setBulkReminderOpen(true);
+    };
 
     const openReschedule = (item: FollowUpPageItem) => {
         clearErrors();
@@ -357,6 +443,17 @@ export default function FollowUpsIndex({
                             onClearSelection={clearSelection}
                             onPrintSelected={() =>
                                 router.visit(buildPrintUrl(selectedIds))
+                            }
+                            selectionActions={
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={openBulkReminderDialog}
+                                >
+                                    <Bell aria-hidden="true" />
+                                    <span>Send Reminders</span>
+                                </Button>
                             }
                             printMenu={
                                 <TablePrintMenu
@@ -615,14 +712,16 @@ export default function FollowUpsIndex({
                                                         {item.followUpNote ??
                                                             '—'}
                                                     </td>
-                                                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                    <td
+                                                        className={`${cellPaddingClass} text-right whitespace-nowrap`}
+                                                    >
                                                         {isCompletedTab ? (
                                                             <span className="text-xs text-muted-foreground tabular-nums">
                                                                 {item.followUpCompletedAtLocal ??
                                                                     '—'}
                                                             </span>
                                                         ) : (
-                                                            <div className="inline-flex items-center justify-end gap-1.5">
+                                                            <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                                                                 <Button
                                                                     type="button"
                                                                     size="sm"
@@ -638,21 +737,53 @@ export default function FollowUpsIndex({
                                                                         Done
                                                                     </span>
                                                                 </Button>
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                    onClick={() =>
-                                                                        openReschedule(
-                                                                            item,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <CalendarClock aria-hidden="true" />
-                                                                    <span>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 shrink-0"
+                                                                            aria-label={`Send reminder to ${item.clientName}`}
+                                                                            onClick={() =>
+                                                                                openReminderDialog(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Bell aria-hidden="true" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
+                                                                        Send
+                                                                        Reminder
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="icon"
+                                                                            variant="outline"
+                                                                            className="size-8 shrink-0"
+                                                                            aria-label={`Reschedule follow-up for ${item.clientName}`}
+                                                                            onClick={() =>
+                                                                                openReschedule(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <CalendarClock aria-hidden="true" />
+                                                                        </Button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent>
                                                                         Reschedule
-                                                                    </span>
-                                                                </Button>
+                                                                    </TooltipContent>
+                                                                </Tooltip>
                                                             </div>
                                                         )}
                                                     </td>
@@ -820,6 +951,111 @@ export default function FollowUpsIndex({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <SendClientMessageDialog
+                open={remindingItem !== null}
+                onOpenChange={(open) => {
+                    if (!open && !sendingReminderEmail) {
+                        setRemindingItem(null);
+                    }
+                }}
+                title="Send Follow-Up Reminder"
+                description={
+                    remindingItem
+                        ? `${remindingItem.title} · Due ${remindingItem.nextFollowUpAt}`
+                        : undefined
+                }
+                badgeLabel={
+                    remindingItem
+                        ? BUCKET_META[remindingItem.bucket].label
+                        : undefined
+                }
+                clientName={remindingItem?.clientName ?? ''}
+                clientEmail={remindingItem?.clientEmail ?? null}
+                clientPhone={remindingItem?.clientPhone ?? null}
+                defaultSubject={remindingItem?.reminderMessage?.subject ?? ''}
+                defaultMessage={remindingItem?.reminderMessage?.body ?? ''}
+                warnings={remindingWarnings}
+                sendingEmail={sendingReminderEmail}
+                onSendEmail={({ recipientEmail, subject, message }) => {
+                    if (!remindingItem) {
+                        return;
+                    }
+                    setSendingReminderEmail(true);
+                    router.post(
+                        sendFollowUpReminder.url(remindingItem.id),
+                        {
+                            channel: 'email',
+                            recipient_email: recipientEmail,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => setRemindingItem(null),
+                            onFinish: () => setSendingReminderEmail(false),
+                        },
+                    );
+                }}
+                onLogChannel={({ channel, subject, message }) => {
+                    if (!remindingItem) {
+                        return;
+                    }
+                    router.post(
+                        sendFollowUpReminder.url(remindingItem.id),
+                        {
+                            channel,
+                            subject,
+                            message,
+                        },
+                        {
+                            preserveScroll: true,
+                        },
+                    );
+                }}
+            />
+
+            <BulkClientReminderDialog
+                open={bulkReminderOpen}
+                onOpenChange={setBulkReminderOpen}
+                title="Send Follow-Up Reminders"
+                description="Send personalized email reminders in batch, or step through SMS and Messenger one client at a time."
+                items={bulkReminderItems}
+                skippedLabel="completed follow-ups"
+                duplicateWindowLabel="48 hours"
+                batchEmailSubmitting={bulkEmailSubmitting}
+                onSendBatchEmails={(eligibleIds) => {
+                    setBulkEmailSubmitting(true);
+                    router.post(
+                        sendBulkFollowUpReminders.url(),
+                        { service_record_ids: eligibleIds },
+                        {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                setBulkReminderOpen(false);
+                                clearSelection();
+                            },
+                            onFinish: () => setBulkEmailSubmitting(false),
+                        },
+                    );
+                }}
+                onMarkSingleSent={(item, channel, message) =>
+                    new Promise<void>((resolve) => {
+                        router.post(
+                            sendFollowUpReminder.url(item.id),
+                            {
+                                channel,
+                                subject: item.defaultSubject,
+                                message,
+                            },
+                            {
+                                preserveScroll: true,
+                                onFinish: () => resolve(),
+                            },
+                        );
+                    })
+                }
+            />
         </>
     );
 }
