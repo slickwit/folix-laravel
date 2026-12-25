@@ -1,5 +1,6 @@
 import { Head, setLayoutProps } from '@inertiajs/react';
 import {
+    Bell,
     CheckCircle2,
     Clock,
     Compass,
@@ -60,6 +61,7 @@ const TOUR_ICONS: Record<WorkflowTourId, typeof Compass> = {
     'service-catalog': Tags,
     'daily-monthly-closeout': Clock,
     'clinic-setup-team': Settings2,
+    'reminders-retention': Bell,
 };
 
 function hasEmptyDataForTour(

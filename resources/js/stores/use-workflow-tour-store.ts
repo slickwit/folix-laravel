@@ -9,7 +9,8 @@ export type WorkflowTourId =
     | 'qr-studio'
     | 'service-catalog'
     | 'daily-monthly-closeout'
-    | 'clinic-setup-team';
+    | 'clinic-setup-team'
+    | 'reminders-retention';
 
 export type WorkflowTourState = {
     checklistDismissed: boolean;
