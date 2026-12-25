@@ -23,4 +23,14 @@ class ServiceRecordPolicy
     {
         return $user->hasWorkspacePermission(WorkspacePermission::ServiceRecordsManage, $serviceRecord->organization_id);
     }
+
+    public function viewAttachments(User $user, ServiceRecord $serviceRecord): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::ServiceRecordsManage, $serviceRecord->organization_id);
+    }
+
+    public function manageAttachments(User $user, ServiceRecord $serviceRecord): bool
+    {
+        return $user->hasWorkspacePermission(WorkspacePermission::ServiceRecordsManage, $serviceRecord->organization_id);
+    }
 }

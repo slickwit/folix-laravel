@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
 use App\Models\User;
+use App\Services\ServiceRecordAttachmentService;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -71,6 +72,7 @@ class ServiceRecordController extends Controller
                 'recordedBy:id,name',
                 'assignedUser:id,name',
                 'payments:id,service_record_id,amount_minor,currency,status',
+                'media',
             ]);
 
         match ($followUp) {
@@ -199,6 +201,7 @@ class ServiceRecordController extends Controller
                             'summarySentCount' => (int) $record->summary_sent_count,
                             'summaryLastChannel' => $record->summary_last_channel,
                             'summaryLastRecipient' => $record->summary_last_recipient,
+                            'attachments' => ServiceRecordAttachmentService::serializeCollection($record),
                             'paymentSummary' => [
                                 'confirmedMinor' => $confirmedMinor,
                                 'pendingMinor' => $pendingMinor,

@@ -30,6 +30,7 @@ use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
 use App\Http\Controllers\Workspace\ServiceCatalogImportController;
+use App\Http\Controllers\Workspace\ServiceRecordAttachmentController;
 use App\Http\Controllers\Workspace\ServiceRecordController;
 use App\Http\Controllers\Workspace\ServiceRecordFollowUpController;
 use App\Http\Controllers\Workspace\ServiceRecordPrintController;
@@ -130,6 +131,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('clients/{client}/print', [ClientPrintController::class, 'profile'])->name('clients.print-profile');
             Route::get('clients/{client}/print/payments', [ClientPrintController::class, 'payments'])->name('clients.print-payments');
             Route::patch('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
+            Route::patch('clients/{client}/alerts', [ClientController::class, 'updateAlerts'])->name('clients.alerts.update');
 
             Route::post('clients/{client}/archive', [ClientArchiveController::class, 'store'])->name('clients.archive');
             Route::delete('clients/{client}/archive', [ClientArchiveController::class, 'destroy'])->name('clients.restore');
@@ -144,6 +146,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->name('service-records.table-print');
             Route::get('service-records/{serviceRecord}/print', [ServiceRecordPrintController::class, 'show'])
                 ->name('service-records.print');
+            Route::post('service-records/{serviceRecord}/attachments', [ServiceRecordAttachmentController::class, 'store'])
+                ->name('service-records.attachments.store');
+            Route::get('service-records/{serviceRecord}/attachments/{media}', [ServiceRecordAttachmentController::class, 'show'])
+                ->name('service-records.attachments.show');
+            Route::delete('service-records/{serviceRecord}/attachments/{media}', [ServiceRecordAttachmentController::class, 'destroy'])
+                ->name('service-records.attachments.destroy');
             Route::post('service-records/{serviceRecord}/send-summary', [ServiceRecordSummaryController::class, 'send'])
                 ->name('service-records.send-summary');
             Route::post('service-records/{serviceRecord}/mark-shared', [ServiceRecordSummaryController::class, 'markShared'])

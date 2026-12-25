@@ -11,11 +11,33 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class ServiceRecord extends Model
+class ServiceRecord extends Model implements HasMedia
 {
     /** @use HasFactory<ServiceRecordFactory> */
-    use BelongsToOrganization, HasFactory, HasUlids;
+    use BelongsToOrganization, HasFactory, HasUlids, InteractsWithMedia;
+
+    public const MEDIA_COLLECTION_ATTACHMENTS = 'attachments';
+
+    public const MEDIA_CONVERSION_THUMB = 'thumb';
+
+    public const MAX_ATTACHMENTS = 5;
+
+    public const MAX_ATTACHMENT_KB = 10240;
+
+    /**
+     * @var list<string>
+     */
+    public const ALLOWED_ATTACHMENT_MIMES = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+    ];
 
     private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'assigned_user_id', 'billed_amount_minor', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
 
@@ -240,6 +262,29 @@ class ServiceRecord extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $disk = (string) config('folix.media_disk', config('folix.signatures_disk', 'local'));
+
+        $this->addMediaCollection(self::MEDIA_COLLECTION_ATTACHMENTS)
+            ->useDisk($disk)
+            ->acceptsMimeTypes(self::ALLOWED_ATTACHMENT_MIMES);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        if ($media !== null && ! str_starts_with((string) $media->mime_type, 'image/')) {
+            return;
+        }
+
+        $this->addMediaConversion(self::MEDIA_CONVERSION_THUMB)
+            ->nonQueued()
+            ->performOnCollections(self::MEDIA_COLLECTION_ATTACHMENTS)
+            ->fit(Fit::Contain, 400, 400)
+            ->format('jpg')
+            ->quality(80);
     }
 
     /**

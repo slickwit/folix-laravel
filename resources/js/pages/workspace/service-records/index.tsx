@@ -1,5 +1,5 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { FileText, Mail, Phone, Printer } from 'lucide-react';
+import { FileText, Mail, Paperclip, Phone, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     index as clientsIndex,
@@ -50,7 +50,11 @@ import {
 import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
-import type { MetadataMap, ProviderOption } from '@/types';
+import type {
+    MetadataMap,
+    ProviderOption,
+    ServiceRecordAttachmentItem,
+} from '@/types';
 
 type FollowUpFilter = 'all' | 'open' | 'completed' | 'none';
 
@@ -82,6 +86,7 @@ type ServiceRecordListItem = {
     summarySentCount?: number;
     summaryLastChannel?: string | null;
     summaryLastRecipient?: string | null;
+    attachments?: ServiceRecordAttachmentItem[];
     paymentSummary: {
         confirmedMinor: number;
         pendingMinor: number;
@@ -744,9 +749,32 @@ export default function ServiceRecordsIndex({
                                                     <td
                                                         className={`max-w-sm ${cellPaddingClass}`}
                                                     >
-                                                        <p className="font-medium text-foreground">
-                                                            {record.title}
-                                                        </p>
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <p className="font-medium text-foreground">
+                                                                {record.title}
+                                                            </p>
+                                                            {(record.attachments
+                                                                ?.length ?? 0) >
+                                                                0 && (
+                                                                <Badge
+                                                                    variant="secondary"
+                                                                    className="gap-1 px-1.5 py-0 text-[10px] tabular-nums"
+                                                                    title={`${record.attachments?.length} attachment(s)`}
+                                                                >
+                                                                    <Paperclip
+                                                                        aria-hidden="true"
+                                                                        className="size-3"
+                                                                    />
+                                                                    <span>
+                                                                        {
+                                                                            record
+                                                                                .attachments
+                                                                                ?.length
+                                                                        }
+                                                                    </span>
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                         {isDental && (
                                                             <div className="mt-1">
                                                                 <DentalServiceRecordBadge

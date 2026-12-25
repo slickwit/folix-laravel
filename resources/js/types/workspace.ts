@@ -104,6 +104,7 @@ export type DirectoryClient = {
     displayName: string;
     phone: string | null;
     email: string | null;
+    importantAlerts?: string | null;
     metadata: MetadataMap | null;
     isArchived: boolean;
     archivedAt: string | null;
@@ -142,6 +143,7 @@ export type ClientDetail = {
     displayName: string;
     phone: string | null;
     email: string | null;
+    importantAlerts?: string | null;
     metadata: MetadataMap | null;
     isArchived: boolean;
     archivedAt: string | null;
@@ -168,6 +170,21 @@ export type ServiceRecordRevisionItem = {
 export type ProviderOption = {
     id: string;
     name: string;
+};
+
+export type ServiceRecordAttachmentItem = {
+    id: number;
+    name: string;
+    fileName: string;
+    caption: string | null;
+    mimeType: string;
+    size: number;
+    isImage: boolean;
+    uploadedByName: string | null;
+    createdAt: string | null;
+    viewUrl: string;
+    thumbUrl: string;
+    downloadUrl: string;
 };
 
 export type ServiceRecordItem = {
@@ -198,6 +215,7 @@ export type ServiceRecordItem = {
     summaryLastChannel?: string | null;
     summaryLastRecipient?: string | null;
     isFullyPaid?: boolean;
+    attachments?: ServiceRecordAttachmentItem[];
     revisions: ServiceRecordRevisionItem[];
 };
 
