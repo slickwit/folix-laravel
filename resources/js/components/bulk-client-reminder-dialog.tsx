@@ -192,15 +192,29 @@ export function BulkClientReminderDialog({
                 lastChannel,
                 draftMessage.trim(),
             );
-            setCompletedIds((prev) =>
-                prev.includes(currentQueueItem.id)
-                    ? prev
-                    : [...prev, currentQueueItem.id],
-            );
+            const nextCompleted = completedIds.includes(currentQueueItem.id)
+                ? completedIds
+                : [...completedIds, currentQueueItem.id];
+            setCompletedIds(nextCompleted);
+
+            if (nextCompleted.length === eligibleItems.length) {
+                toast.success('Finished step-through reminder queue.');
+                return;
+            }
+
             if (queueIndex < eligibleItems.length - 1) {
                 setQueueIndex((prev) => prev + 1);
             } else {
-                toast.success('Finished step-through reminder queue.');
+                const firstUnloggedIndex = eligibleItems.findIndex(
+                    (item) => !nextCompleted.includes(item.id),
+                );
+                const remaining = eligibleItems.length - nextCompleted.length;
+                if (firstUnloggedIndex !== -1) {
+                    setQueueIndex(firstUnloggedIndex);
+                }
+                toast.info(
+                    `${remaining} ${remaining === 1 ? 'client' : 'clients'} still unlogged in queue.`,
+                );
             }
         } finally {
             setMarkingSent(false);
@@ -411,7 +425,14 @@ export function BulkClientReminderDialog({
                                                     {eligibleItems.length}
                                                 </span>
                                                 <span>
-                                                    {completedIds.length} logged
+                                                    {completedIds.length} of{' '}
+                                                    {eligibleItems.length}{' '}
+                                                    logged
+                                                    {completedIds.length > 0 &&
+                                                    completedIds.length <
+                                                        eligibleItems.length
+                                                        ? ` · ${eligibleItems.length - completedIds.length} remaining`
+                                                        : ''}
                                                 </span>
                                             </div>
                                             <Progress
