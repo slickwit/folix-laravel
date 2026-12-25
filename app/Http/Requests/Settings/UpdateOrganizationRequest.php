@@ -32,6 +32,7 @@ class UpdateOrganizationRequest extends FormRequest
             'address' => ['nullable', 'string', 'max:255'],
             'timezone' => ['required', 'string', 'max:64', Rule::in(DateTimeZone::listIdentifiers())],
             'accepts_third_party_payers' => ['nullable', 'boolean'],
+            'is_vat_registered' => ['nullable', 'boolean'],
             'display_settings' => ['nullable', 'array'],
             'display_settings.show_slogan_on_intake' => ['nullable', 'boolean'],
             'display_settings.show_slogan_on_qr' => ['nullable', 'boolean'],

@@ -40,6 +40,8 @@ class Payment extends Model
 
     protected bool $revertingToPending = false;
 
+    protected bool $updatingReceipt = false;
+
     protected $fillable = [
         'client_id',
         'service_record_id',
@@ -51,17 +53,19 @@ class Payment extends Model
         'status',
         'provider_reference',
         'paid_at',
+        'last_receipt_sent_at',
         'metadata',
     ];
 
     /**
-     * @return array{amount_minor: 'integer', paid_at: 'datetime', voided_at: 'datetime', metadata: 'array'}
+     * @return array{amount_minor: 'integer', paid_at: 'datetime', last_receipt_sent_at: 'datetime', voided_at: 'datetime', metadata: 'array'}
      */
     protected function casts(): array
     {
         return [
             'amount_minor' => 'integer',
             'paid_at' => 'datetime',
+            'last_receipt_sent_at' => 'datetime',
             'voided_at' => 'datetime',
             'metadata' => 'array',
         ];
@@ -91,6 +95,7 @@ class Payment extends Model
 
             if ($payment->getRawOriginal('status') !== self::STATUS_PENDING) {
                 $allowed = match (true) {
+                    $payment->updatingReceipt => ['last_receipt_sent_at', 'updated_at'],
                     $payment->revertingToPending => ['status', 'paid_at', 'provider_reference', 'updated_at'],
                     $payment->transitioning => ['status', 'voided_at', 'voided_by', 'voided_by_name', 'void_reason', 'updated_at'],
                     default => ['updated_at'],
@@ -317,6 +322,21 @@ class Payment extends Model
     public function voidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    public function markReceiptSent(): self
+    {
+        $this->updatingReceipt = true;
+
+        try {
+            $this->forceFill([
+                'last_receipt_sent_at' => now(),
+            ])->save();
+        } finally {
+            $this->updatingReceipt = false;
+        }
+
+        return $this->refresh();
     }
 
     /**

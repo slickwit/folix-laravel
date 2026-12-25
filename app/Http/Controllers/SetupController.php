@@ -49,6 +49,7 @@ class SetupController extends Controller
                 'contactEmail' => $organization->contact_email ?? '',
                 'address' => $organization->resolvedAddress() ?? '',
                 'acceptsThirdPartyPayers' => (bool) $organization->accepts_third_party_payers,
+                'isVatRegistered' => (bool) $organization->is_vat_registered,
                 'logoUrl' => $organization->logoUrl(),
                 'logoThumbUrl' => $organization->logoThumbUrl(),
                 'logoHeaderUrl' => $organization->logoHeaderUrl(),
@@ -140,6 +141,7 @@ class SetupController extends Controller
             'timezone' => ['required', 'string', 'timezone'],
             'phone' => ['nullable', 'string', 'max:40'],
             'accepts_third_party_payers' => ['nullable', 'boolean'],
+            'is_vat_registered' => ['nullable', 'boolean'],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
             'remove_logo' => ['nullable', 'boolean'],
             'seed_catalog' => ['required', 'boolean'],
@@ -195,6 +197,9 @@ class SetupController extends Controller
             'accepts_third_party_payers' => array_key_exists('accepts_third_party_payers', $validated)
                 ? (bool) $validated['accepts_third_party_payers']
                 : ((string) $validated['preset'] === OrganizationOnboardingService::PRESET_DENTAL),
+            'is_vat_registered' => array_key_exists('is_vat_registered', $validated)
+                ? (bool) $validated['is_vat_registered']
+                : false,
             'seed_catalog' => (bool) $validated['seed_catalog'],
             'create_intake_form' => (bool) $validated['create_intake_form'],
         ], $actor);

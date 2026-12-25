@@ -11,7 +11,7 @@ final class PaymentPresenter
 {
     /**
      * @param  array<string, string>  $methodLabels
-     * @return array{id: string, clientId: string, clientName: ?string, serviceRecordId: ?string, serviceRecordTitle: ?string, serviceRecordBilledMinor: ?int, serviceRecordConfirmedPaidMinor: ?int, amountMinor: int, amountFormatted: string, currency: string, method: string, methodLabel: string, payerType: ?string, payerName: ?string, status: string, providerReference: ?string, paidAt: ?string, paidAtLocal: ?string, createdAt: ?string, replacesPaymentId: ?string, voidedAt: ?string, voidedByName: ?string, voidReason: ?string}
+     * @return array{id: string, clientId: string, clientName: ?string, clientEmail: ?string, clientPhone: ?string, serviceRecordId: ?string, serviceRecordTitle: ?string, serviceRecordBilledMinor: ?int, serviceRecordConfirmedPaidMinor: ?int, amountMinor: int, amountFormatted: string, currency: string, method: string, methodLabel: string, payerType: ?string, payerName: ?string, status: string, providerReference: ?string, paidAt: ?string, paidAtLocal: ?string, lastReceiptSentAt: ?string, createdAt: ?string, replacesPaymentId: ?string, voidedAt: ?string, voidedByName: ?string, voidReason: ?string}
      */
     public static function toArray(Payment $payment, string $timezone, array $methodLabels): array
     {
@@ -23,6 +23,8 @@ final class PaymentPresenter
             'id' => $payment->id,
             'clientId' => $payment->client_id,
             'clientName' => $client?->display_name,
+            'clientEmail' => $client?->email,
+            'clientPhone' => $client?->phone,
             'serviceRecordId' => $payment->service_record_id,
             'serviceRecordTitle' => $serviceRecord?->title,
             'serviceRecordBilledMinor' => $serviceRecord?->billed_amount_minor,
@@ -38,6 +40,7 @@ final class PaymentPresenter
             'providerReference' => $payment->provider_reference,
             'paidAt' => $payment->paid_at?->toIso8601String(),
             'paidAtLocal' => $payment->paid_at?->setTimezone($timezone)->format('Y-m-d\TH:i'),
+            'lastReceiptSentAt' => $payment->last_receipt_sent_at?->toIso8601String(),
             'createdAt' => $payment->created_at?->toIso8601String(),
             'replacesPaymentId' => $payment->replaces_payment_id,
             'voidedAt' => $payment->voided_at?->toIso8601String(),

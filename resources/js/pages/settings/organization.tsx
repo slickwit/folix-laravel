@@ -55,6 +55,7 @@ const organizationSchema = z.object({
     address: z.string().max(255, 'Address must not exceed 255 characters.'),
     timezone: z.string().min(1, 'Select a timezone.'),
     accepts_third_party_payers: z.boolean(),
+    is_vat_registered: z.boolean(),
     display_settings: z.object({
         show_slogan_on_intake: z.boolean(),
         show_slogan_on_qr: z.boolean(),
@@ -90,6 +91,7 @@ export default function OrganizationSettings({
             timezone: organizationSettings.timezone,
             accepts_third_party_payers:
                 organizationSettings.acceptsThirdPartyPayers ?? true,
+            is_vat_registered: organizationSettings.isVatRegistered ?? false,
             display_settings: {
                 show_slogan_on_intake:
                     organizationSettings.displaySettings
@@ -156,6 +158,7 @@ export default function OrganizationSettings({
             address: values.address,
             timezone: values.timezone,
             accepts_third_party_payers: values.accepts_third_party_payers,
+            is_vat_registered: values.is_vat_registered,
             display_settings: values.display_settings,
             ...(logoFile ? { logo: logoFile } : {}),
             ...(removeLogo ? { remove_logo: true } : {}),
@@ -429,6 +432,36 @@ export default function OrganizationSettings({
                                                         field.onChange
                                                     }
                                                     aria-label="Accepts HMO / Third-Party Payers"
+                                                />
+                                            </FormControl>
+                                        </div>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={form.control}
+                                    name="is_vat_registered"
+                                    render={({ field }) => (
+                                        <div className="flex items-start justify-between gap-4 rounded-xl border bg-muted/20 p-4">
+                                            <div className="space-y-0.5">
+                                                <p className="text-sm font-medium text-foreground">
+                                                    VAT-Registered (12% VAT)
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Enable if your business is
+                                                    VAT-registered (12% VAT).
+                                                    Used to compute Senior
+                                                    Citizen &amp; PWD VAT
+                                                    exemption automatically.
+                                                </p>
+                                            </div>
+                                            <FormControl>
+                                                <Switch
+                                                    checked={field.value}
+                                                    onCheckedChange={
+                                                        field.onChange
+                                                    }
+                                                    aria-label="VAT-Registered (12% VAT)"
                                                 />
                                             </FormControl>
                                         </div>

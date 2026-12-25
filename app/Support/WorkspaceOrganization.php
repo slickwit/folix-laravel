@@ -170,6 +170,7 @@ final class WorkspaceOrganization
             'address' => $organization->resolvedAddress(),
             'phone' => $organization->resolvedPhone(),
             'acceptsThirdPartyPayers' => (bool) $organization->accepts_third_party_payers,
+            'isVatRegistered' => (bool) $organization->is_vat_registered,
             'displaySettings' => $organization->resolvedDisplaySettings(),
             'logoUrl' => $organization->logoUrl(),
             'logoThumbUrl' => $organization->logoThumbUrl(),

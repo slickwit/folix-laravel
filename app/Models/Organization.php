@@ -90,6 +90,7 @@ class Organization extends Model implements HasMedia
         'timezone',
         'default_currency',
         'accepts_third_party_payers',
+        'is_vat_registered',
         'display_settings',
         'onboarding_completed_at',
         'plan_tier',
@@ -102,12 +103,13 @@ class Organization extends Model implements HasMedia
     ];
 
     /**
-     * @return array{accepts_third_party_payers: 'boolean', display_settings: 'array', metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
+     * @return array{accepts_third_party_payers: 'boolean', is_vat_registered: 'boolean', display_settings: 'array', metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
      */
     protected function casts(): array
     {
         return [
             'accepts_third_party_payers' => 'boolean',
+            'is_vat_registered' => 'boolean',
             'display_settings' => 'array',
             'metadata' => 'array',
             'onboarding_completed_at' => 'datetime',

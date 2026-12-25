@@ -134,7 +134,7 @@ class ClientServiceRecordController extends Controller
 
         $previousBilledMinor = $serviceRecord->billed_amount_minor;
         $previousAssignedUserId = $serviceRecord->assigned_user_id;
-        $serviceRecord->correct($request->serviceRecordAttributes($organization), $actor);
+        $serviceRecord->correct($request->serviceRecordAttributes($organization, $serviceRecord), $actor);
 
         AuditLog::record(
             'services',

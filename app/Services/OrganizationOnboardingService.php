@@ -95,7 +95,7 @@ final class OrganizationOnboardingService
     }
 
     /**
-     * @param  array{preset: string, name: string, timezone: string, phone?: ?string, contact_email?: ?string, address?: ?string, accepts_third_party_payers?: bool, seed_catalog: bool, create_intake_form: bool}  $input
+     * @param  array{preset: string, name: string, timezone: string, phone?: ?string, contact_email?: ?string, address?: ?string, accepts_third_party_payers?: bool, is_vat_registered?: bool, seed_catalog: bool, create_intake_form: bool}  $input
      */
     public function complete(Organization $organization, array $input, ?User $actor = null): Organization
     {
@@ -107,7 +107,11 @@ final class OrganizationOnboardingService
             ? (bool) $input['accepts_third_party_payers']
             : $presetKey === self::PRESET_DENTAL;
 
-        return DB::transaction(function () use ($organization, $input, $presetKey, $acceptsThirdPartyPayers, $actor): Organization {
+        $isVatRegistered = array_key_exists('is_vat_registered', $input)
+            ? (bool) $input['is_vat_registered']
+            : false;
+
+        return DB::transaction(function () use ($organization, $input, $presetKey, $acceptsThirdPartyPayers, $isVatRegistered, $actor): Organization {
             $lockedOrg = Organization::query()
                 ->whereKey($organization->id)
                 ->lockForUpdate()
@@ -149,6 +153,7 @@ final class OrganizationOnboardingService
                 'address' => $address,
                 'timezone' => trim($input['timezone']) !== '' ? trim($input['timezone']) : 'Asia/Manila',
                 'accepts_third_party_payers' => $acceptsThirdPartyPayers,
+                'is_vat_registered' => $isVatRegistered,
                 'metadata' => $metadata,
                 'onboarding_completed_at' => now(),
             ])->save();

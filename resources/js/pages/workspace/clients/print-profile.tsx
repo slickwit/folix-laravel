@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatMinorAmount } from '@/components/workspace/format-money';
+import { formatDiscountBadgeLabel } from '@/lib/discount-calculator';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import type { PaymentItem, WorkspaceLabels } from '@/types';
 
@@ -17,6 +18,14 @@ type PrintServiceRecordRow = {
     followUpNote: string | null;
     followUpCompleted: boolean;
     billedAmountMinor: number | null;
+    grossAmountMinor?: number | null;
+    discountType?: string | null;
+    discountValue?: number | null;
+    vatExemptAmountMinor?: number;
+    discountAmountMinor?: number;
+    isVatExemptApplied?: boolean;
+    discountIdNumber?: string | null;
+    discountReason?: string | null;
     confirmedPaidMinor: number;
     pendingAmountMinor: number;
     balanceDueMinor: number;
@@ -348,13 +357,75 @@ export default function PrintClientProfile({
                                                 null &&
                                                 record.billedAmountMinor >
                                                     0 && (
-                                                    <span className="text-xs font-semibold text-slate-900 tabular-nums">
-                                                        Billed:{' '}
-                                                        {formatMinorAmount(
-                                                            record.billedAmountMinor,
-                                                            currency,
+                                                    <div className="text-right text-xs tabular-nums">
+                                                        {record.discountType &&
+                                                        record.discountType !==
+                                                            'none' &&
+                                                        ((record.discountAmountMinor ??
+                                                            0) > 0 ||
+                                                            (record.vatExemptAmountMinor ??
+                                                                0) > 0) ? (
+                                                            <div className="space-y-0.5 text-[11px]">
+                                                                <p className="text-slate-500">
+                                                                    Gross:{' '}
+                                                                    {formatMinorAmount(
+                                                                        record.grossAmountMinor ??
+                                                                            record.billedAmountMinor,
+                                                                        currency,
+                                                                    )}
+                                                                </p>
+                                                                {record.isVatExemptApplied &&
+                                                                    (record.vatExemptAmountMinor ??
+                                                                        0) >
+                                                                        0 && (
+                                                                        <p className="text-slate-500">
+                                                                            Less
+                                                                            VAT:{' '}
+                                                                            -
+                                                                            {formatMinorAmount(
+                                                                                record.vatExemptAmountMinor ??
+                                                                                    0,
+                                                                                currency,
+                                                                            )}
+                                                                        </p>
+                                                                    )}
+                                                                <p className="text-emerald-700">
+                                                                    Less{' '}
+                                                                    {formatDiscountBadgeLabel(
+                                                                        record.discountType,
+                                                                        record.discountValue,
+                                                                        record.discountAmountMinor ??
+                                                                            0,
+                                                                        currency,
+                                                                    )}
+                                                                    {record.discountIdNumber
+                                                                        ? ` (${record.discountIdNumber})`
+                                                                        : ''}
+                                                                    : -
+                                                                    {formatMinorAmount(
+                                                                        record.discountAmountMinor ??
+                                                                            0,
+                                                                        currency,
+                                                                    )}
+                                                                </p>
+                                                                <p className="font-semibold text-slate-900">
+                                                                    Net Payable:{' '}
+                                                                    {formatMinorAmount(
+                                                                        record.billedAmountMinor,
+                                                                        currency,
+                                                                    )}
+                                                                </p>
+                                                            </div>
+                                                        ) : (
+                                                            <span className="font-semibold text-slate-900">
+                                                                Billed:{' '}
+                                                                {formatMinorAmount(
+                                                                    record.billedAmountMinor,
+                                                                    currency,
+                                                                )}
+                                                            </span>
                                                         )}
-                                                    </span>
+                                                    </div>
                                                 )}
                                         </div>
                                         {record.summary && (

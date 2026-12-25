@@ -100,6 +100,13 @@ import {
     VoidPaymentDialog,
 } from '@/components/workspace/payment-lifecycle-dialogs';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import {
+    calculateDiscount,
+    DISCOUNT_OPTIONS,
+    formatDiscountBadgeLabel,
+    parseMajorToMinorHalfUp,
+    type DiscountType,
+} from '@/lib/discount-calculator';
 import type {
     ClientAttachmentItem,
     ClientDetail,
@@ -149,6 +156,10 @@ type ServiceRecordFormValues = {
     service_catalog_item_id: string;
     assigned_user_id: string;
     billed_amount: string;
+    discount_type: DiscountType;
+    discount_value: string;
+    discount_id_number: string;
+    discount_reason: string;
     title: string;
     occurred_at: string;
     summary: string;
@@ -246,6 +257,7 @@ function ServiceRecordComposer({
           )
         : undefined;
 
+    const { organization } = useWorkspaceOrganization();
     const { data, setData, post, patch, processing, errors } =
         useForm<ServiceRecordFormValues>({
             appointment_id: prefillAppointment?.id ?? '',
@@ -258,10 +270,20 @@ function ServiceRecordComposer({
                     ? (existingRecord.assignedUserId ?? '')
                     : (prefillAppointment?.assignedUserId ?? defaultProviderId),
             billed_amount:
+                existingRecord?.grossAmountFormatted ??
                 existingRecord?.billedAmountFormatted ??
                 (prefillCatalogItem
                     ? (prefillCatalogItem.defaultPriceMinor / 100).toFixed(2)
                     : ''),
+            discount_type:
+                (existingRecord?.discountType as DiscountType) ?? 'none',
+            discount_value:
+                existingRecord?.discountValue !== null &&
+                existingRecord?.discountValue !== undefined
+                    ? String(existingRecord.discountValue)
+                    : '',
+            discount_id_number: existingRecord?.discountIdNumber ?? '',
+            discount_reason: existingRecord?.discountReason ?? '',
             title:
                 existingRecord?.title ??
                 prefillAppointment?.title ??
@@ -639,7 +661,7 @@ function ServiceRecordComposer({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`sr-billed-${existingRecord?.id ?? 'new'}`}>
-                        Billed Amount ({currency}) (optional)
+                        Gross Fee ({currency}) (optional)
                     </Label>
                     <Input
                         id={`sr-billed-${existingRecord?.id ?? 'new'}`}
@@ -669,6 +691,243 @@ function ServiceRecordComposer({
                     )}
                 </div>
 
+                <div className="flex flex-col gap-1.5">
+                    <Label
+                        htmlFor={`sr-discount-type-${existingRecord?.id ?? 'new'}`}
+                    >
+                        Discount
+                    </Label>
+                    <Select
+                        value={data.discount_type}
+                        onValueChange={(value) => {
+                            const nextType = value as DiscountType;
+                            setData((prev) => ({
+                                ...prev,
+                                discount_type: nextType,
+                                discount_value:
+                                    nextType === 'senior_citizen' ||
+                                    nextType === 'pwd'
+                                        ? '20'
+                                        : nextType === 'none'
+                                          ? ''
+                                          : prev.discount_value,
+                                discount_id_number:
+                                    nextType === 'senior_citizen' ||
+                                    nextType === 'pwd'
+                                        ? prev.discount_id_number
+                                        : '',
+                                discount_reason:
+                                    nextType === 'fixed' ||
+                                    nextType === 'percentage'
+                                        ? prev.discount_reason
+                                        : '',
+                            }));
+                        }}
+                    >
+                        <SelectTrigger
+                            id={`sr-discount-type-${existingRecord?.id ?? 'new'}`}
+                            className="h-10 w-full"
+                        >
+                            <SelectValue placeholder="None" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {DISCOUNT_OPTIONS.map((option) => (
+                                <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {errors.discount_type && (
+                        <p className="text-xs text-destructive">
+                            {errors.discount_type}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {(data.discount_type === 'fixed' ||
+                data.discount_type === 'percentage') && (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1.5">
+                        <Label
+                            htmlFor={`sr-discount-value-${existingRecord?.id ?? 'new'}`}
+                        >
+                            {data.discount_type === 'fixed'
+                                ? `Discount Amount (${currency})`
+                                : 'Discount Rate (%)'}
+                        </Label>
+                        <Input
+                            id={`sr-discount-value-${existingRecord?.id ?? 'new'}`}
+                            name="discount_value"
+                            type="number"
+                            inputMode="decimal"
+                            step="0.01"
+                            min="0"
+                            max={
+                                data.discount_type === 'percentage'
+                                    ? '100'
+                                    : undefined
+                            }
+                            placeholder={
+                                data.discount_type === 'fixed' ? '0.00' : '10'
+                            }
+                            value={data.discount_value}
+                            onChange={(event) =>
+                                setData('discount_value', event.target.value)
+                            }
+                            className="h-10 tabular-nums"
+                        />
+                        {errors.discount_value && (
+                            <p className="text-xs text-destructive">
+                                {errors.discount_value}
+                            </p>
+                        )}
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <Label
+                            htmlFor={`sr-discount-reason-${existingRecord?.id ?? 'new'}`}
+                        >
+                            Reason / Promo Note (optional)
+                        </Label>
+                        <Input
+                            id={`sr-discount-reason-${existingRecord?.id ?? 'new'}`}
+                            name="discount_reason"
+                            maxLength={120}
+                            placeholder="e.g., Holiday promo"
+                            value={data.discount_reason}
+                            onChange={(event) =>
+                                setData('discount_reason', event.target.value)
+                            }
+                            className="h-10"
+                        />
+                        {errors.discount_reason && (
+                            <p className="text-xs text-destructive">
+                                {errors.discount_reason}
+                            </p>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {(data.discount_type === 'senior_citizen' ||
+                data.discount_type === 'pwd') && (
+                <div className="flex flex-col gap-1.5">
+                    <Label
+                        htmlFor={`sr-discount-id-${existingRecord?.id ?? 'new'}`}
+                    >
+                        {data.discount_type === 'senior_citizen'
+                            ? 'OSCA ID # (optional)'
+                            : 'PWD ID # (optional)'}
+                    </Label>
+                    <Input
+                        id={`sr-discount-id-${existingRecord?.id ?? 'new'}`}
+                        name="discount_id_number"
+                        maxLength={64}
+                        placeholder="Enter ID number for reference"
+                        value={data.discount_id_number}
+                        onChange={(event) =>
+                            setData('discount_id_number', event.target.value)
+                        }
+                        className="h-10 sm:max-w-xs"
+                    />
+                    {errors.discount_id_number && (
+                        <p className="text-xs text-destructive">
+                            {errors.discount_id_number}
+                        </p>
+                    )}
+                </div>
+            )}
+
+            {(() => {
+                const grossMinor = parseMajorToMinorHalfUp(data.billed_amount);
+                if (data.discount_type === 'none' || grossMinor <= 0) {
+                    return null;
+                }
+                const isStatutory =
+                    data.discount_type === 'senior_citizen' ||
+                    data.discount_type === 'pwd';
+                const effectiveVatRegistered =
+                    existingRecord &&
+                    isStatutory &&
+                    existingRecord.discountType === data.discount_type &&
+                    existingRecord.grossAmountMinor === grossMinor
+                        ? Boolean(existingRecord.isVatExemptApplied)
+                        : Boolean(organization?.isVatRegistered);
+                const parsedVal =
+                    data.discount_value.trim() !== ''
+                        ? Number.parseFloat(data.discount_value)
+                        : null;
+                const preview = calculateDiscount({
+                    grossAmountMinor: grossMinor,
+                    discountType: data.discount_type,
+                    discountValue:
+                        parsedVal !== null && Number.isFinite(parsedVal)
+                            ? parsedVal
+                            : 0,
+                    isVatRegistered: effectiveVatRegistered,
+                });
+
+                return (
+                    <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3 text-xs tabular-nums">
+                        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                            <span>Gross Fee</span>
+                            <span>
+                                {formatMinorAmount(
+                                    preview.grossAmountMinor,
+                                    currency,
+                                )}
+                            </span>
+                        </div>
+                        {preview.isVatExemptApplied &&
+                            preview.vatExemptAmountMinor > 0 && (
+                                <div className="flex items-center justify-between gap-2 text-muted-foreground">
+                                    <span>Less 12% VAT Exempt</span>
+                                    <span>
+                                        -
+                                        {formatMinorAmount(
+                                            preview.vatExemptAmountMinor,
+                                            currency,
+                                        )}
+                                    </span>
+                                </div>
+                            )}
+                        <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+                            <span>
+                                Less Discount (
+                                {formatDiscountBadgeLabel(
+                                    preview.discountType,
+                                    preview.discountValue,
+                                    preview.discountAmountMinor,
+                                    currency,
+                                ) ?? 'Discount'}
+                                )
+                            </span>
+                            <span>
+                                -
+                                {formatMinorAmount(
+                                    preview.discountAmountMinor,
+                                    currency,
+                                )}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t pt-1.5 text-sm font-semibold text-foreground">
+                            <span>Net Payable</span>
+                            <span>
+                                {formatMinorAmount(
+                                    preview.netAmountMinor,
+                                    currency,
+                                )}
+                            </span>
+                        </div>
+                    </div>
+                );
+            })()}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5">
                     <Label
                         htmlFor={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
@@ -997,14 +1256,39 @@ function ServiceRecordCard({
                     (record.pendingAmountMinor ?? 0) > 0) && (
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-dashed bg-muted/30 px-3 py-1.5 text-xs tabular-nums">
                         {(record.billedAmountMinor ?? 0) > 0 && (
-                            <span>
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
                                 Billed:{' '}
+                                {record.discountType &&
+                                    record.discountType !== 'none' &&
+                                    (record.grossAmountMinor ?? 0) >
+                                        (record.billedAmountMinor ?? 0) && (
+                                        <span className="text-muted-foreground line-through">
+                                            {formatMinorAmount(
+                                                record.grossAmountMinor ?? 0,
+                                                currency,
+                                            )}
+                                        </span>
+                                    )}
                                 <strong className="font-semibold text-foreground">
                                     {formatMinorAmount(
                                         record.billedAmountMinor ?? 0,
                                         currency,
                                     )}
                                 </strong>
+                                {record.discountType &&
+                                    record.discountType !== 'none' && (
+                                        <Badge
+                                            variant="secondary"
+                                            className="px-1.5 py-0 text-[10px]"
+                                        >
+                                            {formatDiscountBadgeLabel(
+                                                record.discountType,
+                                                record.discountValue,
+                                                record.discountAmountMinor ?? 0,
+                                                currency,
+                                            )}
+                                        </Badge>
+                                    )}
                             </span>
                         )}
                         <span>
@@ -1900,6 +2184,27 @@ export default function ClientShow({
                                                     clientPhone: client.phone,
                                                     billedAmountMinor:
                                                         targetRecord.billedAmountMinor ??
+                                                        null,
+                                                    grossAmountMinor:
+                                                        targetRecord.grossAmountMinor ??
+                                                        null,
+                                                    discountType:
+                                                        targetRecord.discountType ??
+                                                        null,
+                                                    discountValue:
+                                                        targetRecord.discountValue ??
+                                                        null,
+                                                    vatExemptAmountMinor:
+                                                        targetRecord.vatExemptAmountMinor ??
+                                                        0,
+                                                    discountAmountMinor:
+                                                        targetRecord.discountAmountMinor ??
+                                                        0,
+                                                    isVatExemptApplied:
+                                                        targetRecord.isVatExemptApplied ??
+                                                        false,
+                                                    discountIdNumber:
+                                                        targetRecord.discountIdNumber ??
                                                         null,
                                                     confirmedPaidMinor:
                                                         targetRecord.confirmedPaidMinor ??

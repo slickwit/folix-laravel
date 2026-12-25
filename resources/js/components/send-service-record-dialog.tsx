@@ -41,6 +41,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { formatDiscountBadgeLabel } from '@/lib/discount-calculator';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { buildSmsHref } from '@/lib/sms-link';
@@ -58,6 +59,13 @@ export type SendSummaryTarget = {
     clientEmail: string | null;
     clientPhone?: string | null;
     billedAmountMinor: number | null;
+    grossAmountMinor?: number | null;
+    discountType?: string | null;
+    discountValue?: number | null;
+    vatExemptAmountMinor?: number;
+    discountAmountMinor?: number;
+    isVatExemptApplied?: boolean;
+    discountIdNumber?: string | null;
     confirmedPaidMinor: number;
     pendingPaidMinor: number;
     remainingBalanceMinor: number;
@@ -173,9 +181,44 @@ export function SendServiceRecordDialog({
         }
 
         lines.push('');
-        lines.push(
-            `Billed: ${formatMinorAmount(target.billedAmountMinor ?? 0, target.currency)}`,
-        );
+        const hasDiscount =
+            target.discountType &&
+            target.discountType !== 'none' &&
+            ((target.discountAmountMinor ?? 0) > 0 ||
+                (target.vatExemptAmountMinor ?? 0) > 0);
+        if (hasDiscount) {
+            lines.push(
+                `Gross Fee: ${formatMinorAmount(target.grossAmountMinor ?? target.billedAmountMinor ?? 0, target.currency)}`,
+            );
+            if (
+                target.isVatExemptApplied &&
+                (target.vatExemptAmountMinor ?? 0) > 0
+            ) {
+                lines.push(
+                    `Less 12% VAT Exempt: -${formatMinorAmount(target.vatExemptAmountMinor ?? 0, target.currency)}`,
+                );
+            }
+            const discountLabel =
+                formatDiscountBadgeLabel(
+                    target.discountType,
+                    target.discountValue,
+                    target.discountAmountMinor ?? 0,
+                    target.currency,
+                ) ?? 'Discount';
+            const idSuffix = target.discountIdNumber?.trim()
+                ? ` (ID: ${target.discountIdNumber.trim()})`
+                : '';
+            lines.push(
+                `Less Discount (${discountLabel}${idSuffix}): -${formatMinorAmount(target.discountAmountMinor ?? 0, target.currency)}`,
+            );
+            lines.push(
+                `Net Payable: ${formatMinorAmount(target.billedAmountMinor ?? 0, target.currency)}`,
+            );
+        } else {
+            lines.push(
+                `Billed: ${formatMinorAmount(target.billedAmountMinor ?? 0, target.currency)}`,
+            );
+        }
         lines.push(
             `Confirmed Paid: ${formatMinorAmount(target.confirmedPaidMinor, target.currency)}`,
         );

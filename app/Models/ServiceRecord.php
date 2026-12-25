@@ -17,7 +17,27 @@ class ServiceRecord extends Model
     /** @use HasFactory<ServiceRecordFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 
-    private const CORRECTABLE = ['client_id', 'service_catalog_item_id', 'assigned_user_id', 'billed_amount_minor', 'title', 'summary', 'notes', 'occurred_at', 'next_follow_up_at', 'follow_up_note', 'metadata'];
+    private const CORRECTABLE = [
+        'client_id',
+        'service_catalog_item_id',
+        'assigned_user_id',
+        'billed_amount_minor',
+        'gross_amount_minor',
+        'discount_type',
+        'discount_value',
+        'vat_exempt_amount_minor',
+        'discount_amount_minor',
+        'is_vat_exempt_applied',
+        'discount_id_number',
+        'discount_reason',
+        'title',
+        'summary',
+        'notes',
+        'occurred_at',
+        'next_follow_up_at',
+        'follow_up_note',
+        'metadata',
+    ];
 
     protected bool $correcting = false;
 
@@ -29,6 +49,14 @@ class ServiceRecord extends Model
         'client_id',
         'service_catalog_item_id',
         'billed_amount_minor',
+        'gross_amount_minor',
+        'discount_type',
+        'discount_value',
+        'vat_exempt_amount_minor',
+        'discount_amount_minor',
+        'is_vat_exempt_applied',
+        'discount_id_number',
+        'discount_reason',
         'recorded_by',
         'assigned_user_id',
         'title',
@@ -41,12 +69,17 @@ class ServiceRecord extends Model
     ];
 
     /**
-     * @return array{billed_amount_minor: 'integer', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', last_follow_up_reminded_at: 'datetime', summary_sent_at: 'datetime', summary_sent_count: 'integer', metadata: 'array'}
+     * @return array{billed_amount_minor: 'integer', gross_amount_minor: 'integer', discount_value: 'float', vat_exempt_amount_minor: 'integer', discount_amount_minor: 'integer', is_vat_exempt_applied: 'boolean', occurred_at: 'datetime', next_follow_up_at: 'date', follow_up_completed_at: 'datetime', last_follow_up_reminded_at: 'datetime', summary_sent_at: 'datetime', summary_sent_count: 'integer', metadata: 'array'}
      */
     protected function casts(): array
     {
         return [
             'billed_amount_minor' => 'integer',
+            'gross_amount_minor' => 'integer',
+            'discount_value' => 'float',
+            'vat_exempt_amount_minor' => 'integer',
+            'discount_amount_minor' => 'integer',
+            'is_vat_exempt_applied' => 'boolean',
             'occurred_at' => 'datetime',
             'next_follow_up_at' => 'date',
             'follow_up_completed_at' => 'datetime',
