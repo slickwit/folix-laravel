@@ -31,7 +31,7 @@ export function DentalServiceRecordBadge({
         <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
                 <Badge
-                    variant="success"
+                    variant="tagAccent"
                     className={
                         forPrint
                             ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -43,7 +43,7 @@ export function DentalServiceRecordBadge({
 
                 {dental.teeth.length > 0 && (
                     <Badge
-                        variant="outline"
+                        variant="tag"
                         className={
                             forPrint
                                 ? 'border-slate-300 bg-slate-50 text-slate-800 tabular-nums'
@@ -58,7 +58,7 @@ export function DentalServiceRecordBadge({
 
                 {dental.surfaces.length > 0 && (
                     <Badge
-                        variant="outline"
+                        variant="tag"
                         className={
                             forPrint
                                 ? 'border-slate-300 bg-slate-50 text-slate-800'

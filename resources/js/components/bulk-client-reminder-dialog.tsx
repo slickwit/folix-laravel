@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { buildSmsHref } from '@/lib/sms-link';
 
@@ -488,13 +489,13 @@ export function BulkClientReminderDialog({
                                             </div>
                                         </div>
 
-                                        <textarea
+                                        <Textarea
                                             rows={7}
                                             value={draftMessage}
                                             onChange={(e) =>
                                                 setDraftMessage(e.target.value)
                                             }
-                                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm leading-relaxed text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                            className="leading-relaxed"
                                         />
 
                                         <div className="flex flex-wrap items-center justify-between gap-2">

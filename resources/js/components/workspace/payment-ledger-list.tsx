@@ -152,12 +152,14 @@ export function PaymentLedgerList({
                                     {statusLabel(payment.status)}
                                 </Badge>
 
-                                <Badge variant="outline">
+                                <Badge variant="tag">
                                     {payment.methodLabel}
                                 </Badge>
 
                                 {payment.replacesPaymentId && (
-                                    <Badge variant="info">Replacement</Badge>
+                                    <Badge variant="tagAccent">
+                                        Replacement
+                                    </Badge>
                                 )}
                             </div>
 

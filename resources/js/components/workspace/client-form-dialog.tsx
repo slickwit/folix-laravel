@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -337,11 +338,10 @@ export function ClientFormDialog({
                                         Important Alerts (optional)
                                     </FormLabel>
                                     <FormControl>
-                                        <textarea
+                                        <Textarea
                                             rows={3}
                                             maxLength={1000}
                                             placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
-                                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                             {...field}
                                         />
                                     </FormControl>
