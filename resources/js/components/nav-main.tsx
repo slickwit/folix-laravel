@@ -58,7 +58,7 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                                             isActive={isActive}
                                             tooltip={{ children: item.title }}
                                             className={cn(
-                                                'h-10 gap-3 rounded-lg px-3 text-sm font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground',
+                                                'relative h-9 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-primary/25 data-[active=true]:ring-inset data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary',
                                                 showBadge && 'pr-9',
                                             )}
                                         >

@@ -151,13 +151,13 @@ export function NotificationBell() {
                         <Button
                             type="button"
                             variant="outline"
-                            size="icon"
+                            size="icon-sm"
                             aria-label={
                                 unreadCount > 0
                                     ? `Notifications (${unreadCount} unread)`
                                     : 'Notifications'
                             }
-                            className="relative size-8 shrink-0 rounded-lg print:hidden"
+                            className="relative shrink-0 print:hidden"
                         >
                             <Bell aria-hidden="true" className="size-4" />
                             {unreadCount > 0 && (

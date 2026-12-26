@@ -110,7 +110,7 @@ export function TableFilterBar({
                                     onDebouncedSearch?.('');
                                 }}
                                 aria-label="Clear search"
-                                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
+                                className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             >
                                 <X className="size-3.5" />
                             </button>
@@ -143,9 +143,9 @@ export function TableFilterBar({
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
+                                size="xs"
                                 onClick={onClearSelection}
-                                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                                className="text-muted-foreground hover:text-foreground"
                             >
                                 Clear
                             </Button>
@@ -160,7 +160,7 @@ export function TableFilterBar({
                                 variant="outline"
                                 size="sm"
                                 onClick={onPrintSelected}
-                                className="h-8 gap-1.5 bg-background"
+                                className="gap-1.5"
                             >
                                 <Printer
                                     aria-hidden="true"

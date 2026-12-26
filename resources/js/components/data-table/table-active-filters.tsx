@@ -35,7 +35,7 @@ export function TableActiveFilters({
             {filters.map((filter) => (
                 <span
                     key={filter.key}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-foreground"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/80 px-2.5 py-1 text-foreground"
                 >
                     <span className="text-muted-foreground">
                         {filter.label}:
@@ -45,7 +45,7 @@ export function TableActiveFilters({
                         type="button"
                         onClick={filter.onRemove}
                         aria-label={`Remove ${filter.label} filter`}
-                        className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
                     >
                         <X className="size-3" />
                     </button>
@@ -55,9 +55,9 @@ export function TableActiveFilters({
             <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="xs"
                 onClick={onClearAll}
-                className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
                 Clear all
             </Button>

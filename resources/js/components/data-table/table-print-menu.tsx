@@ -33,7 +33,7 @@ export function TablePrintMenu({
                     variant="outline"
                     size="sm"
                     disabled={disabled}
-                    className="h-9 gap-1.5"
+                    className="gap-1.5"
                 >
                     <Printer aria-hidden="true" className="size-4" />
                     <span>Print</span>

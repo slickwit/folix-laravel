@@ -76,29 +76,36 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:space-y-1 lg:gap-0 lg:overflow-visible lg:pb-0"
                         aria-label="Settings"
                     >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn(
-                                    'shrink-0 justify-start lg:w-full',
-                                    {
-                                        'bg-muted': isCurrentOrParentUrl(
-                                            item.href,
-                                        ),
-                                    },
-                                )}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
+                        {sidebarNavItems.map((item, index) => {
+                            const isActive = isCurrentOrParentUrl(item.href);
+
+                            return (
+                                <Button
+                                    key={`${toUrl(item.href)}-${index}`}
+                                    size="default"
+                                    variant="ghost"
+                                    asChild
+                                    className={cn(
+                                        'h-9 shrink-0 justify-start rounded-lg px-3 text-sm lg:w-full',
+                                        isActive
+                                            ? 'bg-primary/12 font-semibold text-accent-foreground ring-1 ring-primary/25 ring-inset hover:bg-primary/15 hover:text-accent-foreground dark:bg-primary/18 dark:ring-primary/35'
+                                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                                     )}
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
+                                >
+                                    <Link
+                                        href={item.href}
+                                        aria-current={
+                                            isActive ? 'page' : undefined
+                                        }
+                                    >
+                                        {item.icon && (
+                                            <item.icon className="h-4 w-4" />
+                                        )}
+                                        {item.title}
+                                    </Link>
+                                </Button>
+                            );
+                        })}
                     </nav>
                 </aside>
 

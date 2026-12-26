@@ -257,11 +257,12 @@ export function AppSidebar() {
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
+                                isActive={isCurrentOrParentUrl(
+                                    workflowsIndex(),
+                                )}
                                 tooltip={{ children: 'Workflows' }}
                                 className={cn(
-                                    'hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent',
-                                    isCurrentOrParentUrl(workflowsIndex()) &&
-                                        'font-medium text-primary hover:text-primary',
+                                    'relative h-9 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-primary/25 data-[active=true]:ring-inset data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary',
                                 )}
                             >
                                 <Link href={workflowsIndex()} prefetch>
@@ -273,11 +274,10 @@ export function AppSidebar() {
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
+                                isActive={isCurrentOrParentUrl(helpIndex())}
                                 tooltip={{ children: 'Help & Docs' }}
                                 className={cn(
-                                    'hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent',
-                                    isCurrentOrParentUrl(helpIndex()) &&
-                                        'font-medium text-primary hover:text-primary',
+                                    'relative h-9 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-primary/25 data-[active=true]:ring-inset data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary',
                                 )}
                             >
                                 <Link href={helpIndex()} prefetch>

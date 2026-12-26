@@ -52,7 +52,7 @@ export function TablePaginationBar({
                     aria-checked={isDense}
                     onClick={toggleDensity}
                     className={cn(
-                        'inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors',
+                        'inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs font-medium transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
                         isDense
                             ? 'border-primary/40 bg-primary/10 text-primary'
                             : 'border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -126,24 +126,26 @@ export function TablePaginationBar({
                     <span className="mr-1 tabular-nums">
                         Page {currentPage} of {Math.max(1, lastPage)}
                     </span>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!prevPageUrl}
-                        onClick={() => onPageChange(prevPageUrl)}
-                    >
-                        Previous
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!nextPageUrl}
-                        onClick={() => onPageChange(nextPageUrl)}
-                    >
-                        Next
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!prevPageUrl}
+                            onClick={() => onPageChange(prevPageUrl)}
+                        >
+                            Previous
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!nextPageUrl}
+                            onClick={() => onPageChange(nextPageUrl)}
+                        >
+                            Next
+                        </Button>
+                    </div>
                 </div>
             )}
         </div>
