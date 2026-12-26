@@ -87,6 +87,10 @@ final class ImpersonationService
             abort(403, 'Impersonating another super admin is not allowed.');
         }
 
+        if (! $target->isActive()) {
+            abort(422, 'Cannot view as a deactivated user. Activate the account first.');
+        }
+
         $targetRole = $target->roleInOrganization($organization);
 
         if ($targetRole === null) {

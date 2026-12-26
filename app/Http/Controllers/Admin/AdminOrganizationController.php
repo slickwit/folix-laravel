@@ -39,6 +39,7 @@ class AdminOrganizationController extends Controller
                         'users.email',
                         'users.must_change_password',
                         'users.is_super_admin',
+                        'users.is_active',
                     ]),
             ])
             ->orderByDesc('created_at')
@@ -67,6 +68,7 @@ class AdminOrganizationController extends Controller
                         'name' => $user->name,
                         'email' => $user->email,
                         'role' => $role,
+                        'isActive' => $user->isActive(),
                     ];
                 })
                 ->sortBy(static fn (array $member): string => ($member['role'] === OrganizationRole::Owner->value ? '0:' : '1:').strtolower($member['name']))

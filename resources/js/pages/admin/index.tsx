@@ -64,6 +64,7 @@ type AdminOrganizationMember = {
     name: string;
     email: string;
     role: string;
+    isActive?: boolean;
 };
 
 type AdminOrganizationRow = {
@@ -1293,6 +1294,12 @@ export default function AdminIndex({
                                                     >
                                                         {member.role}
                                                     </Badge>
+                                                    {member.isActive ===
+                                                        false && (
+                                                        <Badge variant="danger">
+                                                            Deactivated
+                                                        </Badge>
+                                                    )}
                                                 </div>
                                                 <p className="truncate text-xs text-muted-foreground">
                                                     {member.email}
@@ -1304,7 +1311,9 @@ export default function AdminIndex({
                                                 size="sm"
                                                 variant="outline"
                                                 disabled={
-                                                    impersonatingUserId !== null
+                                                    impersonatingUserId !==
+                                                        null ||
+                                                    member.isActive === false
                                                 }
                                                 onClick={() => {
                                                     if (viewAsOrg) {

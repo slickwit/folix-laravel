@@ -27,6 +27,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property bool $is_super_admin
+ * @property bool $is_active
+ * @property Carbon|null $deactivated_at
+ * @property Carbon|null $last_seen_at
  * @property bool $must_change_password
  * @property array<string, bool>|null $notification_preferences
  * @property string $password
@@ -45,6 +48,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     protected string $guard_name = 'web';
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+    ];
 
     /**
      * @var array<string, bool>
@@ -177,6 +187,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return (bool) $this->is_super_admin;
     }
 
+    public function isActive(): bool
+    {
+        return (bool) ($this->is_active ?? true);
+    }
+
     public function isOwnerOf(Organization|string $organization): bool
     {
         return $this->hasWorkspaceRole(OrganizationRole::Owner, $organization);
@@ -213,6 +228,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'is_super_admin' => 'boolean',
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
+            'last_seen_at' => 'datetime',
             'must_change_password' => 'boolean',
             'notification_preferences' => 'array',
             'password' => 'hashed',

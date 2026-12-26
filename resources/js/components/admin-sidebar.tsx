@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { Building2, LayoutGrid, Settings } from 'lucide-react';
+import { Building2, LayoutGrid, Settings, Users } from 'lucide-react';
 import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { index as adminUsersIndex } from '@/actions/App/Http/Controllers/Admin/AdminUserController';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -29,6 +30,11 @@ export function AdminSidebar() {
                     title: 'Organizations',
                     href: adminIndex(),
                     icon: Building2,
+                },
+                {
+                    title: 'Users',
+                    href: adminUsersIndex(),
+                    icon: Users,
                 },
             ],
         },

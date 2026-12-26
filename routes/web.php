@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminOrganizationController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\OrganizationInvitationController;
@@ -71,6 +72,8 @@ Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
     ->name('admin.')
     ->group(function () {
         Route::get('/', [AdminOrganizationController::class, 'index'])->name('index');
+        Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+        Route::patch('users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.update-status');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
         Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');

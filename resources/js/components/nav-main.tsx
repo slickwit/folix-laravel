@@ -42,7 +42,8 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                             {group.items.map((item) => {
                                 const targetUrl = toUrl(item.href);
                                 const isActive =
-                                    targetUrl === dashboard.url()
+                                    targetUrl === dashboard.url() ||
+                                    targetUrl === '/admin'
                                         ? isCurrentUrl(item.href)
                                         : targetUrl.startsWith('/settings/')
                                           ? currentUrl.startsWith('/settings')

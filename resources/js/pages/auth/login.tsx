@@ -1,7 +1,9 @@
 import { Form, Head, usePage } from '@inertiajs/react';
+import { AlertCircle } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -22,11 +24,22 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
-    const canRegister = usePage().props.canRegister ?? true;
+    const pageProps = usePage().props;
+    const canRegister = pageProps.canRegister ?? true;
+    const accountError = (
+        pageProps.errors as Record<string, string> | undefined
+    )?.account;
 
     return (
         <>
             <Head title="Log in" />
+
+            {accountError && (
+                <Alert variant="destructive" className="mb-4">
+                    <AlertCircle aria-hidden="true" />
+                    <AlertDescription>{accountError}</AlertDescription>
+                </Alert>
+            )}
 
             {/* @chisel-passkeys */}
             <PasskeyVerify />
