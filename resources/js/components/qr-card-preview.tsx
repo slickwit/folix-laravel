@@ -3,7 +3,8 @@ import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 
 export type QrCardType = 'intake' | 'payment' | 'link' | 'wifi' | 'custom';
-export type QrLogoPosition = 'top_center' | 'top_left' | 'center_qr' | 'hidden';
+export type QrLogoPosition =
+    'top_center' | 'top_left' | 'center_qr' | 'both' | 'hidden';
 export type QrLogoSource = 'organization' | 'custom';
 export type QrPrintSize = 'a6' | 'a5' | 'a4';
 
@@ -98,6 +99,12 @@ export function QrCardPreview({
     const activeLogoPosition: QrLogoPosition = resolvedLogoUrl
         ? logoPosition
         : 'hidden';
+    const showHeaderTopCenter =
+        activeLogoPosition === 'top_center' || activeLogoPosition === 'both';
+    const showHeaderTopLeft = activeLogoPosition === 'top_left';
+    const showCenterLogo =
+        (activeLogoPosition === 'center_qr' || activeLogoPosition === 'both') &&
+        Boolean(resolvedLogoUrl);
 
     const sloganText =
         showSlogan && branding.slogan?.trim() ? branding.slogan.trim() : null;
@@ -113,8 +120,8 @@ export function QrCardPreview({
         : null;
 
     const hasHeader =
-        (activeLogoPosition !== 'hidden' &&
-            activeLogoPosition !== 'center_qr') ||
+        showHeaderTopCenter ||
+        showHeaderTopLeft ||
         showOrgName ||
         Boolean(sloganText) ||
         Boolean(badgeText) ||
@@ -123,10 +130,7 @@ export function QrCardPreview({
 
     const hasFooter = Boolean(footerText) || Boolean(phoneText);
 
-    const svgToRender =
-        activeLogoPosition === 'center_qr'
-            ? qrSvgHigh || qrSvg || ''
-            : qrSvg || '';
+    const svgToRender = showCenterLogo ? qrSvgHigh || qrSvg || '' : qrSvg || '';
 
     return (
         <div
@@ -147,7 +151,7 @@ export function QrCardPreview({
             {/* Optional top accent bar */}
             {showAccentBar && (
                 <div
-                    className="h-2.5 w-full shrink-0"
+                    className="h-2.5 w-full shrink-0 [print-color-adjust:exact]"
                     style={{ backgroundColor: safeColor }}
                 />
             )}
@@ -163,17 +167,15 @@ export function QrCardPreview({
                 {/* Header / Branding (collapses cleanly when empty) */}
                 {hasHeader && (
                     <div className="flex w-full flex-col items-center gap-2.5">
-                        {activeLogoPosition === 'top_center' &&
-                            resolvedLogoUrl && (
-                                <img
-                                    src={resolvedLogoUrl}
-                                    alt={branding.name}
-                                    className="h-14 w-auto max-w-[180px] object-contain"
-                                />
-                            )}
+                        {showHeaderTopCenter && resolvedLogoUrl && (
+                            <img
+                                src={resolvedLogoUrl}
+                                alt={branding.name}
+                                className="h-14 w-auto max-w-[180px] object-contain"
+                            />
+                        )}
 
-                        {activeLogoPosition === 'top_left' &&
-                        resolvedLogoUrl ? (
+                        {showHeaderTopLeft && resolvedLogoUrl ? (
                             <div className="flex w-full items-center gap-3 text-left">
                                 <img
                                     src={resolvedLogoUrl}
@@ -212,7 +214,7 @@ export function QrCardPreview({
 
                         {badgeText && (
                             <span
-                                className="inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase"
+                                className="inline-flex items-center rounded-full px-3 py-0.5 text-[11px] font-semibold tracking-wide text-white uppercase [print-color-adjust:exact]"
                                 style={{ backgroundColor: safeColor }}
                             >
                                 {badgeText}
@@ -237,12 +239,28 @@ export function QrCardPreview({
                 )}
 
                 {/* QR Block */}
-                <div className="relative flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-white p-3.5 shadow-xs">
+                <div className="relative flex items-center justify-center rounded-2xl border-2 border-slate-100 bg-white p-3.5 shadow-xs [print-color-adjust:exact]">
                     {svgToRender ? (
-                        <div
-                            className="size-48 [&>svg]:h-full [&>svg]:w-full"
-                            dangerouslySetInnerHTML={{ __html: svgToRender }}
-                        />
+                        <div className="relative size-48">
+                            <div
+                                className="size-full [&>svg]:h-full [&>svg]:w-full"
+                                dangerouslySetInnerHTML={{
+                                    __html: svgToRender,
+                                }}
+                            />
+                            {showCenterLogo && resolvedLogoUrl && (
+                                <div
+                                    data-qr-center-logo="true"
+                                    className="pointer-events-none absolute inset-0 m-auto flex h-[20%] w-[20%] items-center justify-center rounded-lg border border-slate-200/90 bg-white p-1 shadow-xs [print-color-adjust:exact]"
+                                >
+                                    <img
+                                        src={resolvedLogoUrl}
+                                        alt=""
+                                        className="h-full w-full object-contain"
+                                    />
+                                </div>
+                            )}
+                        </div>
                     ) : (
                         <div className="flex size-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400">
                             <QrCode className="size-10" />
@@ -251,18 +269,6 @@ export function QrCardPreview({
                             </span>
                         </div>
                     )}
-
-                    {activeLogoPosition === 'center_qr' &&
-                        resolvedLogoUrl &&
-                        svgToRender && (
-                            <div className="pointer-events-none absolute flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-xs">
-                                <img
-                                    src={resolvedLogoUrl}
-                                    alt=""
-                                    className="h-full w-full object-contain"
-                                />
-                            </div>
-                        )}
                 </div>
 
                 {/* Optional Wi-Fi Credentials */}

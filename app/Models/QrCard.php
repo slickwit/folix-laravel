@@ -20,6 +20,16 @@ class QrCard extends Model implements HasMedia
 
     public const MAX_LOGO_KB = 2048;
 
+    public const MAX_SVG_LOGO_KB = 512;
+
+    /**
+     * @var list<string>
+     */
+    public const SVG_MIMES = [
+        'image/svg+xml',
+        'image/svg',
+    ];
+
     /**
      * @var list<string>
      */
@@ -27,6 +37,8 @@ class QrCard extends Model implements HasMedia
         'image/png',
         'image/jpeg',
         'image/webp',
+        'image/svg+xml',
+        'image/svg',
     ];
 
     public const TYPE_INTAKE = 'intake';
@@ -56,6 +68,8 @@ class QrCard extends Model implements HasMedia
 
     public const LOGO_CENTER_QR = 'center_qr';
 
+    public const LOGO_BOTH = 'both';
+
     public const LOGO_HIDDEN = 'hidden';
 
     /**
@@ -65,6 +79,7 @@ class QrCard extends Model implements HasMedia
         self::LOGO_TOP_CENTER,
         self::LOGO_TOP_LEFT,
         self::LOGO_CENTER_QR,
+        self::LOGO_BOTH,
         self::LOGO_HIDDEN,
     ];
 
@@ -155,6 +170,10 @@ class QrCard extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
+        if ($media !== null && in_array($media->mime_type, self::SVG_MIMES, true)) {
+            return;
+        }
+
         $thumb = $this->addMediaConversion(self::MEDIA_CONVERSION_CARD_LOGO_THUMB)
             ->performOnCollections(self::MEDIA_COLLECTION_CARD_LOGO)
             ->nonQueued();
@@ -177,6 +196,10 @@ class QrCard extends Model implements HasMedia
 
         if ($media === null) {
             return null;
+        }
+
+        if (in_array($media->mime_type, self::SVG_MIMES, true) && $media->uuid !== '') {
+            return route('branding.logo.show', ['uuid' => $media->uuid]);
         }
 
         return $media->getUrl();

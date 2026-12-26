@@ -34,6 +34,7 @@ final class QrCardService
                 return $existing;
             }
 
+            $organization->loadMissing('media');
             $labels = WorkspaceOrganization::labelsFor($organization);
 
             return QrCard::query()->create([
@@ -45,7 +46,7 @@ final class QrCardService
                 'subtitle' => 'Scan with your phone camera to check in and sign before your visit.',
                 'footer_note' => 'Please approach the front desk once submitted.',
                 'payload' => null,
-                'logo_position' => QrCard::LOGO_TOP_CENTER,
+                'logo_position' => $organization->logoUrl() !== null ? QrCard::LOGO_CENTER_QR : QrCard::LOGO_TOP_CENTER,
                 'logo_source' => QrCard::LOGO_SOURCE_ORGANIZATION,
                 'accent_color' => '#0f766e',
                 'print_size' => QrCard::PRINT_SIZE_A6,

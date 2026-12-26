@@ -325,14 +325,14 @@ class QrStudioTest extends TestCase
             $this->assertFalse($conversion->shouldBeQueued());
         }
 
-        // Invalid logo mime returns validation error
+        // Invalid logo mime (HTML) returns validation error
         $this->actingAs($owner)
             ->post('/workspace/qr-studio', [
                 'type' => 'custom',
                 'payload' => 'hello',
                 'logo_position' => 'top_center',
                 'logo_source' => 'custom',
-                'custom_logo' => UploadedFile::fake()->create('evil.svg', 10, 'image/svg+xml'),
+                'custom_logo' => UploadedFile::fake()->createWithContent('evil.html', '<html><body>xss</body></html>'),
                 'show_badge' => true,
                 'show_accent_bar' => true,
                 'accent_color' => '#0f766e',
@@ -386,5 +386,147 @@ class QrStudioTest extends TestCase
             static fn (): QrCard => QrCard::query()->with('media')->findOrFail($card->id),
         );
         $this->assertNull($freshCard->customLogoUrl());
+    }
+
+    public function test_valid_and_malicious_svg_card_logos_are_sanitized_served_safely_and_tenant_isolated(): void
+    {
+        Storage::fake((string) config('folix.logos_disk', 'public'));
+
+        [$orgA, $ownerA] = $this->createOrgWithOwnerAndStaff(['name' => 'Org Alpha']);
+        [$orgB, $ownerB] = $this->createOrgWithOwnerAndStaff(['name' => 'Org Beta']);
+
+        $validSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="28" fill="#0f766e"/></svg>';
+        $this->actingAs($ownerA)
+            ->post('/workspace/qr-studio', [
+                'type' => 'link',
+                'title' => 'SVG Logo Card',
+                'payload' => 'https://example.com/review',
+                'logo_position' => 'both',
+                'logo_source' => 'custom',
+                'custom_logo' => UploadedFile::fake()->createWithContent('brand.svg', $validSvg),
+                'show_badge' => true,
+                'show_accent_bar' => true,
+                'accent_color' => '#0f766e',
+                'print_size' => 'a6',
+                'show_org_name' => true,
+                'show_slogan' => true,
+                'show_phone' => true,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $card = app(OrganizationContext::class)->run(
+            $orgA->id,
+            static fn (): QrCard => QrCard::query()->with('media')->where('title', 'SVG Logo Card')->firstOrFail(),
+        );
+
+        $this->assertSame('both', $card->logo_position);
+        $media = $card->getFirstMedia(QrCard::MEDIA_COLLECTION_CARD_LOGO);
+        $this->assertNotNull($media);
+        $this->assertContains($media->mime_type, QrCard::SVG_MIMES);
+
+        $logoUrl = $card->customLogoUrl();
+        $this->assertNotNull($logoUrl);
+        $this->assertStringContainsString('/branding/logos/', $logoUrl);
+
+        // Authorized org member receives safe SVG headers
+        $response = $this->actingAs($ownerA)->get($logoUrl);
+        $response->assertOk();
+        $response->assertHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        $this->assertStringContainsString('<circle cx="32" cy="32" r="28" fill="#0f766e"/>', $response->getContent());
+
+        // Cross-org user is blocked (404)
+        $this->actingAs($ownerB)->get($logoUrl)->assertNotFound();
+
+        // Malicious SVG is sanitized on save
+        $maliciousSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="alert(1)">'
+            .'<script>alert(1)</script>'
+            .'<foreignObject width="10" height="10"><div/></foreignObject>'
+            .'<use href="javascript:alert(2)"/>'
+            .'<circle cx="12" cy="12" r="8" fill="#1d4ed8"/>'
+            .'</svg>';
+
+        $this->actingAs($ownerA)
+            ->patch("/workspace/qr-studio/{$card->id}", [
+                'type' => 'link',
+                'title' => 'SVG Logo Card',
+                'payload' => 'https://example.com/review',
+                'logo_position' => 'center_qr',
+                'logo_source' => 'custom',
+                'custom_logo' => UploadedFile::fake()->createWithContent('malicious.svg', $maliciousSvg),
+                'show_badge' => true,
+                'show_accent_bar' => true,
+                'accent_color' => '#0f766e',
+                'print_size' => 'a6',
+                'show_org_name' => true,
+                'show_slogan' => true,
+                'show_phone' => true,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $updatedCard = app(OrganizationContext::class)->run(
+            $orgA->id,
+            static fn (): QrCard => QrCard::query()->with('media')->findOrFail($card->id),
+        );
+        $updatedMedia = $updatedCard->getFirstMedia(QrCard::MEDIA_COLLECTION_CARD_LOGO);
+        $this->assertNotNull($updatedMedia);
+        $stored = app(OrganizationContext::class)->run(
+            $orgA->id,
+            static fn (): ?string => Storage::disk($updatedMedia->disk)->get($updatedMedia->getPathRelativeToRoot()),
+        );
+        $this->assertIsString($stored);
+        $this->assertStringNotContainsString('<script', $stored);
+        $this->assertStringNotContainsString('onload', $stored);
+        $this->assertStringNotContainsString('javascript:', $stored);
+        $this->assertStringNotContainsString('<foreignObject', $stored);
+        $this->assertStringContainsString('<circle cx="12" cy="12" r="8" fill="#1d4ed8"/>', $stored);
+
+        // Verify Level H QR SVG differs from Level M QR SVG
+        $serialized = app(QrCardService::class)->serializeCard($updatedCard, $orgA);
+        $this->assertNotSame($serialized['qr_svg'], $serialized['qr_svg_high']);
+
+        // Reject malformed, XXE, and oversized (>512 KB) SVGs
+        foreach ([
+            UploadedFile::fake()->createWithContent('bad.svg', '<svg><unclosed></svg>'),
+            UploadedFile::fake()->createWithContent('xxe.svg', '<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>'),
+            UploadedFile::fake()->createWithContent('big.svg', '<svg viewBox="0 0 10 10">'.str_repeat(' ', 525000).'</svg>'),
+        ] as $invalidFile) {
+            $this->actingAs($ownerA)
+                ->post('/workspace/qr-studio', [
+                    'type' => 'custom',
+                    'payload' => 'test',
+                    'logo_position' => 'center_qr',
+                    'logo_source' => 'custom',
+                    'custom_logo' => $invalidFile,
+                    'show_badge' => true,
+                    'show_accent_bar' => true,
+                    'accent_color' => '#0f766e',
+                    'print_size' => 'a6',
+                    'show_org_name' => true,
+                    'show_slogan' => true,
+                    'show_phone' => true,
+                ])
+                ->assertSessionHasErrors(['custom_logo']);
+        }
+    }
+
+    public function test_default_intake_card_uses_center_qr_when_org_has_logo(): void
+    {
+        Storage::fake((string) config('folix.logos_disk', 'public'));
+
+        [$org, $owner] = $this->createOrgWithOwnerAndStaff();
+        $org->addMedia(UploadedFile::fake()->image('org-logo.png', 200, 200))
+            ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, (string) config('folix.logos_disk', 'public'));
+
+        $this->actingAs($owner)
+            ->get('/workspace/qr-studio')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cards.0.type', 'intake')
+                ->where('cards.0.logo_position', 'center_qr')
+            );
     }
 }

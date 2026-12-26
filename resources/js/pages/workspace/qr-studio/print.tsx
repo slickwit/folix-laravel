@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Download, Loader2, Printer } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import {
     QrCardPreview,
     type QrCardBranding,
@@ -9,6 +11,7 @@ import {
     type QrPrintSize,
 } from '@/components/qr-card-preview';
 import { Button } from '@/components/ui/button';
+import { exportQrPng } from '@/lib/export-qr-png';
 
 type PrintQrCardProps = {
     card: {
@@ -50,9 +53,39 @@ const SIZE_LABELS: Record<QrPrintSize, string> = {
 };
 
 export default function QrStudioPrint({ card, branding }: PrintQrCardProps) {
+    const [exportingPng, setExportingPng] = useState(false);
     const dims = SIZE_MM[card.print_size] ?? SIZE_MM.a6;
     const displayTitle =
         card.title?.trim() || card.badge_label?.trim() || 'QR Standee';
+
+    const resolvedLogoUrl =
+        card.logo_source === 'custom' && card.custom_logo_url
+            ? card.custom_logo_url
+            : branding.logo_url;
+    const hasCenterLogo =
+        (card.logo_position === 'center_qr' || card.logo_position === 'both') &&
+        Boolean(resolvedLogoUrl);
+
+    const handleDownloadPng = async () => {
+        setExportingPng(true);
+        try {
+            await exportQrPng({
+                qrSvg: hasCenterLogo
+                    ? card.qr_svg_high || card.qr_svg
+                    : card.qr_svg,
+                logoUrl: hasCenterLogo ? resolvedLogoUrl : null,
+                filename: displayTitle,
+            });
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : 'Could not export QR PNG.',
+            );
+        } finally {
+            setExportingPng(false);
+        }
+    };
 
     return (
         <div className="min-h-dvh bg-slate-100 text-slate-900 print:bg-white">
@@ -64,6 +97,10 @@ export default function QrStudioPrint({ card, branding }: PrintQrCardProps) {
                     margin: 0;
                 }
                 @media print {
+                    * {
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
                     html, body {
                         margin: 0 !important;
                         padding: 0 !important;
@@ -92,10 +129,31 @@ export default function QrStudioPrint({ card, branding }: PrintQrCardProps) {
                         <span>Back to QR Studio</span>
                     </Button>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <span className="text-xs text-slate-600">
                             {SIZE_LABELS[card.print_size]}
                         </span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={exportingPng}
+                            className="border-slate-300 bg-white text-slate-900 hover:bg-slate-100"
+                            onClick={() => void handleDownloadPng()}
+                        >
+                            {exportingPng ? (
+                                <Loader2
+                                    aria-hidden="true"
+                                    className="size-4 animate-spin"
+                                />
+                            ) : (
+                                <Download
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            )}
+                            <span>Download PNG</span>
+                        </Button>
                         <Button
                             type="button"
                             size="sm"

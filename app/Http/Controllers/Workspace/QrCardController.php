@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\QrCard;
 use App\Models\User;
+use App\Services\LogoUploadService;
 use App\Services\QrCardService;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,12 +50,13 @@ class QrCardController extends Controller
         Request $request,
         WorkspaceOrganization $workspace,
         QrCardService $qrCards,
+        LogoUploadService $logoUploads,
     ): RedirectResponse {
         $organization = $workspace->requireModel();
         $user = $request->user();
         abort_unless($user instanceof User && $user->isOwnerOf($organization), 403);
 
-        $validated = $this->validateCard($request, isUpdate: false);
+        $validated = $this->validateCard($request, $logoUploads, isUpdate: false);
 
         if ($validated['type'] === QrCard::TYPE_INTAKE) {
             $hasDefault = QrCard::query()
@@ -95,10 +98,14 @@ class QrCardController extends Controller
             'sort_order' => $nextOrder,
         ]);
 
-        if ($request->hasFile('custom_logo')) {
-            $card
-                ->addMediaFromRequest('custom_logo')
-                ->toMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO, (string) config('folix.logos_disk', 'public'));
+        $customLogoFile = $request->file('custom_logo');
+        if ($customLogoFile instanceof UploadedFile) {
+            $logoUploads->attachLogo(
+                $card,
+                $customLogoFile,
+                QrCard::MEDIA_COLLECTION_CARD_LOGO,
+                (string) config('folix.logos_disk', 'public'),
+            );
         }
 
         $qrCards->logEvent('created', $card, $user);
@@ -116,12 +123,13 @@ class QrCardController extends Controller
         QrCard $qrCard,
         WorkspaceOrganization $workspace,
         QrCardService $qrCards,
+        LogoUploadService $logoUploads,
     ): RedirectResponse {
         $organization = $workspace->requireModel();
         $user = $request->user();
         abort_unless($user instanceof User && $user->isOwnerOf($organization), 403);
 
-        $validated = $this->validateCard($request, isUpdate: true, existing: $qrCard);
+        $validated = $this->validateCard($request, $logoUploads, isUpdate: true, existing: $qrCard);
         $type = $qrCard->is_default_intake ? QrCard::TYPE_INTAKE : $validated['type'];
 
         $qrCard->forceFill([
@@ -147,10 +155,14 @@ class QrCardController extends Controller
             'show_phone' => (bool) $validated['show_phone'],
         ])->save();
 
-        if ($request->hasFile('custom_logo')) {
-            $qrCard
-                ->addMediaFromRequest('custom_logo')
-                ->toMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO, (string) config('folix.logos_disk', 'public'));
+        $customLogoFile = $request->file('custom_logo');
+        if ($customLogoFile instanceof UploadedFile) {
+            $logoUploads->attachLogo(
+                $qrCard,
+                $customLogoFile,
+                QrCard::MEDIA_COLLECTION_CARD_LOGO,
+                (string) config('folix.logos_disk', 'public'),
+            );
         } elseif ($request->boolean('remove_custom_logo')) {
             $qrCard->clearMediaCollection(QrCard::MEDIA_COLLECTION_CARD_LOGO);
         }
@@ -207,8 +219,12 @@ class QrCardController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateCard(Request $request, bool $isUpdate, ?QrCard $existing = null): array
-    {
+    private function validateCard(
+        Request $request,
+        LogoUploadService $logoUploads,
+        bool $isUpdate,
+        ?QrCard $existing = null,
+    ): array {
         $type = $isUpdate && $existing?->is_default_intake
             ? QrCard::TYPE_INTAKE
             : (string) $request->input('type', QrCard::TYPE_LINK);
@@ -223,7 +239,7 @@ class QrCardController extends Controller
             'footer_note' => ['nullable', 'string', 'max:255'],
             'logo_position' => ['required', 'string', Rule::in(QrCard::LOGO_POSITIONS)],
             'logo_source' => ['required', 'string', Rule::in(QrCard::LOGO_SOURCES)],
-            'custom_logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.QrCard::MAX_LOGO_KB],
+            'custom_logo' => $logoUploads->validationRules(QrCard::MAX_LOGO_KB, QrCard::MAX_SVG_LOGO_KB),
             'remove_custom_logo' => ['nullable', 'boolean'],
             'accent_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'print_size' => ['required', 'string', Rule::in(QrCard::PRINT_SIZES)],
@@ -258,6 +274,8 @@ class QrCardController extends Controller
      */
     private function serializeBranding(Organization $organization): array
     {
+        $organization->loadMissing('media');
+
         return [
             'name' => $organization->name,
             'logo_url' => $organization->logoUrl(),

@@ -415,7 +415,7 @@ final class WorkspaceDocumentationService
             'highlights' => [
                 'Settings → Notifications includes a Send Test Notification button (rate-limited to 5 per minute) to test bell and email delivery.',
                 $forOwner
-                    ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP, max 2 MB), Slogan visibility toggles, Address, Contact Email, HMO / Third-Party Payers, and the VAT-Registered (12% VAT) toggle for automatic SC/PWD VAT exemption."
+                    ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), Slogan visibility toggles, Address, Contact Email, HMO / Third-Party Payers, and the VAT-Registered (12% VAT) toggle for automatic SC/PWD VAT exemption."
                     : 'Contact your workspace owner if business branding, timezone, or team permissions need updating.',
             ],
         ];
@@ -499,7 +499,7 @@ final class WorkspaceDocumentationService
             'highlights' => [
                 'Permanent auto-synced Intake Form QR card is always ready and cannot be deleted.',
                 'Upload-to-Regenerate QR reads an existing GCash, Maya, BPI, QRPh, or any QR screenshot directly in your browser (the screenshot is never uploaded) and generates a crisp printable standee without altering payment details.',
-                'Customize optional title, badge label, toggleable badge/accent bar/business details, logo placement (Top Center, Top Left, Center Inside QR, Hidden), optional per-card custom logo (PNG/JPG/WebP, max 2 MB), and light-mode print sizes (A6 Desk Standee, A5 Counter Card, A4 Wall Poster).',
+                'Customize optional title, badge label, toggleable badge/accent bar/business details, logo placement (Top Center, Top Left, Center Inside QR, Header + Center QR, Hidden), optional per-card custom logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), PNG download, and light-mode print sizes (A6 Desk Standee, A5 Counter Card, A4 Wall Poster).',
             ],
         ];
 
@@ -695,7 +695,7 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
     ): array {
         $owner = [
-            'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP, max 2 MB), slogan visibility toggles, business address, and contact email.',
+            'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), slogan visibility toggles, business address, and contact email.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
             'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',

@@ -4,6 +4,7 @@ import {
     AlertTriangle,
     CheckCircle2,
     CreditCard,
+    Download,
     FileText,
     Link2,
     Loader2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import {
     destroy as destroyQrCard,
@@ -73,6 +75,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { decodeQrImage } from '@/lib/decode-qr-image';
+import { exportQrPng } from '@/lib/export-qr-png';
 import { applyInertiaFormErrors } from '@/lib/inertia-form-errors';
 import { cn } from '@/lib/utils';
 
@@ -122,11 +125,21 @@ const ACCENT_PRESETS = [
 ];
 
 const LOGO_OPTIONS: { value: QrLogoPosition; label: string }[] = [
-    { value: 'top_center', label: 'Top Center' },
-    { value: 'top_left', label: 'Top Left' },
-    { value: 'center_qr', label: 'Center QR' },
-    { value: 'hidden', label: 'Hidden' },
+    { value: 'center_qr', label: 'Center of QR' },
+    { value: 'top_center', label: 'Header (Center)' },
+    { value: 'top_left', label: 'Header (Left)' },
+    { value: 'both', label: 'Header + Center' },
+    { value: 'hidden', label: 'None' },
 ];
+
+const ALLOWED_LOGO_TYPES = [
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'image/svg+xml',
+];
+const MAX_RASTER_LOGO_BYTES = 2 * 1024 * 1024;
+const MAX_SVG_LOGO_BYTES = 512 * 1024;
 
 const TYPE_META: Record<
     QrCardType,
@@ -159,7 +172,13 @@ const cardSchema = z.object({
     wifi_ssid: z.string().max(120),
     wifi_password: z.string().max(120),
     wifi_security: z.enum(['WPA', 'WEP', 'nopass']),
-    logo_position: z.enum(['top_center', 'top_left', 'center_qr', 'hidden']),
+    logo_position: z.enum([
+        'top_center',
+        'top_left',
+        'center_qr',
+        'both',
+        'hidden',
+    ]),
     logo_source: z.enum(['organization', 'custom']),
     accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Pick a valid color.'),
     print_size: z.enum(['a6', 'a5', 'a4']),
@@ -174,7 +193,10 @@ function displayLabelForCard(card: QrCardItem): string {
     return card.title?.trim() || card.badge_label?.trim() || 'Untitled QR Card';
 }
 
-function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
+function defaultValuesForCard(
+    card: QrCardItem | null,
+    hasOrgLogo: boolean,
+): CardFormValues {
     if (!card) {
         return {
             type: 'payment',
@@ -188,7 +210,7 @@ function defaultValuesForCard(card: QrCardItem | null): CardFormValues {
             wifi_ssid: '',
             wifi_password: '',
             wifi_security: 'WPA',
-            logo_position: 'top_center',
+            logo_position: hasOrgLogo ? 'center_qr' : 'top_center',
             logo_source: 'organization',
             accent_color: '#0f766e',
             print_size: 'a6',
@@ -258,7 +280,11 @@ export default function QrStudioIndex({
     const [customLogoPreviewUrl, setCustomLogoPreviewUrl] = useState<
         string | null
     >(null);
+    const [customLogoError, setCustomLogoError] = useState<string | null>(null);
     const [removeCustomLogo, setRemoveCustomLogo] = useState(false);
+    const [exportingPng, setExportingPng] = useState(false);
+
+    const hasOrgLogo = Boolean(branding.logo_url);
 
     const activeCard = creatingNew
         ? null
@@ -266,7 +292,7 @@ export default function QrStudioIndex({
 
     const form = useForm<CardFormValues>({
         resolver: zodResolver(cardSchema),
-        defaultValues: defaultValuesForCard(activeCard),
+        defaultValues: defaultValuesForCard(activeCard, hasOrgLogo),
     });
 
     const watchedValues = useWatch({ control: form.control });
@@ -275,6 +301,7 @@ export default function QrStudioIndex({
         setDecodeError(null);
         setDecodeSuccess(null);
         setCustomLogoFile(null);
+        setCustomLogoError(null);
         if (customLogoPreviewUrl) {
             URL.revokeObjectURL(customLogoPreviewUrl);
         }
@@ -286,13 +313,13 @@ export default function QrStudioIndex({
         setCreatingNew(false);
         setSelectedCardId(card.id);
         resetTransientStates();
-        form.reset(defaultValuesForCard(card));
+        form.reset(defaultValuesForCard(card, hasOrgLogo));
     };
 
     const startNewCard = () => {
         setCreatingNew(true);
         resetTransientStates();
-        form.reset(defaultValuesForCard(null));
+        form.reset(defaultValuesForCard(null, hasOrgLogo));
     };
 
     const handleQrImageSelected = async (file: File | undefined) => {
@@ -328,6 +355,27 @@ export default function QrStudioIndex({
             return;
         }
 
+        const isSvg =
+            file.type === 'image/svg+xml' ||
+            file.name.toLowerCase().endsWith('.svg');
+
+        if (!isSvg && !ALLOWED_LOGO_TYPES.includes(file.type)) {
+            setCustomLogoError('Logo must be a PNG, JPG, WebP, or SVG image.');
+            return;
+        }
+
+        if (isSvg && file.size > MAX_SVG_LOGO_BYTES) {
+            setCustomLogoError('SVG logo must not exceed 512 KB.');
+            return;
+        }
+
+        if (!isSvg && file.size > MAX_RASTER_LOGO_BYTES) {
+            setCustomLogoError('Logo must not exceed 2 MB.');
+            return;
+        }
+
+        setCustomLogoError(null);
+
         if (customLogoPreviewUrl) {
             URL.revokeObjectURL(customLogoPreviewUrl);
         }
@@ -336,6 +384,9 @@ export default function QrStudioIndex({
         setCustomLogoPreviewUrl(URL.createObjectURL(file));
         setRemoveCustomLogo(false);
         form.setValue('logo_source', 'custom', { shouldDirty: true });
+        if (form.getValues('logo_position') === 'hidden') {
+            form.setValue('logo_position', 'center_qr', { shouldDirty: true });
+        }
     };
 
     const handleRemoveCustomLogo = () => {
@@ -344,6 +395,7 @@ export default function QrStudioIndex({
         }
         setCustomLogoFile(null);
         setCustomLogoPreviewUrl(null);
+        setCustomLogoError(null);
         setRemoveCustomLogo(true);
         if (logoFileInputRef.current) {
             logoFileInputRef.current.value = '';
@@ -384,8 +436,12 @@ export default function QrStudioIndex({
                         setCustomLogoFile(null);
                         setRemoveCustomLogo(false);
                     },
-                    onError: (errors) =>
-                        applyInertiaFormErrors(errors, form.setError),
+                    onError: (errors) => {
+                        applyInertiaFormErrors(errors, form.setError);
+                        if (errors.custom_logo) {
+                            setCustomLogoError(errors.custom_logo);
+                        }
+                    },
                     onFinish: () => setSaving(false),
                 },
             );
@@ -399,7 +455,12 @@ export default function QrStudioIndex({
                 setCreatingNew(false);
                 resetTransientStates();
             },
-            onError: (errors) => applyInertiaFormErrors(errors, form.setError),
+            onError: (errors) => {
+                applyInertiaFormErrors(errors, form.setError);
+                if (errors.custom_logo) {
+                    setCustomLogoError(errors.custom_logo);
+                }
+            },
             onFinish: () => setSaving(false),
         });
     };
@@ -419,7 +480,7 @@ export default function QrStudioIndex({
                     );
                     setSelectedCardId(fallback?.id ?? null);
                     if (fallback) {
-                        form.reset(defaultValuesForCard(fallback));
+                        form.reset(defaultValuesForCard(fallback, hasOrgLogo));
                     }
                 }
             },
@@ -445,6 +506,47 @@ export default function QrStudioIndex({
     const resolvedCustomLogoPreview = removeCustomLogo
         ? null
         : customLogoPreviewUrl || activeCard?.custom_logo_url || null;
+    const previewLogoPosition = (watchedValues.logo_position ??
+        activeCard?.logo_position ??
+        'top_center') as QrLogoPosition;
+    const previewLogoSource = (watchedValues.logo_source ??
+        activeCard?.logo_source ??
+        'organization') as QrLogoSource;
+    const previewResolvedLogoUrl =
+        previewLogoSource === 'custom' && resolvedCustomLogoPreview
+            ? resolvedCustomLogoPreview
+            : branding.logo_url;
+    const previewHasCenterLogo =
+        (previewLogoPosition === 'center_qr' ||
+            previewLogoPosition === 'both') &&
+        Boolean(previewResolvedLogoUrl);
+
+    const handleDownloadPng = async () => {
+        if (!activeCard || creatingNew) {
+            return;
+        }
+
+        const svgToExport = previewHasCenterLogo
+            ? activeCard.qr_svg_high || activeCard.qr_svg
+            : activeCard.qr_svg;
+
+        setExportingPng(true);
+        try {
+            await exportQrPng({
+                qrSvg: svgToExport,
+                logoUrl: previewHasCenterLogo ? previewResolvedLogoUrl : null,
+                filename: displayLabelForCard(activeCard),
+            });
+        } catch (error) {
+            toast.error(
+                error instanceof Error
+                    ? error.message
+                    : 'Could not export QR PNG.',
+            );
+        } finally {
+            setExportingPng(false);
+        }
+    };
 
     return (
         <>
@@ -1049,7 +1151,7 @@ export default function QrStudioIndex({
                                         {/* Logo Position & Source */}
                                         <div className="space-y-2">
                                             <Label>Logo Position</Label>
-                                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                                                 {LOGO_OPTIONS.map((opt) => {
                                                     const selected =
                                                         watchedValues.logo_position ===
@@ -1065,7 +1167,7 @@ export default function QrStudioIndex({
                                                                 )
                                                             }
                                                             className={cn(
-                                                                'cursor-pointer rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors',
+                                                                'cursor-pointer rounded-lg border px-2 py-2 text-xs font-medium transition-colors',
                                                                 selected
                                                                     ? 'border-primary bg-primary/10 text-primary'
                                                                     : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -1077,20 +1179,24 @@ export default function QrStudioIndex({
                                                 })}
                                             </div>
 
-                                            {watchedValues.logo_position ===
-                                                'center_qr' &&
+                                            {(watchedValues.logo_position ===
+                                                'center_qr' ||
+                                                watchedValues.logo_position ===
+                                                    'both') &&
                                                 activePayloadLength > 120 && (
                                                     <p className="text-[11px] text-amber-700 dark:text-amber-400">
                                                         Dense payment payloads
+                                                        use maximum error
+                                                        correction (Level H)
+                                                        with a center logo, and
                                                         scan fastest on older
-                                                        phones when the logo is
-                                                        set to{' '}
+                                                        phones with{' '}
                                                         <strong>
-                                                            Top Center
+                                                            Header (Center)
                                                         </strong>{' '}
                                                         or{' '}
                                                         <strong>
-                                                            Top Left
+                                                            Header (Left)
                                                         </strong>
                                                         .
                                                     </p>
@@ -1166,7 +1272,7 @@ export default function QrStudioIndex({
                                                                 logoFileInputRef
                                                             }
                                                             type="file"
-                                                            accept="image/png,image/jpeg,image/webp"
+                                                            accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
                                                             className="hidden"
                                                             onChange={(e) =>
                                                                 handleCustomLogoChange(
@@ -1206,9 +1312,17 @@ export default function QrStudioIndex({
                                                             )}
                                                         </div>
                                                         <span className="text-[11px] text-muted-foreground">
-                                                            PNG, JPG, or WebP ·
-                                                            max 2 MB
+                                                            PNG, JPG, WebP (max
+                                                            2 MB) or SVG (max
+                                                            512 KB)
                                                         </span>
+                                                        {customLogoError && (
+                                                            <p className="w-full text-xs text-destructive">
+                                                                {
+                                                                    customLogoError
+                                                                }
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 )}
                                             </div>
@@ -1374,22 +1488,44 @@ export default function QrStudioIndex({
 
                                         <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                                             {activeCard && !creatingNew && (
-                                                <Button
-                                                    asChild
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    <Link
-                                                        href={printQrCard.url(
-                                                            activeCard.id,
-                                                        )}
+                                                <>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        disabled={exportingPng}
+                                                        onClick={() =>
+                                                            void handleDownloadPng()
+                                                        }
                                                     >
-                                                        <Printer aria-hidden="true" />
+                                                        {exportingPng ? (
+                                                            <Loader2
+                                                                aria-hidden="true"
+                                                                className="animate-spin"
+                                                            />
+                                                        ) : (
+                                                            <Download aria-hidden="true" />
+                                                        )}
                                                         <span>
-                                                            Open Print View
+                                                            Download PNG
                                                         </span>
-                                                    </Link>
-                                                </Button>
+                                                    </Button>
+                                                    <Button
+                                                        asChild
+                                                        type="button"
+                                                        variant="outline"
+                                                    >
+                                                        <Link
+                                                            href={printQrCard.url(
+                                                                activeCard.id,
+                                                            )}
+                                                        >
+                                                            <Printer aria-hidden="true" />
+                                                            <span>
+                                                                Open Print View
+                                                            </span>
+                                                        </Link>
+                                                    </Button>
+                                                </>
                                             )}
 
                                             <Button
@@ -1505,7 +1641,23 @@ export default function QrStudioIndex({
                             branding={branding}
                         />
                         {!can_manage && activeCard && (
-                            <div className="mt-4 flex justify-center">
+                            <div className="mt-4 flex flex-wrap justify-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={exportingPng}
+                                    onClick={() => void handleDownloadPng()}
+                                >
+                                    {exportingPng ? (
+                                        <Loader2
+                                            aria-hidden="true"
+                                            className="animate-spin"
+                                        />
+                                    ) : (
+                                        <Download aria-hidden="true" />
+                                    )}
+                                    <span>Download PNG</span>
+                                </Button>
                                 <Button asChild>
                                     <Link href={printQrCard.url(activeCard.id)}>
                                         <Printer aria-hidden="true" />
