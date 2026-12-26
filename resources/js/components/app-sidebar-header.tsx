@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { OPEN_COMMAND_PALETTE_EVENT } from '@/components/global-command-palette';
 import { NotificationBell } from '@/components/notification-bell';
+import { TrialStatusBadge } from '@/components/trial-status-badge';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
 
@@ -25,6 +26,7 @@ export function AppSidebarHeader({
 
             {showQuickSearch && (
                 <div className="flex shrink-0 items-center gap-2 print:hidden">
+                    <TrialStatusBadge />
                     <button
                         type="button"
                         onClick={openPalette}
