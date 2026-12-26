@@ -838,7 +838,7 @@ final class DesktopSyncService
             return $priorMapping;
         }
 
-        return Str::isUlid($rawId) ? strtoupper($rawId) : $rawId;
+        return Str::isUlid($rawId) ? strtolower($rawId) : $rawId;
     }
 
     private function rememberIdMapping(string $entityType, string $localId, string $serverId): void
@@ -855,7 +855,7 @@ final class DesktopSyncService
             return;
         }
 
-        $candidate = strtoupper($localId);
+        $candidate = strtolower($localId);
         if (! $modelClass::withoutGlobalScopes()->whereKey($candidate)->exists()) {
             $model->setAttribute('id', $candidate);
         }
