@@ -21,6 +21,16 @@ final class PaymentReceiptService
 
     public const NOTICE_TEXT = 'Acknowledgment Receipt — Supplementary proof of payment only. Not an Official BIR Sales/Service Invoice and not valid for claiming input tax.';
 
+    public static function receiptNumberFor(Organization $organization, Payment $payment): string
+    {
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $paidAt = $payment->paid_at ?? $payment->created_at;
+        $datePart = $paidAt !== null ? $paidAt->setTimezone($timezone)->format('Ymd') : now($timezone)->format('Ymd');
+        $shortId = strtoupper(substr($payment->id, -6));
+
+        return "AR-{$datePart}-{$shortId}";
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -47,9 +57,7 @@ final class PaymentReceiptService
             && trim($organization->slogan) !== '';
 
         $paidAt = $payment->paid_at ?? $payment->created_at;
-        $datePart = $paidAt !== null ? $paidAt->setTimezone($timezone)->format('Ymd') : now($timezone)->format('Ymd');
-        $shortId = strtoupper(substr($payment->id, -6));
-        $receiptNumber = "AR-{$datePart}-{$shortId}";
+        $receiptNumber = self::receiptNumberFor($organization, $payment);
 
         $currency = $payment->currency ?: ($organization->default_currency ?? 'PHP');
         $methodLabel = $methodLabels[$payment->method] ?? ucfirst(str_replace('_', ' ', $payment->method));
