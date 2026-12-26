@@ -14,8 +14,8 @@
         'Noto Color Emoji';
 
     --radius-lg: var(--radius);
-    --radius-md: calc(var(--radius) - 4px);
-    --radius-sm: calc(var(--radius) - 6px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -74,7 +74,8 @@
 }
 
 :root {
-    --background: #f9fafb;
+    color-scheme: light;
+    --background: #f8fafc;
     --foreground: #1c252e;
     --card: #ffffff;
     --card-foreground: #1c252e;
@@ -82,12 +83,12 @@
     --popover-foreground: #1c252e;
     --primary: #00a76f;
     --primary-foreground: #ffffff;
-    --secondary: #f1f5f9;
+    --secondary: #e9eef5;
     --secondary-foreground: #1c252e;
-    --muted: #f4f6f8;
-    --muted-foreground: #637381;
-    --accent: #f0f5f3;
-    --accent-foreground: #007867;
+    --muted: #eef2f6;
+    --muted-foreground: #52606d;
+    --accent: #e6f4ee;
+    --accent-foreground: #006c5b;
     --destructive: #dc2626;
     --destructive-foreground: #ffffff;
     --status-success: #ecfdf5;
@@ -98,29 +99,30 @@
     --status-danger-foreground: #b91c1c;
     --status-info: #f0f9ff;
     --status-info-foreground: #0369a1;
-    --border: #e5e7eb;
-    --input: #dde3ea;
+    --border: #dce3ec;
+    --input: #cbd5e1;
     --ring: #00a76f;
     --chart-1: #00a76f;
     --chart-2: #0ea5e9;
     --chart-3: #f59e0b;
     --chart-4: #6366f1;
     --chart-5: #ef4444;
-    --radius: 1rem;
+    --radius: 0.5rem;
     --shadow-card:
-        0 0 2px 0 rgba(145, 158, 171, 0.2),
-        0 12px 24px -4px rgba(145, 158, 171, 0.12);
+        0 1px 2px 0 rgba(15, 23, 42, 0.04),
+        0 4px 12px -2px rgba(15, 23, 42, 0.05);
     --sidebar: #ffffff;
-    --sidebar-foreground: #637381;
+    --sidebar-foreground: #475569;
     --sidebar-primary: #00a76f;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgba(0, 167, 111, 0.08);
-    --sidebar-accent-foreground: #007867;
-    --sidebar-border: #e5e7eb;
+    --sidebar-accent: rgba(0, 167, 111, 0.12);
+    --sidebar-accent-foreground: #006c5b;
+    --sidebar-border: #dce3ec;
     --sidebar-ring: #00a76f;
 }
 
 .dark {
+    color-scheme: dark;
     --background: #141a21;
     --foreground: #f4f6f8;
     --card: #1c252e;
@@ -330,7 +332,7 @@ html[data-content-width='full'] .folix-content-width {
     font-size: 0.75rem;
     font-weight: 500;
     line-height: 1;
-    border-radius: 9999px;
+    border-radius: var(--radius-md);
     padding: 0.625rem 0.9375rem;
     min-height: 2.125rem;
     text-shadow: none;
