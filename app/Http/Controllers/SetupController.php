@@ -6,11 +6,13 @@ use App\Enums\WorkspacePermission;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\ImpersonationService;
+use App\Services\LogoUploadService;
 use App\Services\OrganizationOnboardingService;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -119,6 +121,7 @@ class SetupController extends Controller
         Request $request,
         WorkspaceOrganization $workspace,
         OrganizationOnboardingService $onboarding,
+        LogoUploadService $logoUploads,
     ): RedirectResponse {
         $organization = $workspace->requireModel();
 
@@ -142,7 +145,7 @@ class SetupController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'accepts_third_party_payers' => ['nullable', 'boolean'],
             'is_vat_registered' => ['nullable', 'boolean'],
-            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:'.Organization::MAX_LOGO_KB],
+            'logo' => $logoUploads->validationRules(Organization::MAX_LOGO_KB, Organization::MAX_SVG_LOGO_KB),
             'remove_logo' => ['nullable', 'boolean'],
             'seed_catalog' => ['required', 'boolean'],
             'create_intake_form' => ['required', 'boolean'],
@@ -179,10 +182,14 @@ class SetupController extends Controller
             'slogan' => is_string($rawSlogan) && trim($rawSlogan) !== '' ? trim($rawSlogan) : null,
         ])->save();
 
-        if ($request->hasFile('logo')) {
-            $organization
-                ->addMediaFromRequest('logo')
-                ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, (string) config('folix.logos_disk', 'public'));
+        $logoFile = $request->file('logo');
+        if ($logoFile instanceof UploadedFile) {
+            $logoUploads->attachLogo(
+                $organization,
+                $logoFile,
+                Organization::MEDIA_COLLECTION_LOGO,
+                (string) config('folix.logos_disk', 'public'),
+            );
         } elseif ($request->boolean('remove_logo')) {
             $organization->clearMediaCollection(Organization::MEDIA_COLLECTION_LOGO);
         }

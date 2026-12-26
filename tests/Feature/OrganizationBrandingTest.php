@@ -178,14 +178,18 @@ class OrganizationBrandingTest extends TestCase
         $this->assertNull($fresh->logoUrl());
     }
 
-    public function test_rejects_svg_and_oversized_logo_uploads(): void
+    public function test_accepts_sanitized_svg_logo_and_rejects_malformed_or_oversized_logos(): void
     {
         Storage::fake('public');
 
         $organization = Organization::factory()->create(['name' => 'Harbor Dental']);
         $owner = User::factory()->memberOf($organization, OrganizationRole::Owner->value)->create();
 
-        $svg = UploadedFile::fake()->create('evil.svg', 10, 'image/svg+xml');
+        // Valid SVG logo with unsafe script stripped
+        $svg = UploadedFile::fake()->createWithContent(
+            'logo.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="alert(1)"><script>alert(1)</script><circle cx="12" cy="12" r="10" fill="#0f766e"/></svg>',
+        );
 
         $this->actingAs($owner)
             ->post(route('organization.update'), [
@@ -194,20 +198,41 @@ class OrganizationBrandingTest extends TestCase
                 'timezone' => 'Asia/Manila',
                 'logo' => $svg,
             ])
-            ->assertSessionHasErrors('logo');
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('organization.edit'));
 
-        $oversized = UploadedFile::fake()->image('huge.png', 100, 100)->size(2500);
+        $fresh = $organization->fresh(['media']);
+        $logoUrl = $fresh->logoUrl();
+        $this->assertNotNull($logoUrl);
+        $this->assertStringContainsString('/branding/logos/', $logoUrl);
 
-        $this->actingAs($owner)
-            ->post(route('organization.update'), [
-                '_method' => 'PATCH',
-                'name' => 'Harbor Dental',
-                'timezone' => 'Asia/Manila',
-                'logo' => $oversized,
-            ])
-            ->assertSessionHasErrors('logo');
+        // Unauthenticated public viewer can load org SVG logo with strict headers
+        auth()->logout();
+        $this->get($logoUrl)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+            ->assertDontSee('<script', false)
+            ->assertDontSee('onload', false);
 
-        $this->assertNull($organization->fresh(['media'])->logoUrl());
+        // Malformed SVG, XXE SVG, oversized SVG, HTML file, and oversized raster are rejected
+        foreach ([
+            UploadedFile::fake()->createWithContent('bad.svg', '<svg><unclosed></svg>'),
+            UploadedFile::fake()->createWithContent('xxe.svg', '<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>'),
+            UploadedFile::fake()->createWithContent('big.svg', '<svg viewBox="0 0 10 10">'.str_repeat(' ', 525000).'</svg>'),
+            UploadedFile::fake()->createWithContent('page.html', '<html><body>hi</body></html>'),
+            UploadedFile::fake()->image('huge.png', 100, 100)->size(2500),
+        ] as $invalid) {
+            $this->actingAs($owner)
+                ->post(route('organization.update'), [
+                    '_method' => 'PATCH',
+                    'name' => 'Harbor Dental',
+                    'timezone' => 'Asia/Manila',
+                    'logo' => $invalid,
+                ])
+                ->assertSessionHasErrors('logo');
+        }
     }
 
     public function test_branding_appears_on_public_intake_and_print_views_without_lazy_loading(): void

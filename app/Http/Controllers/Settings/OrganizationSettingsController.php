@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateOrganizationRequest;
 use App\Models\Organization;
+use App\Services\LogoUploadService;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -70,8 +72,11 @@ class OrganizationSettingsController extends Controller
         ]);
     }
 
-    public function update(UpdateOrganizationRequest $request, WorkspaceOrganization $workspace): RedirectResponse
-    {
+    public function update(
+        UpdateOrganizationRequest $request,
+        WorkspaceOrganization $workspace,
+        LogoUploadService $logoUploads,
+    ): RedirectResponse {
         $organization = $workspace->requireModel();
 
         $before = [
@@ -143,10 +148,14 @@ class OrganizationSettingsController extends Controller
         ]);
 
         $logoUpdated = false;
-        if ($request->hasFile('logo')) {
-            $organization
-                ->addMediaFromRequest('logo')
-                ->toMediaCollection(Organization::MEDIA_COLLECTION_LOGO, (string) config('folix.logos_disk', 'public'));
+        $logoFile = $request->file('logo');
+        if ($logoFile instanceof UploadedFile) {
+            $logoUploads->attachLogo(
+                $organization,
+                $logoFile,
+                Organization::MEDIA_COLLECTION_LOGO,
+                (string) config('folix.logos_disk', 'public'),
+            );
             $logoUpdated = true;
         } elseif ($request->boolean('remove_logo')) {
             $organization->clearMediaCollection(Organization::MEDIA_COLLECTION_LOGO);

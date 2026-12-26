@@ -27,13 +27,25 @@ class Organization extends Model implements HasMedia
     /**
      * @var list<string>
      */
+    public const SVG_MIMES = [
+        'image/svg+xml',
+        'image/svg',
+    ];
+
+    /**
+     * @var list<string>
+     */
     public const ALLOWED_LOGO_MIMES = [
         'image/png',
         'image/jpeg',
         'image/webp',
+        'image/svg+xml',
+        'image/svg',
     ];
 
     public const MAX_LOGO_KB = 2048;
+
+    public const MAX_SVG_LOGO_KB = 512;
 
     /**
      * @var array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}
@@ -175,6 +187,10 @@ class Organization extends Model implements HasMedia
 
     public function registerMediaConversions(?Media $media = null): void
     {
+        if ($media !== null && in_array($media->mime_type, self::SVG_MIMES, true)) {
+            return;
+        }
+
         $usePngFallback = $media?->mime_type === 'image/webp' && ! self::supportsWebpConversion();
 
         $thumb = $this->addMediaConversion(self::MEDIA_CONVERSION_LOGO_THUMB)
@@ -200,7 +216,15 @@ class Organization extends Model implements HasMedia
     {
         $media = $this->getFirstMedia(self::MEDIA_COLLECTION_LOGO);
 
-        return $media?->getUrl();
+        if ($media === null) {
+            return null;
+        }
+
+        if (in_array($media->mime_type, self::SVG_MIMES, true) && $media->uuid !== '') {
+            return route('branding.logo.show', ['uuid' => $media->uuid]);
+        }
+
+        return $media->getUrl();
     }
 
     public function logoThumbUrl(): ?string
@@ -219,6 +243,10 @@ class Organization extends Model implements HasMedia
 
         if ($media === null) {
             return null;
+        }
+
+        if (in_array($media->mime_type, self::SVG_MIMES, true)) {
+            return $this->logoUrl();
         }
 
         if ($media->hasGeneratedConversion($conversion)) {

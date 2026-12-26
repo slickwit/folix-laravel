@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminOrganizationController;
+use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
@@ -42,6 +43,10 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
+
+Route::get('branding/logos/{uuid}', [BrandingLogoController::class, 'show'])
+    ->whereUuid('uuid')
+    ->name('branding.logo.show');
 
 Route::get('invites/{token}', [OrganizationInvitationController::class, 'show'])->name('invites.show');
 Route::post('invites/{token}', [OrganizationInvitationController::class, 'accept'])

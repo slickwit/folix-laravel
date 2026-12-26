@@ -184,12 +184,19 @@ export default function SetupIndex({
             return;
         }
         setLogoError(null);
+        const isSvg =
+            file.type === 'image/svg+xml' ||
+            file.name.toLowerCase().endsWith('.svg');
         const allowed = ['image/png', 'image/jpeg', 'image/webp'];
-        if (!allowed.includes(file.type)) {
-            setLogoError('Logo must be a PNG, JPG, or WebP image.');
+        if (!isSvg && !allowed.includes(file.type)) {
+            setLogoError('Logo must be a PNG, JPG, WebP, or SVG image.');
             return;
         }
-        if (file.size > 2 * 1024 * 1024) {
+        if (isSvg && file.size > 512 * 1024) {
+            setLogoError('SVG logo must not exceed 512 KB.');
+            return;
+        }
+        if (!isSvg && file.size > 2 * 1024 * 1024) {
             setLogoError('Logo must not exceed 2 MB.');
             return;
         }
@@ -882,8 +889,9 @@ export default function SetupIndex({
                                                                 )}
                                                             </div>
                                                             <p className="text-xs text-muted-foreground">
-                                                                PNG, JPG, WebP —
-                                                                max 2 MB
+                                                                PNG, JPG, WebP
+                                                                (max 2 MB) or
+                                                                SVG (max 512 KB)
                                                             </p>
                                                             {logoError && (
                                                                 <p className="text-xs text-destructive">
@@ -894,7 +902,7 @@ export default function SetupIndex({
                                                         <input
                                                             ref={logoInputRef}
                                                             type="file"
-                                                            accept="image/png,image/jpeg,image/webp"
+                                                            accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
                                                             className="sr-only"
                                                             onChange={(event) =>
                                                                 handleLogoSelected(
