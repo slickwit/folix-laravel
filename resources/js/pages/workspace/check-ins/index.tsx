@@ -367,7 +367,7 @@ export default function CheckInsIndex({
                     ) : (
                         <div
                             data-tour="intake-qr-button"
-                            className="inline-flex items-center gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-xs text-muted-foreground lg:shrink-0"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-xs text-muted-foreground lg:shrink-0"
                         >
                             <QrCode aria-hidden="true" className="size-3.5" />
                             <span>No published intake QR yet</span>
@@ -387,7 +387,7 @@ export default function CheckInsIndex({
                                 })}
                                 preserveScroll
                                 className={cn(
-                                    'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                    'inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors sm:text-sm',
                                     isActive
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'border-border bg-card text-foreground hover:bg-accent',
@@ -396,7 +396,7 @@ export default function CheckInsIndex({
                                 <span>{tab.label}</span>
                                 <span
                                     className={cn(
-                                        'rounded-full px-1.5 py-0.5 text-xs tabular-nums',
+                                        'rounded-md px-1.5 py-0.5 text-[11px] tabular-nums',
                                         isActive
                                             ? 'bg-primary-foreground/20 text-primary-foreground'
                                             : 'bg-muted text-muted-foreground',
@@ -568,10 +568,7 @@ export default function CheckInsIndex({
                                                                     TOUR_SAMPLE_CLIENT_NAME
                                                                 }
                                                             </span>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                                            >
+                                                            <Badge variant="tagAccent">
                                                                 Tour Sample
                                                             </Badge>
                                                         </div>
@@ -591,7 +588,7 @@ export default function CheckInsIndex({
                                                                 sampleService.intakeFormName
                                                             }
                                                         </span>
-                                                        <Badge variant="secondary">
+                                                        <Badge variant="tag">
                                                             v1
                                                         </Badge>
                                                     </div>
@@ -638,7 +635,13 @@ export default function CheckInsIndex({
                                             return (
                                                 <tr
                                                     key={submission.id}
-                                                    className="align-middle"
+                                                    className={cn(
+                                                        'align-middle transition-colors hover:bg-muted/35',
+                                                        isSelected(
+                                                            submission.id,
+                                                        ) &&
+                                                            'bg-primary/[0.04]',
+                                                    )}
                                                 >
                                                     <td
                                                         className={
@@ -700,7 +703,7 @@ export default function CheckInsIndex({
                                                             {submission.versionNumber !==
                                                                 null && (
                                                                 <Badge
-                                                                    variant="outline"
+                                                                    variant="tag"
                                                                     className="tabular-nums"
                                                                 >
                                                                     v
@@ -787,7 +790,7 @@ export default function CheckInsIndex({
                                                             <Button
                                                                 asChild
                                                                 variant="ghost"
-                                                                size="icon"
+                                                                size="icon-sm"
                                                                 title="Print Consent"
                                                             >
                                                                 <Link

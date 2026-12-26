@@ -847,7 +847,12 @@ export default function ReceivablesIndex({
                                         {receivables.data.map((item) => (
                                             <tr
                                                 key={item.id}
-                                                className="align-middle"
+                                                className={cn(
+                                                    'align-middle transition-colors hover:bg-muted/35',
+                                                    selectedIds.includes(
+                                                        item.id,
+                                                    ) && 'bg-primary/[0.04]',
+                                                )}
                                             >
                                                 {permissions.confirmPayments && (
                                                     <td

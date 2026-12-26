@@ -220,7 +220,7 @@ export default function TeamSettings({
                                                 .value as OrganizationRoleValue,
                                         )
                                     }
-                                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    className="flex h-9 w-full rounded-lg border border-input bg-card px-3 py-1 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
                                 >
                                     {availableRoles.map((option) => (
                                         <option
@@ -285,8 +285,8 @@ export default function TeamSettings({
                                                         variant={
                                                             invitation.role ===
                                                             'owner'
-                                                                ? 'info'
-                                                                : 'warning'
+                                                                ? 'tagAccent'
+                                                                : 'tag'
                                                         }
                                                     >
                                                         {invitation.role ===
@@ -384,15 +384,13 @@ export default function TeamSettings({
                                                 {member.name}
                                             </span>
                                             {member.isCurrentUser && (
-                                                <Badge variant="outline">
-                                                    You
-                                                </Badge>
+                                                <Badge variant="tag">You</Badge>
                                             )}
                                             <Badge
                                                 variant={
                                                     member.role === 'owner'
-                                                        ? 'info'
-                                                        : 'secondary'
+                                                        ? 'tagAccent'
+                                                        : 'tag'
                                                 }
                                             >
                                                 {member.role === 'owner'
@@ -426,7 +424,7 @@ export default function TeamSettings({
                                                         .value as OrganizationRoleValue,
                                                 )
                                             }
-                                            className="flex h-9 rounded-md border border-input bg-background px-2.5 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="flex h-9 rounded-lg border border-input bg-card px-2.5 py-1 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 md:text-sm dark:bg-input/30"
                                         >
                                             {availableRoles.map((option) => (
                                                 <option

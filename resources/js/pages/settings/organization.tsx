@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, router } from '@inertiajs/react';
-import { Building2, Loader2, Trash2, Upload } from 'lucide-react';
+import { Building2, Loader2, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
@@ -592,7 +592,8 @@ export default function OrganizationSettings({
                                     Active vertical preset
                                 </dt>
                                 <dd className="mt-1">
-                                    <Badge variant="info">
+                                    <Badge variant="tagAccent">
+                                        <ShieldCheck aria-hidden="true" />
                                         {organizationSettings.presetLabel}
                                     </Badge>
                                 </dd>

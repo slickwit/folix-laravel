@@ -473,7 +473,7 @@ export default function ServiceCatalogIndex({
                                 })}
                                 preserveScroll
                                 className={cn(
-                                    'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                    'inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors sm:text-sm',
                                     isActive
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'border-border bg-card text-foreground hover:bg-accent',
@@ -482,7 +482,7 @@ export default function ServiceCatalogIndex({
                                 <span>{tab.label}</span>
                                 <span
                                     className={cn(
-                                        'rounded-full px-1.5 py-0.5 text-xs tabular-nums',
+                                        'rounded-md px-1.5 py-0.5 text-[11px] tabular-nums',
                                         isActive
                                             ? 'bg-primary-foreground/20 text-primary-foreground'
                                             : 'bg-muted text-muted-foreground',
@@ -646,10 +646,7 @@ export default function ServiceCatalogIndex({
                                                                     sampleService.title
                                                                 }
                                                             </span>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                                            >
+                                                            <Badge variant="tagAccent">
                                                                 Tour Sample
                                                             </Badge>
                                                         </div>

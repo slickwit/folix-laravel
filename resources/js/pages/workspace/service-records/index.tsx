@@ -380,7 +380,7 @@ export default function ServiceRecordsIndex({
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-muted/70 p-1">
                     {tabs.map((tab) => {
                         const isActive = filters.follow_up === tab.key;
 
@@ -392,19 +392,19 @@ export default function ServiceRecordsIndex({
                                 })}
                                 preserveScroll
                                 className={cn(
-                                    'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                    'inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors sm:text-sm',
                                     isActive
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-border bg-card text-foreground hover:bg-accent',
+                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:bg-card/80 hover:text-foreground',
                                 )}
                             >
                                 <span>{tab.label}</span>
                                 <span
                                     className={cn(
-                                        'rounded-full px-1.5 py-0.5 text-xs tabular-nums',
+                                        'rounded-md px-1.5 py-0.5 text-[11px] tabular-nums',
                                         isActive
                                             ? 'bg-primary-foreground/20 text-primary-foreground'
-                                            : 'bg-muted text-muted-foreground',
+                                            : 'bg-background/80 text-muted-foreground',
                                     )}
                                 >
                                     {tab.count}
@@ -448,7 +448,7 @@ export default function ServiceRecordsIndex({
                                     setDateFromInput(next);
                                     visitWithFilters({ date_from: next });
                                 }}
-                                className="h-9 w-[150px]"
+                                className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                             />
 
                             <Input
@@ -461,7 +461,7 @@ export default function ServiceRecordsIndex({
                                     setDateToInput(next);
                                     visitWithFilters({ date_to: next });
                                 }}
-                                className="h-9 w-[150px]"
+                                className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                             />
 
                             <Select
@@ -473,7 +473,7 @@ export default function ServiceRecordsIndex({
                             >
                                 <SelectTrigger
                                     id="sr-provider-filter"
-                                    className="h-9 w-[170px]"
+                                    className="h-9 w-full sm:w-[170px]"
                                 >
                                     <SelectValue />
                                 </SelectTrigger>
@@ -675,7 +675,11 @@ export default function ServiceRecordsIndex({
                                             return (
                                                 <tr
                                                     key={record.id}
-                                                    className="align-top"
+                                                    className={cn(
+                                                        'align-top transition-colors hover:bg-muted/35',
+                                                        isSelected(record.id) &&
+                                                            'bg-primary/[0.04]',
+                                                    )}
                                                 >
                                                     <td
                                                         className={

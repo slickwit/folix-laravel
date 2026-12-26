@@ -182,7 +182,7 @@ export default function Dashboard({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex items-center rounded-full border border-border bg-card p-1">
+                        <div className="inline-flex items-center rounded-lg border border-border bg-card p-1">
                             {RANGE_OPTIONS.map((option) => {
                                 const isActive = summary.range === option.key;
 
@@ -194,10 +194,10 @@ export default function Dashboard({
                                         })}
                                         preserveScroll
                                         className={cn(
-                                            'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
                                             isActive
                                                 ? 'bg-primary text-primary-foreground shadow-xs'
-                                                : 'text-muted-foreground hover:text-foreground',
+                                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                                         )}
                                     >
                                         {option.label}

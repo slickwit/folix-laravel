@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/workspace/empty-state';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import {
     Select,
@@ -370,11 +371,15 @@ export default function ActivityLogIndex({
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-border">
+                                    <tbody className="divide-y divide-dashed divide-border/80">
                                         {activities.data.map((entry) => (
                                             <tr
                                                 key={entry.id}
-                                                className="align-top"
+                                                className={cn(
+                                                    'align-top transition-colors hover:bg-muted/35',
+                                                    isSelected(entry.id) &&
+                                                        'bg-primary/[0.04]',
+                                                )}
                                             >
                                                 <td
                                                     className={cellPaddingClass}

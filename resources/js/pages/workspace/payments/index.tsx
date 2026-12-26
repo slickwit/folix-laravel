@@ -617,7 +617,7 @@ export default function PaymentsIndex({
                     </Card>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border/70 bg-muted/70 p-1">
                     {DATE_PRESETS.map((preset) => {
                         const isActive = filters.preset === preset.key;
 
@@ -629,10 +629,10 @@ export default function PaymentsIndex({
                                 })}
                                 preserveScroll
                                 className={cn(
-                                    'inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                    'inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-colors sm:text-sm',
                                     isActive
-                                        ? 'border-primary bg-primary text-primary-foreground'
-                                        : 'border-border bg-card text-foreground hover:bg-accent',
+                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                        : 'text-muted-foreground hover:bg-card/80 hover:text-foreground',
                                 )}
                             >
                                 {preset.label}
@@ -679,7 +679,7 @@ export default function PaymentsIndex({
                                             date_from: next,
                                         });
                                     }}
-                                    className="h-9 w-[145px]"
+                                    className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                                 />
 
                                 <Input
@@ -695,7 +695,7 @@ export default function PaymentsIndex({
                                             date_to: next,
                                         });
                                     }}
-                                    className="h-9 w-[145px]"
+                                    className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                                 />
 
                                 <Select
@@ -707,7 +707,7 @@ export default function PaymentsIndex({
                                 >
                                     <SelectTrigger
                                         id="payments-status"
-                                        className="h-9 w-[140px]"
+                                        className="h-9 w-full sm:w-[145px]"
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -736,7 +736,7 @@ export default function PaymentsIndex({
                                 >
                                     <SelectTrigger
                                         id="payments-method"
-                                        className="h-9 w-[145px]"
+                                        className="h-9 w-full sm:w-[145px]"
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -873,10 +873,7 @@ export default function PaymentsIndex({
                                                                         TOUR_SAMPLE_CLIENT_NAME
                                                                     }
                                                                 </span>
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                                                >
+                                                                <Badge variant="tagAccent">
                                                                     Tour Sample
                                                                 </Badge>
                                                             </div>
@@ -892,7 +889,7 @@ export default function PaymentsIndex({
                                                             cellPaddingClass
                                                         }
                                                     >
-                                                        <Badge variant="outline">
+                                                        <Badge variant="tag">
                                                             GCash
                                                         </Badge>
                                                     </td>
@@ -985,10 +982,7 @@ export default function PaymentsIndex({
                                                                             TOUR_SAMPLE_CLIENT_NAME
                                                                         }
                                                                     </span>
-                                                                    <Badge
-                                                                        variant="outline"
-                                                                        className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                                                    >
+                                                                    <Badge variant="tagAccent">
                                                                         Tour
                                                                         Sample
                                                                     </Badge>
@@ -1005,7 +999,7 @@ export default function PaymentsIndex({
                                                                 cellPaddingClass
                                                             }
                                                         >
-                                                            <Badge variant="outline">
+                                                            <Badge variant="tag">
                                                                 Cash
                                                             </Badge>
                                                         </td>
@@ -1058,7 +1052,13 @@ export default function PaymentsIndex({
                                             return (
                                                 <tr
                                                     key={payment.id}
-                                                    className="align-top"
+                                                    className={cn(
+                                                        'align-top transition-colors hover:bg-muted/35',
+                                                        isSelected(
+                                                            payment.id,
+                                                        ) &&
+                                                            'bg-primary/[0.04]',
+                                                    )}
                                                 >
                                                     <td
                                                         className={
@@ -1129,13 +1129,13 @@ export default function PaymentsIndex({
                                                         }
                                                     >
                                                         <div className="flex flex-wrap items-center gap-1.5">
-                                                            <Badge variant="outline">
+                                                            <Badge variant="tag">
                                                                 {
                                                                     payment.methodLabel
                                                                 }
                                                             </Badge>
                                                             {payment.replacesPaymentId && (
-                                                                <Badge variant="info">
+                                                                <Badge variant="tagAccent">
                                                                     Replacement
                                                                 </Badge>
                                                             )}
@@ -1223,8 +1223,8 @@ export default function PaymentsIndex({
                                                                     <Button
                                                                         asChild
                                                                         variant="ghost"
-                                                                        size="icon"
-                                                                        className="size-8 shrink-0"
+                                                                        size="icon-sm"
+                                                                        className="shrink-0"
                                                                         title="Print Receipt"
                                                                     >
                                                                         <a
@@ -1244,7 +1244,7 @@ export default function PaymentsIndex({
                                                                 <Button
                                                                     asChild
                                                                     variant="ghost"
-                                                                    size="icon"
+                                                                    size="icon-sm"
                                                                     title="Print Summary"
                                                                 >
                                                                     <Link

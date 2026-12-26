@@ -905,7 +905,7 @@ export default function AppointmentsIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">
-                        <div className="inline-flex flex-wrap items-center rounded-full border border-border bg-card p-1">
+                        <div className="inline-flex flex-wrap items-center rounded-lg border border-border bg-card p-1">
                             {(
                                 [
                                     ['day', 'Day'],
@@ -927,10 +927,10 @@ export default function AppointmentsIndex({
                                         })}
                                         preserveScroll
                                         className={cn(
-                                            'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
                                             isActive
                                                 ? 'bg-primary text-primary-foreground shadow-xs'
-                                                : 'text-muted-foreground hover:text-foreground',
+                                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                                         )}
                                     >
                                         {viewLabel}
@@ -960,7 +960,7 @@ export default function AppointmentsIndex({
                                         <Button
                                             asChild
                                             variant="outline"
-                                            size="icon"
+                                            size="icon-sm"
                                             title="Previous"
                                         >
                                             <Link
@@ -994,7 +994,7 @@ export default function AppointmentsIndex({
                                         <Button
                                             asChild
                                             variant="outline"
-                                            size="icon"
+                                            size="icon-sm"
                                             title="Next"
                                         >
                                             <Link
@@ -1149,7 +1149,7 @@ export default function AppointmentsIndex({
                                 >
                                     <SelectTrigger
                                         id="appt-provider-filter"
-                                        className="h-9 w-[170px]"
+                                        className="h-9 w-auto min-w-[205px]"
                                     >
                                         <SelectValue />
                                     </SelectTrigger>
@@ -1278,16 +1278,10 @@ export default function AppointmentsIndex({
                                                                     TOUR_SAMPLE_CLIENT_NAME
                                                                 }
                                                             </span>
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="border-primary/40 bg-primary/10 px-1.5 py-0 text-[10px] font-medium text-primary"
-                                                            >
+                                                            <Badge variant="tagAccent">
                                                                 Tour Sample
                                                             </Badge>
-                                                            <Badge
-                                                                variant="secondary"
-                                                                className="text-[10px]"
-                                                            >
+                                                            <Badge variant="tag">
                                                                 Walk-In
                                                             </Badge>
                                                         </div>
@@ -1481,8 +1475,8 @@ export default function AppointmentsIndex({
                                                                 {item.bookingType ===
                                                                     'walk_in' && (
                                                                     <Badge
-                                                                        variant="outline"
-                                                                        className="shrink-0 px-1.5 py-0 text-[10px]"
+                                                                        variant="tag"
+                                                                        className="shrink-0"
                                                                     >
                                                                         Walk-In
                                                                     </Badge>
@@ -1506,11 +1500,11 @@ export default function AppointmentsIndex({
                                                                             asChild
                                                                         >
                                                                             <Badge
-                                                                                variant="warning"
+                                                                                variant="tagWarning"
                                                                                 tabIndex={
                                                                                     0
                                                                                 }
-                                                                                className="shrink-0 gap-1 px-1.5 py-0 text-[10px]"
+                                                                                className="shrink-0 gap-1"
                                                                             >
                                                                                 <AlertTriangle
                                                                                     aria-hidden="true"
@@ -1531,8 +1525,8 @@ export default function AppointmentsIndex({
                                                                 {item.clientId &&
                                                                     !item.clientHasSignedIntake && (
                                                                         <Badge
-                                                                            variant="warning"
-                                                                            className="shrink-0 px-1.5 py-0 text-[10px]"
+                                                                            variant="tagWarning"
+                                                                            className="shrink-0"
                                                                         >
                                                                             No
                                                                             Intake
@@ -1549,11 +1543,11 @@ export default function AppointmentsIndex({
                                                                                 asChild
                                                                             >
                                                                                 <Badge
-                                                                                    variant="warning"
+                                                                                    variant="tagWarning"
                                                                                     tabIndex={
                                                                                         0
                                                                                     }
-                                                                                    className="shrink-0 px-1.5 py-0 text-[10px]"
+                                                                                    className="shrink-0"
                                                                                 >
                                                                                     No
                                                                                     Intake
@@ -1726,9 +1720,8 @@ export default function AppointmentsIndex({
                                                                 >
                                                                     <Button
                                                                         type="button"
-                                                                        size="icon"
+                                                                        size="icon-sm"
                                                                         variant="ghost"
-                                                                        className="size-8"
                                                                         aria-label={`More actions for ${item.clientName}`}
                                                                     >
                                                                         <MoreHorizontal

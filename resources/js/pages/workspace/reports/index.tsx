@@ -154,7 +154,7 @@ export default function ReportsIndex({
                                     })}
                                     preserveScroll
                                     className={cn(
-                                        'inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                                        'inline-flex h-8 items-center rounded-lg border px-3 text-xs font-medium transition-colors sm:text-sm',
                                         isActive
                                             ? 'border-primary bg-primary text-primary-foreground'
                                             : 'border-border bg-card text-foreground hover:bg-accent',

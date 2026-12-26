@@ -77,6 +77,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
     Select,
     SelectContent,
@@ -1037,7 +1038,7 @@ function ServiceRecordComposer({
                 <Label htmlFor={`sr-notes-${existingRecord?.id ?? 'new'}`}>
                     Detailed Notes
                 </Label>
-                <textarea
+                <Textarea
                     id={`sr-notes-${existingRecord?.id ?? 'new'}`}
                     name="notes"
                     rows={3}
@@ -1051,7 +1052,6 @@ function ServiceRecordComposer({
                     onFocus={(event) =>
                         handleSelectOnFocus('notes', event.currentTarget, true)
                     }
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
                 {errors.notes && (
                     <p className="text-xs text-destructive">{errors.notes}</p>
@@ -2409,7 +2409,7 @@ export default function ClientShow({
                                                             event.target.value,
                                                         )
                                                     }
-                                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                                    className="flex h-10 w-full rounded-lg border border-input bg-card px-3 py-2 text-base text-foreground shadow-2xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
                                                 >
                                                     <option value="">
                                                         Select unlinked
@@ -2859,14 +2859,13 @@ export default function ClientShow({
                         <Label htmlFor="client-quick-alert-input">
                             Important Alerts
                         </Label>
-                        <textarea
+                        <Textarea
                             id="client-quick-alert-input"
                             rows={4}
                             maxLength={1000}
                             value={alertDraft}
                             onChange={(e) => setAlertDraft(e.target.value)}
                             placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
-                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         />
                         <p className="text-right text-xs text-muted-foreground tabular-nums">
                             {alertDraft.length} / 1,000
