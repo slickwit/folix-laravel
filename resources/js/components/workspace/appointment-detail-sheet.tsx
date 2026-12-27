@@ -109,7 +109,9 @@ export function AppointmentDetailSheet<T extends AppointmentDetailItem>({
 }: AppointmentDetailSheetProps<T>) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
     const [copiedField, setCopiedField] = useState<'phone' | 'email' | null>(
         null,
     );

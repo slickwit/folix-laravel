@@ -19,6 +19,7 @@ type PrintVisitSummaryProps = {
         phone: string | null;
         labels: WorkspaceLabels;
         presetKey: string | null;
+        enabledModules?: string[];
         verticalConfig: Record<string, unknown> | null;
     };
     client: {
@@ -86,7 +87,9 @@ export default function PrintVisitSummary({
     generatedAtFormatted,
     backUrl,
 }: PrintVisitSummaryProps) {
-    const isDental = organization.presetKey === 'dental';
+    const isDental = organization.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization.presetKey === 'dental';
     const confirmedTotalMinor = payments
         .filter((payment) => payment.status === 'confirmed')
         .reduce((sum, payment) => sum + payment.amountMinor, 0);

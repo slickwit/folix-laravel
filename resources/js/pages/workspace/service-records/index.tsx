@@ -197,7 +197,9 @@ export default function ServiceRecordsIndex({
 }: ServiceRecordsIndexProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
     const isVatRegistered = Boolean(organization?.isVatRegistered);
     const activeBillingStatus: BillingStatusFilter =
         filters.billing_status ?? 'all';

@@ -119,7 +119,9 @@ export function ServiceRecordDetailSheet({
 }: ServiceRecordDetailSheetProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
 
     const rowCurrency = record?.paymentSummary.currency || currency;
     const billedMinor = record?.billedAmountMinor ?? 0;

@@ -84,7 +84,9 @@ export function ClientFormDialog({
 }: ClientFormDialogProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
     const isEditing = client !== null;
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
 
     const [metadata, setMetadata] = useState<MetadataMap | null>(null);
     const [serverErrors, setServerErrors] = useState<

@@ -83,6 +83,8 @@ export type WorkspaceOrganizationProp = {
     phone?: string | null;
     acceptsThirdPartyPayers?: boolean;
     isVatRegistered?: boolean;
+    enabledModules?: string[];
+    entitledModules?: string[];
     displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;
@@ -606,6 +608,8 @@ export type OrganizationSettingsDetail = {
     address?: string | null;
     acceptsThirdPartyPayers?: boolean;
     isVatRegistered?: boolean;
+    enabledModules?: string[];
+    entitledModules?: string[];
     displaySettings?: OrganizationDisplaySettings;
     logoUrl?: string | null;
     logoThumbUrl?: string | null;

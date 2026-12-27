@@ -105,7 +105,9 @@ export default function ClientsIndex({
     publicIntakeFormName,
 }: ClientsIndexProps) {
     const { organization, labels, permissions } = useWorkspaceOrganization();
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
 
     const [searchText, setSearchText] = useState(filters.search);
     const [createOpen, setCreateOpen] = useState(false);

@@ -8,6 +8,7 @@ import {
     KeyRound,
     Loader2,
     MoreHorizontal,
+    PackageCheck,
     Plus,
     RefreshCw,
     ShieldCheck,
@@ -20,6 +21,7 @@ import {
     index as adminIndex,
     resendCredentials,
     store as storeOrganization,
+    updateEntitlements,
     updateSubscription,
 } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
 import { start as startImpersonation } from '@/actions/App/Http/Controllers/ImpersonationController';
@@ -27,6 +29,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -67,6 +70,14 @@ type AdminOrganizationMember = {
     isActive?: boolean;
 };
 
+type AddonModuleOption = {
+    key: string;
+    name: string;
+    tagline: string;
+    availability: 'available' | 'coming_soon';
+    requires: string[];
+};
+
 type AdminOrganizationRow = {
     id: string;
     name: string;
@@ -93,6 +104,8 @@ type AdminOrganizationRow = {
     } | null;
     members?: AdminOrganizationMember[];
     canResendCredentials: boolean;
+    entitledModules?: string[];
+    activeModules?: string[];
     createdAt: string | null;
 };
 
@@ -123,6 +136,7 @@ type AdminIndexProps = {
         pendingOrExpired: number;
     };
     provisionedCredentials: ProvisionedCredentials | null;
+    addonModules?: AddonModuleOption[];
 };
 
 const provisionSchema = z.object({
@@ -213,6 +227,7 @@ export default function AdminIndex({
     organizations,
     stats,
     provisionedCredentials,
+    addonModules = [],
 }: AdminIndexProps) {
     useEffect(() => {
         setLayoutProps({
@@ -244,6 +259,40 @@ export default function AdminIndex({
     >(null);
     const [processingSub, setProcessingSub] = useState(false);
     const [resendingOrgId, setResendingOrgId] = useState<string | null>(null);
+    const [entitlementsOrg, setEntitlementsOrg] =
+        useState<AdminOrganizationRow | null>(null);
+    const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
+    const [savingEntitlements, setSavingEntitlements] = useState(false);
+
+    const openManageEntitlements = (org: AdminOrganizationRow) => {
+        setEntitlementsOrg(org);
+        setSelectedAddons(org.entitledModules ?? []);
+    };
+
+    const toggleAddonSelection = (key: string, checked: boolean) => {
+        setSelectedAddons((current) => {
+            if (checked) {
+                return current.includes(key) ? current : [...current, key];
+            }
+            return current.filter((item) => item !== key);
+        });
+    };
+
+    const handleSaveEntitlements = () => {
+        if (!entitlementsOrg) {
+            return;
+        }
+        setSavingEntitlements(true);
+        router.patch(
+            updateEntitlements.url(entitlementsOrg.id),
+            { entitled_modules: selectedAddons },
+            {
+                preserveScroll: true,
+                onSuccess: () => setEntitlementsOrg(null),
+                onFinish: () => setSavingEntitlements(false),
+            },
+        );
+    };
 
     useEffect(() => {
         if (provisionedCredentials) {
@@ -661,6 +710,21 @@ export default function AdminIndex({
                                                                     Manage
                                                                     Subscription
                                                                 </DropdownMenuItem>
+                                                                {addonModules.length >
+                                                                    0 && (
+                                                                    <DropdownMenuItem
+                                                                        onClick={() =>
+                                                                            openManageEntitlements(
+                                                                                org,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <PackageCheck className="mr-2 size-4" />
+                                                                        Pro
+                                                                        Module
+                                                                        Entitlements
+                                                                    </DropdownMenuItem>
+                                                                )}
                                                                 {org.canResendCredentials && (
                                                                     <DropdownMenuItem
                                                                         onClick={() =>
@@ -1352,6 +1416,103 @@ export default function AdminIndex({
                             onClick={() => setViewAsOrg(null)}
                         >
                             Close
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Pro Module Entitlements Dialog */}
+            <Dialog
+                open={entitlementsOrg !== null}
+                onOpenChange={(open) => {
+                    if (!open && !savingEntitlements) {
+                        setEntitlementsOrg(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Pro Module Entitlements</DialogTitle>
+                        <DialogDescription>
+                            Grant or revoke Pro Add-Ons for{' '}
+                            <strong>{entitlementsOrg?.name}</strong>. Revoking a
+                            module automatically disables it in that workspace.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="space-y-2.5">
+                        {addonModules.map((addon) => {
+                            const checked = selectedAddons.includes(addon.key);
+                            const isActive = (
+                                entitlementsOrg?.activeModules ?? []
+                            ).includes(addon.key);
+
+                            return (
+                                <label
+                                    key={addon.key}
+                                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3 text-xs transition-colors hover:bg-muted/40"
+                                >
+                                    <Checkbox
+                                        checked={checked}
+                                        onCheckedChange={(next) =>
+                                            toggleAddonSelection(
+                                                addon.key,
+                                                next === true,
+                                            )
+                                        }
+                                        className="mt-0.5"
+                                    />
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="font-semibold text-foreground">
+                                                {addon.name}
+                                            </span>
+                                            {addon.availability ===
+                                            'coming_soon' ? (
+                                                <Badge variant="outline">
+                                                    Coming Soon
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant="info">
+                                                    Available
+                                                </Badge>
+                                            )}
+                                            {isActive && (
+                                                <Badge variant="success">
+                                                    Enabled
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <p className="text-muted-foreground">
+                                            {addon.tagline}
+                                        </p>
+                                    </div>
+                                </label>
+                            );
+                        })}
+                    </div>
+
+                    <DialogFooter className="gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={savingEntitlements}
+                            onClick={() => setEntitlementsOrg(null)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={savingEntitlements}
+                            onClick={handleSaveEntitlements}
+                        >
+                            {savingEntitlements && (
+                                <Loader2
+                                    aria-hidden="true"
+                                    className="animate-spin"
+                                />
+                            )}
+                            <span>Save Entitlements</span>
                         </Button>
                     </DialogFooter>
                 </DialogContent>

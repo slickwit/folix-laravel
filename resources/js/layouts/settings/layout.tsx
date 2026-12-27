@@ -10,6 +10,7 @@ import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editOrganization } from '@/routes/organization';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
+import { index as modulesIndex } from '@/routes/settings/modules';
 import { edit as editNotifications } from '@/routes/settings/notifications';
 import { index as teamIndex } from '@/routes/team';
 import type { NavItem } from '@/types';
@@ -48,6 +49,11 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                   {
                       title: 'Organization',
                       href: editOrganization(),
+                      icon: null,
+                  },
+                  {
+                      title: 'Modules & Add-Ons',
+                      href: modulesIndex(),
                       icon: null,
                   },
               ]

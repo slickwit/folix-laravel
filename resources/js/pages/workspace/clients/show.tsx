@@ -1625,7 +1625,9 @@ export default function ClientShow({
     const defaultProviderId = providers.some((p) => p.id === currentUserId)
         ? currentUserId
         : '';
-    const isDental = organization?.presetKey === 'dental';
+    const isDental = organization?.enabledModules
+        ? organization.enabledModules.includes('dental')
+        : organization?.presetKey === 'dental';
     const [qrOpen, setQrOpen] = useState(false);
     const verticalConfig = organization?.verticalConfig ?? null;
 
