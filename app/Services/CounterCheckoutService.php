@@ -546,66 +546,68 @@ final class CounterCheckoutService
 
         $cleanReason = mb_substr($cleanReason, 0, 500);
 
-        return DB::transaction(function () use ($sale, $cleanReason, $actor): CounterSale {
-            $locked = CounterSale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
+        return $this->context->run($sale->organization_id, function () use ($sale, $cleanReason, $actor): CounterSale {
+            return DB::transaction(function () use ($sale, $cleanReason, $actor): CounterSale {
+                $locked = CounterSale::query()->whereKey($sale->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->status === CounterSale::STATUS_VOIDED) {
-                throw ValidationException::withMessages([
-                    'sale' => 'This slip has already been voided.',
-                ]);
-            }
-
-            $locked->forceFill([
-                'status' => CounterSale::STATUS_VOIDED,
-                'voided_at' => now(),
-                'voided_by' => $actor->id,
-                'void_reason' => $cleanReason,
-            ])->save();
-
-            $items = $locked->items()->with('product')->get();
-            foreach ($items as $item) {
-                if ($item->item_type !== CounterSaleItem::TYPE_PRODUCT || $item->product === null || ! $item->product->track_inventory) {
-                    continue;
+                if ($locked->status === CounterSale::STATUS_VOIDED) {
+                    throw ValidationException::withMessages([
+                        'sale' => 'This slip has already been voided.',
+                    ]);
                 }
 
-                $this->ledger->recordMovement(
-                    $item->product,
-                    InventoryMovement::TYPE_VOID_RESTOCK,
-                    $item->quantity,
-                    $actor,
-                    [
-                        'reference_type' => 'counter_sale_void',
-                        'reference_id' => $locked->id,
-                        'idempotency_key' => "void:{$locked->id}:{$item->id}",
-                        'notes' => "Void {$locked->slip_number}: {$cleanReason}",
-                    ],
-                    allowNegative: true,
-                );
-            }
-
-            $linkedPayments = Payment::query()
-                ->where('counter_sale_id', $locked->id)
-                ->where('status', '!=', Payment::STATUS_VOIDED)
-                ->get();
-
-            foreach ($linkedPayments as $linkedPayment) {
-                $linkedPayment->voidEntry($actor, "Void {$locked->slip_number}: {$cleanReason}");
-            }
-
-            AuditLog::record(
-                'counter_checkout',
-                'sale_voided',
-                "Voided counter slip {$locked->slip_number}.",
-                $locked,
-                [
-                    'counter_sale_id' => $locked->id,
-                    'slip_number' => $locked->slip_number,
+                $locked->forceFill([
+                    'status' => CounterSale::STATUS_VOIDED,
+                    'voided_at' => now(),
+                    'voided_by' => $actor->id,
                     'void_reason' => $cleanReason,
-                ],
-                causer: $actor,
-            );
+                ])->save();
 
-            return $this->loadSaleRelations($locked);
+                $items = $locked->items()->with('product')->get();
+                foreach ($items as $item) {
+                    if ($item->item_type !== CounterSaleItem::TYPE_PRODUCT || $item->product === null || ! $item->product->track_inventory) {
+                        continue;
+                    }
+
+                    $this->ledger->recordMovement(
+                        $item->product,
+                        InventoryMovement::TYPE_VOID_RESTOCK,
+                        $item->quantity,
+                        $actor,
+                        [
+                            'reference_type' => 'counter_sale_void',
+                            'reference_id' => $locked->id,
+                            'idempotency_key' => "void:{$locked->id}:{$item->id}",
+                            'notes' => "Void {$locked->slip_number}: {$cleanReason}",
+                        ],
+                        allowNegative: true,
+                    );
+                }
+
+                $linkedPayments = Payment::query()
+                    ->where('counter_sale_id', $locked->id)
+                    ->where('status', '!=', Payment::STATUS_VOIDED)
+                    ->get();
+
+                foreach ($linkedPayments as $linkedPayment) {
+                    $linkedPayment->voidEntry($actor, "Void {$locked->slip_number}: {$cleanReason}");
+                }
+
+                AuditLog::record(
+                    'counter_checkout',
+                    'sale_voided',
+                    "Voided counter slip {$locked->slip_number}.",
+                    $locked,
+                    [
+                        'counter_sale_id' => $locked->id,
+                        'slip_number' => $locked->slip_number,
+                        'void_reason' => $cleanReason,
+                    ],
+                    causer: $actor,
+                );
+
+                return $this->loadSaleRelations($locked);
+            });
         });
     }
 

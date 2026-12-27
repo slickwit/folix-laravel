@@ -11,12 +11,13 @@ final class PaymentPresenter
 {
     /**
      * @param  array<string, string>  $methodLabels
-     * @return array{id: string, clientId: string, clientName: ?string, clientEmail: ?string, clientPhone: ?string, serviceRecordId: ?string, serviceRecordTitle: ?string, serviceRecordBilledMinor: ?int, serviceRecordConfirmedPaidMinor: ?int, amountMinor: int, amountFormatted: string, currency: string, method: string, methodLabel: string, payerType: ?string, payerName: ?string, status: string, providerReference: ?string, paidAt: ?string, paidAtLocal: ?string, lastReceiptSentAt: ?string, createdAt: ?string, replacesPaymentId: ?string, voidedAt: ?string, voidedByName: ?string, voidReason: ?string}
+     * @return array{id: string, clientId: string, clientName: ?string, clientEmail: ?string, clientPhone: ?string, serviceRecordId: ?string, serviceRecordTitle: ?string, serviceRecordBilledMinor: ?int, serviceRecordConfirmedPaidMinor: ?int, counterSaleId: ?string, counterSaleSlipNumber: ?string, amountMinor: int, amountFormatted: string, currency: string, method: string, methodLabel: string, payerType: ?string, payerName: ?string, status: string, providerReference: ?string, paidAt: ?string, paidAtLocal: ?string, lastReceiptSentAt: ?string, createdAt: ?string, replacesPaymentId: ?string, voidedAt: ?string, voidedByName: ?string, voidReason: ?string}
      */
     public static function toArray(Payment $payment, string $timezone, array $methodLabels): array
     {
         $client = $payment->relationLoaded('client') ? $payment->client : null;
         $serviceRecord = $payment->relationLoaded('serviceRecord') ? $payment->serviceRecord : null;
+        $counterSale = $payment->relationLoaded('counterSale') ? $payment->counterSale : null;
         $confirmedPaidRaw = $serviceRecord?->getAttribute('confirmed_paid_minor');
 
         return [
@@ -29,6 +30,8 @@ final class PaymentPresenter
             'serviceRecordTitle' => $serviceRecord?->title,
             'serviceRecordBilledMinor' => $serviceRecord?->billed_amount_minor,
             'serviceRecordConfirmedPaidMinor' => is_numeric($confirmedPaidRaw) ? (int) $confirmedPaidRaw : null,
+            'counterSaleId' => $payment->counter_sale_id,
+            'counterSaleSlipNumber' => $counterSale?->slip_number,
             'amountMinor' => $payment->amount_minor,
             'amountFormatted' => number_format($payment->amount_minor / 100, 2, '.', ''),
             'currency' => $payment->currency,

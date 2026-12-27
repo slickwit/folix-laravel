@@ -11,6 +11,7 @@ import {
     Receipt,
     RefreshCw,
 } from 'lucide-react';
+import { index as checkoutIndex } from '@/actions/App/Http/Controllers/Workspace/CounterCheckoutController';
 import { show as printPayment } from '@/actions/App/Http/Controllers/Workspace/PaymentPrintController';
 import { show as showPaymentReceipt } from '@/actions/App/Http/Controllers/Workspace/PaymentReceiptController';
 import { Badge } from '@/components/ui/badge';
@@ -319,29 +320,52 @@ export function PaymentDetailSheet({
                     </Link>
                 </Button>
             )}
-            {isConfirmed && permissions.voidOrReplacePayments && onReplace && (
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => closeThen(onReplace)}
-                >
-                    <RefreshCw aria-hidden="true" />
-                    <span>Replace</span>
-                </Button>
-            )}
-            {!isVoided && permissions.voidOrReplacePayments && onVoid && (
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => closeThen(onVoid)}
-                >
-                    <Ban aria-hidden="true" />
-                    <span>Void</span>
-                </Button>
-            )}
+            {isConfirmed &&
+                permissions.voidOrReplacePayments &&
+                !payment.counterSaleId &&
+                onReplace && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => closeThen(onReplace)}
+                    >
+                        <RefreshCw aria-hidden="true" />
+                        <span>Replace</span>
+                    </Button>
+                )}
+            {!isVoided &&
+                permissions.voidOrReplacePayments &&
+                payment.counterSaleId && (
+                    <Button asChild size="sm" variant="outline">
+                        <Link
+                            href={checkoutIndex.url({
+                                query: {
+                                    tab: 'slips',
+                                    search: payment.counterSaleSlipNumber ?? '',
+                                },
+                            })}
+                        >
+                            <Receipt aria-hidden="true" />
+                            <span>Void in Counter Checkout</span>
+                        </Link>
+                    </Button>
+                )}
+            {!isVoided &&
+                permissions.voidOrReplacePayments &&
+                !payment.counterSaleId &&
+                onVoid && (
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => closeThen(onVoid)}
+                    >
+                        <Ban aria-hidden="true" />
+                        <span>Void</span>
+                    </Button>
+                )}
         </div>
     ) : null;
 

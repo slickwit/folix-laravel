@@ -4,6 +4,7 @@ namespace App\Http\Requests\Workspace;
 
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Services\PaymentVoidGuardService;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -82,6 +83,13 @@ class ReplacePaymentRequest extends FormRequest
 
                 if ($payment instanceof Payment && $payment->status !== Payment::STATUS_CONFIRMED) {
                     $validator->errors()->add('payment', 'Only confirmed payments can be replaced.');
+                }
+
+                if ($payment instanceof Payment) {
+                    $linkedMessage = app(PaymentVoidGuardService::class)->linkedCounterSaleMessage($payment);
+                    if ($linkedMessage !== null) {
+                        $validator->errors()->add('payment', $linkedMessage);
+                    }
                 }
 
                 $organization = app(WorkspaceOrganization::class)->requireModel();

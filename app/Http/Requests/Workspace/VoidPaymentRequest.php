@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Workspace;
 
 use App\Models\Payment;
+use App\Services\PaymentVoidGuardService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -49,6 +50,13 @@ class VoidPaymentRequest extends FormRequest
 
                 if ($payment instanceof Payment && $payment->status === Payment::STATUS_VOIDED) {
                     $validator->errors()->add('payment', 'This payment is already voided.');
+                }
+
+                if ($payment instanceof Payment) {
+                    $linkedMessage = app(PaymentVoidGuardService::class)->linkedCounterSaleMessage($payment);
+                    if ($linkedMessage !== null) {
+                        $validator->errors()->add('payment', $linkedMessage);
+                    }
                 }
             },
         ];

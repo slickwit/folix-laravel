@@ -61,6 +61,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/workspace/empty-state';
+import { index as checkoutIndex } from '@/actions/App/Http/Controllers/Workspace/CounterCheckoutController';
 import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
 import { PaymentDetailSheet } from '@/components/workspace/payment-detail-sheet';
 import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
@@ -1197,6 +1198,24 @@ export default function PaymentsIndex({
                                                                     Replacement
                                                                 </Badge>
                                                             )}
+                                                            {payment.counterSaleSlipNumber && (
+                                                                <Link
+                                                                    href={checkoutIndex.url(
+                                                                        {
+                                                                            query: {
+                                                                                tab: 'slips',
+                                                                                search: payment.counterSaleSlipNumber,
+                                                                            },
+                                                                        },
+                                                                    )}
+                                                                    className="inline-flex items-center rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted"
+                                                                >
+                                                                    Slip:{' '}
+                                                                    {
+                                                                        payment.counterSaleSlipNumber
+                                                                    }
+                                                                </Link>
+                                                            )}
                                                         </div>
                                                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                                                             {payment.payerType ===
@@ -1418,7 +1437,37 @@ export default function PaymentsIndex({
 
                                                                     {permissions.voidOrReplacePayments &&
                                                                         payment.status !==
-                                                                            'voided' && (
+                                                                            'voided' &&
+                                                                        (payment.counterSaleId ? (
+                                                                            <>
+                                                                                <DropdownMenuSeparator />
+                                                                                <DropdownMenuItem
+                                                                                    asChild
+                                                                                >
+                                                                                    <Link
+                                                                                        href={checkoutIndex.url(
+                                                                                            {
+                                                                                                query: {
+                                                                                                    tab: 'slips',
+                                                                                                    search:
+                                                                                                        payment.counterSaleSlipNumber ??
+                                                                                                        '',
+                                                                                                },
+                                                                                            },
+                                                                                        )}
+                                                                                    >
+                                                                                        <Receipt
+                                                                                            aria-hidden="true"
+                                                                                            className="mr-2 size-4"
+                                                                                        />
+                                                                                        Void
+                                                                                        in
+                                                                                        Counter
+                                                                                        Checkout
+                                                                                    </Link>
+                                                                                </DropdownMenuItem>
+                                                                            </>
+                                                                        ) : (
                                                                             <>
                                                                                 <DropdownMenuSeparator />
                                                                                 {payment.status ===
@@ -1454,7 +1503,7 @@ export default function PaymentsIndex({
                                                                                     Payment
                                                                                 </DropdownMenuItem>
                                                                             </>
-                                                                        )}
+                                                                        ))}
                                                                 </DropdownMenuContent>
                                                             </DropdownMenu>
                                                         </div>

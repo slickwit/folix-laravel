@@ -10,6 +10,7 @@ use App\Http\Requests\Workspace\UpdatePaymentRequest;
 use App\Http\Requests\Workspace\VoidPaymentRequest;
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\PaymentVoidGuardService;
 use App\Support\AuditLog;
 use App\Support\PaymentPresenter;
 use App\Support\TablePagination;
@@ -128,6 +129,7 @@ class PaymentController extends Controller
         $paginator = (clone $filteredQuery)
             ->with([
                 'client:id,display_name,phone,email',
+                'counterSale:id,slip_number',
                 'serviceRecord' => static fn ($q) => $q
                     ->select([
                         'id',
@@ -331,6 +333,8 @@ class PaymentController extends Controller
             abort(401);
         }
 
+        app(PaymentVoidGuardService::class)->ensureNotLinkedToCounterSale($payment);
+
         $payment->voidEntry($actor, $request->reason());
 
         AuditLog::record(
@@ -365,6 +369,8 @@ class PaymentController extends Controller
         if (! $actor instanceof User) {
             abort(401);
         }
+
+        app(PaymentVoidGuardService::class)->ensureNotLinkedToCounterSale($payment);
 
         $replacement = $payment->correct(
             $request->replacementChanges($organization),
