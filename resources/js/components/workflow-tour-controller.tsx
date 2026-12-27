@@ -56,6 +56,12 @@ export function WorkflowTourController() {
             role,
             acceptsThirdPartyPayers:
                 organization.acceptsThirdPartyPayers !== false,
+            retailInventoryActive: Boolean(
+                organization.enabledModules?.includes('retail_inventory'),
+            ),
+            counterCheckoutActive: Boolean(
+                organization.enabledModules?.includes('counter_checkout'),
+            ),
             labels,
         });
     }, [organization, tourActive, activeTourId, role, labels]);

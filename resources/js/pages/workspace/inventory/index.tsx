@@ -385,6 +385,7 @@ export default function InventoryIndex({
                         <Button
                             type="button"
                             onClick={handleOpenCreate}
+                            data-tour="inventory-add-product"
                             className="w-full cursor-pointer gap-1.5 sm:w-auto"
                         >
                             <Plus className="size-4" />
@@ -393,7 +394,10 @@ export default function InventoryIndex({
                     )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div
+                    data-tour="inventory-kpis"
+                    className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+                >
                     <Card className="border-border/80 py-0 shadow-xs">
                         <CardContent className="flex items-start justify-between gap-2 p-4">
                             <div className="min-w-0 space-y-1">
@@ -492,7 +496,10 @@ export default function InventoryIndex({
                     </Card>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div
+                    data-tour="inventory-status-tabs"
+                    className="flex flex-wrap items-center gap-1.5"
+                >
                     {STATUS_TABS.map((tab) => {
                         const isActive = filters.status === tab.key;
                         const count = kpis.counts[tab.key];
@@ -526,8 +533,14 @@ export default function InventoryIndex({
                     })}
                 </div>
 
-                <Card className="overflow-hidden border-border/80 py-0 shadow-xs">
-                    <div className="space-y-3 border-b border-border/70 px-4 py-3">
+                <Card
+                    data-tour="inventory-catalog-card"
+                    className="overflow-hidden border-border/80 py-0 shadow-xs"
+                >
+                    <div
+                        data-tour="inventory-search-bar"
+                        className="space-y-3 border-b border-border/70 px-4 py-3"
+                    >
                         <TableFilterBar
                             searchValue={search}
                             onSearchChange={setSearch}
@@ -990,7 +1003,10 @@ export default function InventoryIndex({
                                                         <p className="truncate font-medium text-foreground">
                                                             {product.name}
                                                         </p>
-                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                        <div
+                                                            data-tour="inventory-status-tabs"
+                                                            className="flex flex-wrap items-center gap-1.5"
+                                                        >
                                                             {product.category && (
                                                                 <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                                                                     {

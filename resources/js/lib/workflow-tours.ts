@@ -1,6 +1,6 @@
 import type { WorkflowTourId } from '@/stores/use-workflow-tour-store';
 
-export type WorkflowCategory = 'operations' | 'finance' | 'setup';
+export type WorkflowCategory = 'operations' | 'retail' | 'finance' | 'setup';
 export type WorkflowAudience = 'all' | 'owner';
 
 export type WorkflowLabels = {
@@ -18,6 +18,8 @@ export type WorkflowLabels = {
 export type WorkflowTourContext = {
     role: 'owner' | 'staff';
     acceptsThirdPartyPayers: boolean;
+    retailInventoryActive?: boolean;
+    counterCheckoutActive?: boolean;
     labels: WorkflowLabels;
 };
 
@@ -405,6 +407,113 @@ export function getVisibleWorkflowTours(
                 ),
             ],
         },
+        ...(ctx.retailInventoryActive
+            ? [
+                  {
+                      id: 'retail-inventory' as const,
+                      title: 'Manage Retail Inventory & Stock',
+                      description:
+                          'Add retail products with optional photos, filter low-stock items, scan barcodes, and log stock changes in an append-only ledger.',
+                      category: 'retail' as const,
+                      audience: 'all' as const,
+                      durationLabel: '~2 min',
+                      steps: [
+                          step(
+                              'inv-kpis',
+                              '/workspace/inventory',
+                              '[data-tour="inventory-kpis"]',
+                              'Track Stock Health at a Glance',
+                              'Monitor Active Products, Low Stock, Out of Stock, and total Retail Stock Value (with owner-only cost valuation). Click Low Stock or Out of Stock cards to filter instantly.',
+                          ),
+                          ...(isOwner
+                              ? [
+                                    step(
+                                        'inv-add-product',
+                                        '/workspace/inventory',
+                                        '[data-tour="inventory-add-product"]',
+                                        'Add Products & Optional Photos',
+                                        'Click Add Product to define SKU, barcode, retail/cost pricing, reorder threshold, and an optional product photo shown across Inventory and Counter Checkout.',
+                                    ),
+                                ]
+                              : []),
+                          step(
+                              'inv-status-tabs',
+                              '/workspace/inventory',
+                              '[data-tour="inventory-status-tabs"]',
+                              'Filter by Stock Status',
+                              'Switch between All, Low Stock, Out of Stock, Untracked, and Inactive items with live counts.',
+                          ),
+                          step(
+                              'inv-search-bar',
+                              '/workspace/inventory',
+                              '[data-tour="inventory-search-bar"]',
+                              'Search or Scan Barcodes',
+                              'Search by product name or SKU, filter by category, or scan directly with a plug-and-play USB barcode scanner.',
+                          ),
+                          step(
+                              'inv-catalog-card',
+                              '/workspace/inventory',
+                              '[data-tour="inventory-catalog-card"]',
+                              'Append-Only Stock Ledger & History',
+                              'Stock quantities are never overwritten silently. Click any product row to inspect its history drawer and record Stock In, Adjustment, or Damage / Shrinkage movements with a reason.',
+                          ),
+                      ],
+                  },
+              ]
+            : []),
+        ...(ctx.counterCheckoutActive
+            ? [
+                  {
+                      id: 'counter-checkout' as const,
+                      title: 'Run Counter Checkout & Order Slips',
+                      description: `Ring up retail products and unpaid ${ctx.labels.serviceRecords.toLowerCase()} in one cart with split payments and light-mode supplementary order slips.`,
+                      category: 'retail' as const,
+                      audience: 'all' as const,
+                      durationLabel: '~2 min',
+                      steps: [
+                          step(
+                              'checkout-scan-bar',
+                              '/workspace/checkout',
+                              '[data-tour="checkout-scan-bar"]',
+                              'Scan Barcodes or Add Custom Items',
+                              'Search by name/SKU, scan a barcode and press Enter to add straight to the cart, or click Custom Item for one-off counter charges.',
+                          ),
+                          step(
+                              'checkout-client-picker',
+                              '/workspace/checkout',
+                              '[data-tour="checkout-client-picker"]',
+                              `Attach a ${ctx.labels.client} & Unpaid ${ctx.labels.serviceRecords}`,
+                              `Keep Walk-In Customer for quick retail sales, or attach a ${clientLower} to pull in unpaid ${ctx.labels.serviceRecords.toLowerCase()} and settle them alongside retail products without double-discounting.`,
+                          ),
+                          step(
+                              'checkout-cart-totals',
+                              '/workspace/checkout',
+                              '[data-tour="checkout-cart-totals"]',
+                              'Review Cart, Discounts & Grand Total',
+                              'Eligible retail discounts (including PH SC/PWD & 12% VAT exemption when VAT-registered) apply strictly to retail items while pre-discounted services keep their original net balance.',
+                          ),
+                          step(
+                              'checkout-split-payments',
+                              '/workspace/checkout',
+                              '[data-tour="checkout-split-payments"]',
+                              'Collect Single or Split Payments',
+                              `Accept Cash (with automatic change calculation), GCash, Card, Bank Transfer${ctx.acceptsThirdPartyPayers ? ', or HMO / Payer' : ''}. Use Split Payment to divide one checkout across multiple tenders.`,
+                          ),
+                          step(
+                              'checkout-mode-tabs',
+                              '/workspace/checkout',
+                              '[data-tour="checkout-mode-tabs"]',
+                              isOwner
+                                  ? 'Reprint or Void Recent Order Slips'
+                                  : 'Reprint Recent Order Slips',
+                              isOwner
+                                  ? 'Switch to Recent Slips to reprint A5, Thermal 80mm, or 58mm supplementary Order Slips (bearing the BIR EOPT notice: "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX."). Owners can also void slips here to restock items and reverse linked payments cleanly.'
+                                  : 'Switch to Recent Slips to view or reprint A5, Thermal 80mm, or 58mm supplementary Order Slips (bearing the BIR EOPT notice: "THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX."). Ask an Owner if a completed slip needs to be voided.',
+                          ),
+                      ],
+                  },
+              ]
+            : []),
     ];
 
     return allTours.filter(

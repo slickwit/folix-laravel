@@ -856,6 +856,7 @@ export default function CounterCheckoutIndex({
                     <div
                         role="tablist"
                         aria-label="Checkout mode"
+                        data-tour="checkout-mode-tabs"
                         className="inline-flex w-full shrink-0 rounded-lg border border-border bg-muted/40 p-1 sm:w-auto"
                     >
                         <button
@@ -903,7 +904,10 @@ export default function CounterCheckoutIndex({
                     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
                         {/* Left: Fast Catalog & Barcode Scanner */}
                         <div className="min-w-0 space-y-3 lg:col-span-7">
-                            <Card className="border-border/80 py-0 shadow-xs">
+                            <Card
+                                data-tour="checkout-scan-bar"
+                                className="border-border/80 py-0 shadow-xs"
+                            >
                                 <CardContent className="space-y-3 p-3.5">
                                     <form
                                         onSubmit={handleScanSubmit}
@@ -1212,7 +1216,10 @@ export default function CounterCheckoutIndex({
                             <Card className="overflow-hidden border-border/80 py-0 shadow-xs">
                                 <CardContent className="space-y-4 p-4">
                                     {/* Client Attachment */}
-                                    <div className="space-y-2">
+                                    <div
+                                        data-tour="checkout-client-picker"
+                                        className="space-y-2"
+                                    >
                                         <div className="flex items-center justify-between gap-2">
                                             <Label className="text-xs font-medium text-muted-foreground">
                                                 {clientLabel}
@@ -1697,7 +1704,10 @@ export default function CounterCheckoutIndex({
                                     )}
 
                                     {/* Live Totals */}
-                                    <div className="space-y-1 rounded-lg border border-border/80 bg-muted/30 p-3 text-xs tabular-nums">
+                                    <div
+                                        data-tour="checkout-cart-totals"
+                                        className="space-y-1 rounded-lg border border-border/80 bg-muted/30 p-3 text-xs tabular-nums"
+                                    >
                                         {retailGrossCentavos > 0 && (
                                             <div className="flex justify-between text-muted-foreground">
                                                 <span>Retail Subtotal</span>
@@ -1761,7 +1771,10 @@ export default function CounterCheckoutIndex({
                                     </div>
 
                                     {/* Split Payments */}
-                                    <div className="space-y-2 border-t border-border/70 pt-3">
+                                    <div
+                                        data-tour="checkout-split-payments"
+                                        className="space-y-2 border-t border-border/70 pt-3"
+                                    >
                                         <div className="flex items-center justify-between">
                                             <span className="text-xs font-semibold text-foreground">
                                                 Payments

@@ -10,7 +10,9 @@ export type WorkflowTourId =
     | 'service-catalog'
     | 'daily-monthly-closeout'
     | 'clinic-setup-team'
-    | 'reminders-retention';
+    | 'reminders-retention'
+    | 'retail-inventory'
+    | 'counter-checkout';
 
 export type WorkflowTourState = {
     checklistDismissed: boolean;

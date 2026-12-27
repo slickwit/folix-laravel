@@ -5,10 +5,12 @@ import {
     Clock,
     Compass,
     Layers,
+    Package,
     Play,
     QrCode,
     RotateCcw,
     Settings2,
+    ShoppingBag,
     Tags,
     UserCheck,
     Wallet,
@@ -47,6 +49,10 @@ type Readiness = {
     has_custom_qr_cards: boolean;
     has_follow_ups: boolean;
     accepts_third_party_payers: boolean;
+    retail_inventory_active: boolean;
+    counter_checkout_active: boolean;
+    has_products: boolean;
+    has_counter_sales: boolean;
     user_role: 'owner' | 'staff';
 };
 
@@ -62,6 +68,8 @@ const TOUR_ICONS: Record<WorkflowTourId, typeof Compass> = {
     'daily-monthly-closeout': Clock,
     'clinic-setup-team': Settings2,
     'reminders-retention': Bell,
+    'retail-inventory': Package,
+    'counter-checkout': ShoppingBag,
 };
 
 function hasEmptyDataForTour(
@@ -84,6 +92,10 @@ function hasEmptyDataForTour(
             return !readiness.has_catalog_items;
         case 'daily-monthly-closeout':
             return !readiness.has_follow_ups || !readiness.has_payments;
+        case 'retail-inventory':
+            return !readiness.has_products;
+        case 'counter-checkout':
+            return !readiness.has_products && !readiness.has_counter_sales;
         default:
             return false;
     }
@@ -118,11 +130,22 @@ export default function WorkflowsHub({ readiness }: WorkflowsHubProps) {
             getVisibleWorkflowTours({
                 role: readiness.user_role,
                 acceptsThirdPartyPayers: readiness.accepts_third_party_payers,
+                retailInventoryActive: readiness.retail_inventory_active,
+                counterCheckoutActive: readiness.counter_checkout_active,
                 labels,
             }),
-        [readiness.user_role, readiness.accepts_third_party_payers, labels],
+        [
+            readiness.user_role,
+            readiness.accepts_third_party_payers,
+            readiness.retail_inventory_active,
+            readiness.counter_checkout_active,
+            labels,
+        ],
     );
 
+    const hasRetailTours = visibleTours.some(
+        (tour) => tour.category === 'retail',
+    );
     const hasSetupTours = visibleTours.some(
         (tour) => tour.category === 'setup',
     );
@@ -217,6 +240,11 @@ export default function WorkflowsHub({ readiness }: WorkflowsHubProps) {
                         <TabsTrigger value="operations" className="shrink-0">
                             Operations
                         </TabsTrigger>
+                        {hasRetailTours && (
+                            <TabsTrigger value="retail" className="shrink-0">
+                                Retail
+                            </TabsTrigger>
+                        )}
                         <TabsTrigger value="finance" className="shrink-0">
                             Finance
                         </TabsTrigger>
