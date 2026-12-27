@@ -17,6 +17,8 @@ export type CheckoutProductOption = {
     stockOnHand: number;
     lowStockThreshold: number;
     stockStatus: InventoryStockStatus;
+    imageUrl?: string | null;
+    imageThumbUrl?: string | null;
 };
 
 export type CheckoutUnpaidServiceRecord = {

@@ -1,5 +1,11 @@
-import { Loader2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import {
+    type ChangeEvent,
+    type FormEvent,
+    useEffect,
+    useRef,
+    useState,
+} from 'react';
 import { toast } from 'sonner';
 import {
     store as storeProduct,
@@ -23,7 +29,7 @@ import {
     formatCentavosInput,
     type InventoryProductItem,
 } from '@/components/workspace/inventory-types';
-import { patchJson, postJson } from '@/lib/csrf-fetch';
+import { postFormData } from '@/lib/csrf-fetch';
 
 type ProductFormDialogProps = {
     open: boolean;
@@ -98,14 +104,73 @@ export function ProductFormDialog({
     const [errors, setErrors] = useState<Record<string, string[]>>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [imageFile, setImageFile] = useState<File | null>(null);
+    const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+    const [removeImage, setRemoveImage] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
 
     useEffect(() => {
         if (open) {
             setFields(buildInitialFields(product));
             setErrors({});
             setFormError(null);
+            setImageFile(null);
+            setRemoveImage(false);
+            setImagePreviewUrl((prev) => {
+                if (prev) {
+                    URL.revokeObjectURL(prev);
+                }
+                return null;
+            });
+            if (fileInputRef.current) {
+                fileInputRef.current.value = '';
+            }
         }
     }, [open, product]);
+
+    useEffect(() => {
+        return () => {
+            if (imagePreviewUrl) {
+                URL.revokeObjectURL(imagePreviewUrl);
+            }
+        };
+    }, [imagePreviewUrl]);
+
+    const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0] ?? null;
+        if (!file) {
+            return;
+        }
+        if (imagePreviewUrl) {
+            URL.revokeObjectURL(imagePreviewUrl);
+        }
+        setImageFile(file);
+        setRemoveImage(false);
+        setImagePreviewUrl(URL.createObjectURL(file));
+        setErrors((prev) => {
+            const next = { ...prev };
+            delete next.image;
+            return next;
+        });
+    };
+
+    const handleRemoveImage = () => {
+        if (imagePreviewUrl) {
+            URL.revokeObjectURL(imagePreviewUrl);
+        }
+        setImageFile(null);
+        setImagePreviewUrl(null);
+        setRemoveImage(true);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
+
+    const displayedImageUrl =
+        imagePreviewUrl ??
+        (!removeImage
+            ? (product?.imageThumbUrl ?? product?.imageUrl ?? null)
+            : null);
 
     const firstError = (key: string): string | null => errors[key]?.[0] ?? null;
 
@@ -115,42 +180,52 @@ export function ProductFormDialog({
         setErrors({});
         setFormError(null);
 
-        const payload: Record<string, unknown> = {
-            name: fields.name.trim(),
-            category: fields.category.trim() || null,
-            sku: fields.sku.trim() || null,
-            barcode: fields.barcode.trim() || null,
-            selling_price: fields.selling_price.trim(),
-            cost_price:
-                fields.cost_price.trim() === ''
-                    ? null
-                    : fields.cost_price.trim(),
-            unit: fields.unit.trim() || 'pcs',
-            low_stock_threshold:
-                fields.low_stock_threshold.trim() === ''
-                    ? 5
-                    : Number.parseInt(fields.low_stock_threshold, 10),
-            track_inventory: fields.track_inventory,
-            is_active: fields.is_active,
-            notes: fields.notes.trim() || null,
-        };
+        const formData = new FormData();
+        if (isEditing) {
+            formData.append('_method', 'PATCH');
+        }
+        formData.append('name', fields.name.trim());
+        formData.append('category', fields.category.trim());
+        formData.append('sku', fields.sku.trim());
+        formData.append('barcode', fields.barcode.trim());
+        formData.append('selling_price', fields.selling_price.trim());
+        if (fields.cost_price.trim() !== '') {
+            formData.append('cost_price', fields.cost_price.trim());
+        }
+        formData.append('unit', fields.unit.trim() || 'pcs');
+        formData.append(
+            'low_stock_threshold',
+            fields.low_stock_threshold.trim() === ''
+                ? '5'
+                : String(Number.parseInt(fields.low_stock_threshold, 10)),
+        );
+        formData.append('track_inventory', fields.track_inventory ? '1' : '0');
+        formData.append('is_active', fields.is_active ? '1' : '0');
+        formData.append('notes', fields.notes.trim());
 
         if (!isEditing && fields.track_inventory) {
-            payload.opening_stock =
+            formData.append(
+                'opening_stock',
                 fields.opening_stock.trim() === ''
-                    ? 0
-                    : Number.parseInt(fields.opening_stock, 10);
+                    ? '0'
+                    : String(Number.parseInt(fields.opening_stock, 10)),
+            );
         }
 
-        const result = isEditing
-            ? await patchJson<{
-                  product: InventoryProductItem;
-                  message?: string;
-              }>(updateProduct.url(product.id), payload)
-            : await postJson<{
-                  product: InventoryProductItem;
-                  message?: string;
-              }>(storeProduct.url(), payload);
+        if (imageFile) {
+            formData.append('image', imageFile);
+        } else if (removeImage && isEditing) {
+            formData.append('remove_image', '1');
+        }
+
+        const targetUrl = isEditing
+            ? updateProduct.url(product.id)
+            : storeProduct.url();
+
+        const result = await postFormData<{
+            product: InventoryProductItem;
+            message?: string;
+        }>(targetUrl, formData);
 
         setSubmitting(false);
 
@@ -200,6 +275,69 @@ export function ProductFormDialog({
                                 <AlertDescription>{formError}</AlertDescription>
                             </Alert>
                         )}
+
+                        <div className="flex flex-wrap items-center gap-3.5 rounded-lg border border-border/80 bg-muted/20 p-3">
+                            <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/80 bg-card">
+                                {displayedImageUrl ? (
+                                    <img
+                                        src={displayedImageUrl}
+                                        alt="Product preview"
+                                        className="size-full object-cover"
+                                    />
+                                ) : (
+                                    <ImagePlus className="size-5 text-muted-foreground" />
+                                )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onChange={handleImageChange}
+                                        className="sr-only"
+                                        aria-label="Upload product photo"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="xs"
+                                        onClick={() =>
+                                            fileInputRef.current?.click()
+                                        }
+                                        className="cursor-pointer gap-1.5"
+                                    >
+                                        <ImagePlus className="size-3.5" />
+                                        <span>
+                                            {displayedImageUrl
+                                                ? 'Change Photo'
+                                                : 'Upload Photo'}
+                                        </span>
+                                    </Button>
+                                    {displayedImageUrl && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="xs"
+                                            onClick={handleRemoveImage}
+                                            className="cursor-pointer gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                        >
+                                            <Trash2 className="size-3.5" />
+                                            <span>Remove</span>
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-muted-foreground">
+                                    Optional · JPG, PNG, or WebP up to 5MB.
+                                </p>
+                                {firstError('image') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('image')}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="min-w-0 space-y-1.5 sm:col-span-2">

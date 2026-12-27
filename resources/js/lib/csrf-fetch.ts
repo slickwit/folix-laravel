@@ -94,3 +94,44 @@ export function deleteJson<T = Record<string, unknown>>(
 ): Promise<PostJsonResult<T>> {
     return requestJson<T>('DELETE', url);
 }
+
+export async function postFormData<T = Record<string, unknown>>(
+    url: string,
+    formData: FormData,
+): Promise<PostJsonResult<T>> {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            ...readCsrfHeader(),
+        },
+        credentials: 'same-origin',
+        body: formData,
+    });
+
+    let parsed: Record<string, unknown> | null;
+    try {
+        parsed = (await response.json()) as Record<string, unknown>;
+    } catch {
+        parsed = null;
+    }
+
+    const message =
+        parsed && typeof parsed.message === 'string' ? parsed.message : null;
+    const errors =
+        parsed &&
+        parsed.errors &&
+        typeof parsed.errors === 'object' &&
+        !Array.isArray(parsed.errors)
+            ? (parsed.errors as Record<string, string[]>)
+            : {};
+
+    return {
+        ok: response.ok,
+        status: response.status,
+        data: response.ok ? (parsed as T) : null,
+        message,
+        errors,
+    };
+}

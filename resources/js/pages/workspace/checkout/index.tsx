@@ -1126,15 +1126,37 @@ export default function CounterCheckoutIndex({
                                                 )}
                                             >
                                                 <div className="flex items-start justify-between gap-2">
-                                                    <div className="min-w-0 space-y-0.5">
-                                                        <p className="truncate text-sm font-medium text-foreground">
-                                                            {product.name}
-                                                        </p>
-                                                        {product.sku && (
-                                                            <p className="truncate font-mono text-[11px] text-muted-foreground">
-                                                                {product.sku}
+                                                    <div className="flex min-w-0 items-center gap-2.5">
+                                                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/40">
+                                                            {product.imageThumbUrl ||
+                                                            product.imageUrl ? (
+                                                                <img
+                                                                    src={
+                                                                        (product.imageThumbUrl ||
+                                                                            product.imageUrl)!
+                                                                    }
+                                                                    alt={
+                                                                        product.name
+                                                                    }
+                                                                    loading="lazy"
+                                                                    className="size-full object-cover"
+                                                                />
+                                                            ) : (
+                                                                <Package className="size-4 text-muted-foreground/70" />
+                                                            )}
+                                                        </div>
+                                                        <div className="min-w-0 space-y-0.5">
+                                                            <p className="truncate text-sm font-medium text-foreground">
+                                                                {product.name}
                                                             </p>
-                                                        )}
+                                                            {product.sku && (
+                                                                <p className="truncate font-mono text-[11px] text-muted-foreground">
+                                                                    {
+                                                                        product.sku
+                                                                    }
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                     {inCart > 0 && (
                                                         <span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums">

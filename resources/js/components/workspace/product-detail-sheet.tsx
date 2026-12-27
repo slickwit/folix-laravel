@@ -2,6 +2,7 @@ import {
     AlertCircle,
     Check,
     Copy,
+    ExternalLink,
     History,
     PackagePlus,
     Pencil,
@@ -200,6 +201,36 @@ export function ProductDetailSheet({
 
                     {product && (
                         <div className="space-y-5">
+                            {product.imageUrl && (
+                                <div className="group relative overflow-hidden rounded-xl border border-border/80 bg-muted/30">
+                                    <img
+                                        src={product.imageUrl}
+                                        alt={product.name}
+                                        className="aspect-[16/10] w-full object-cover"
+                                    />
+                                    {statusMeta && (
+                                        <Badge
+                                            variant="outline"
+                                            className={cn(
+                                                'absolute top-2.5 left-2.5 rounded-full bg-card/90 text-[11px] font-medium shadow-xs backdrop-blur-sm',
+                                                statusMeta.className,
+                                            )}
+                                        >
+                                            {statusMeta.label}
+                                        </Badge>
+                                    )}
+                                    <a
+                                        href={product.imageUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        aria-label="Open full product image"
+                                        className="absolute right-2.5 bottom-2.5 inline-flex size-8 items-center justify-center rounded-lg border border-border/70 bg-card/90 text-foreground shadow-xs backdrop-blur-sm transition-colors hover:bg-card"
+                                    >
+                                        <ExternalLink className="size-3.5" />
+                                    </a>
+                                </div>
+                            )}
+
                             {(product.sku || product.barcode) && (
                                 <div className="flex flex-wrap gap-2">
                                     {product.sku && (

@@ -30,6 +30,8 @@ export type InventoryProductItem = {
     stockStatus: InventoryStockStatus;
     isActive: boolean;
     notes: string | null;
+    imageUrl?: string | null;
+    imageThumbUrl?: string | null;
     updatedAt: string | null;
 };
 

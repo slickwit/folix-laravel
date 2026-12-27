@@ -102,6 +102,54 @@ const STATUS_TABS: Array<{ key: InventoryStatusFilter; label: string }> = [
     { key: 'inactive', label: 'Inactive' },
 ];
 
+function computeStockBar(product: InventoryProductItem): {
+    percent: number;
+    trackClass: string;
+    fillClass: string;
+    caption: string;
+} {
+    if (product.stockStatus === 'out_of_stock') {
+        return {
+            percent: 0,
+            trackClass: 'bg-rose-500/20',
+            fillClass: 'bg-rose-500',
+            caption:
+                product.stockOnHand < 0
+                    ? `${product.stockOnHand} ${product.unit} (negative)`
+                    : 'Out of stock',
+        };
+    }
+
+    if (product.stockStatus === 'low_stock') {
+        const threshold = Math.max(product.lowStockThreshold, 1);
+        const percent = Math.max(
+            14,
+            Math.min(
+                45,
+                Math.round((product.stockOnHand / (threshold * 2)) * 100),
+            ),
+        );
+        return {
+            percent,
+            trackClass: 'bg-amber-500/20',
+            fillClass: 'bg-amber-500',
+            caption: `${product.stockOnHand} ${product.unit} low stock`,
+        };
+    }
+
+    const base = Math.max(product.lowStockThreshold * 4, 10);
+    const percent = Math.max(
+        58,
+        Math.min(100, Math.round((product.stockOnHand / base) * 100)),
+    );
+    return {
+        percent,
+        trackClass: 'bg-emerald-500/20',
+        fillClass: 'bg-emerald-500',
+        caption: `${product.stockOnHand} ${product.unit} in stock`,
+    };
+}
+
 export default function InventoryIndex({
     filters,
     kpis,
@@ -621,48 +669,72 @@ export default function InventoryIndex({
                                                     <td
                                                         className={cn(
                                                             cellPad,
-                                                            'min-w-[220px]',
+                                                            'min-w-[240px]',
                                                         )}
                                                     >
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            <span className="font-medium text-foreground">
-                                                                {product.name}
-                                                            </span>
-                                                            {product.category && (
-                                                                <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                                                    {
-                                                                        product.category
-                                                                    }
-                                                                </span>
-                                                            )}
-                                                            {!product.isActive && (
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="rounded-full text-[10px]"
-                                                                >
-                                                                    Inactive
-                                                                </Badge>
-                                                            )}
-                                                        </div>
-                                                        {(product.sku ||
-                                                            product.barcode) && (
-                                                            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                                                                {[
-                                                                    product.sku
-                                                                        ? `SKU: ${product.sku}`
-                                                                        : null,
-                                                                    product.barcode
-                                                                        ? `Barcode: ${product.barcode}`
-                                                                        : null,
-                                                                ]
-                                                                    .filter(
-                                                                        Boolean,
-                                                                    )
-                                                                    .join(
-                                                                        ' · ',
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/40">
+                                                                {product.imageThumbUrl ||
+                                                                product.imageUrl ? (
+                                                                    <img
+                                                                        src={
+                                                                            (product.imageThumbUrl ||
+                                                                                product.imageUrl)!
+                                                                        }
+                                                                        alt={
+                                                                            product.name
+                                                                        }
+                                                                        loading="lazy"
+                                                                        className="size-full object-cover"
+                                                                    />
+                                                                ) : (
+                                                                    <Package className="size-4 text-muted-foreground/70" />
+                                                                )}
+                                                            </div>
+                                                            <div className="min-w-0">
+                                                                <div className="flex flex-wrap items-center gap-2">
+                                                                    <span className="font-medium text-foreground">
+                                                                        {
+                                                                            product.name
+                                                                        }
+                                                                    </span>
+                                                                    {product.category && (
+                                                                        <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                                            {
+                                                                                product.category
+                                                                            }
+                                                                        </span>
                                                                     )}
-                                                            </p>
-                                                        )}
+                                                                    {!product.isActive && (
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className="rounded-full text-[10px]"
+                                                                        >
+                                                                            Inactive
+                                                                        </Badge>
+                                                                    )}
+                                                                </div>
+                                                                {(product.sku ||
+                                                                    product.barcode) && (
+                                                                    <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                                                                        {[
+                                                                            product.sku
+                                                                                ? `SKU: ${product.sku}`
+                                                                                : null,
+                                                                            product.barcode
+                                                                                ? `Barcode: ${product.barcode}`
+                                                                                : null,
+                                                                        ]
+                                                                            .filter(
+                                                                                Boolean,
+                                                                            )
+                                                                            .join(
+                                                                                ' · ',
+                                                                            )}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
                                                     </td>
                                                     <td
                                                         className={cn(
@@ -670,7 +742,39 @@ export default function InventoryIndex({
                                                             'whitespace-nowrap',
                                                         )}
                                                     >
-                                                        <div className="flex items-center gap-2">
+                                                        {product.trackInventory ? (
+                                                            (() => {
+                                                                const bar =
+                                                                    computeStockBar(
+                                                                        product,
+                                                                    );
+                                                                return (
+                                                                    <div className="space-y-1.5">
+                                                                        <div
+                                                                            className={cn(
+                                                                                'h-1.5 w-20 overflow-hidden rounded-full',
+                                                                                bar.trackClass,
+                                                                            )}
+                                                                        >
+                                                                            <div
+                                                                                className={cn(
+                                                                                    'h-full rounded-full transition-all',
+                                                                                    bar.fillClass,
+                                                                                )}
+                                                                                style={{
+                                                                                    width: `${bar.percent}%`,
+                                                                                }}
+                                                                            />
+                                                                        </div>
+                                                                        <p className="text-xs font-medium text-foreground tabular-nums">
+                                                                            {
+                                                                                bar.caption
+                                                                            }
+                                                                        </p>
+                                                                    </div>
+                                                                );
+                                                            })()
+                                                        ) : (
                                                             <Badge
                                                                 variant="outline"
                                                                 className={cn(
@@ -682,19 +786,7 @@ export default function InventoryIndex({
                                                                     statusMeta.label
                                                                 }
                                                             </Badge>
-                                                            {product.trackInventory && (
-                                                                <span className="font-medium text-foreground tabular-nums">
-                                                                    {
-                                                                        product.stockOnHand
-                                                                    }{' '}
-                                                                    <span className="text-xs font-normal text-muted-foreground">
-                                                                        {
-                                                                            product.unit
-                                                                        }
-                                                                    </span>
-                                                                </span>
-                                                            )}
-                                                        </div>
+                                                        )}
                                                     </td>
                                                     <td
                                                         className={cn(
@@ -874,28 +966,50 @@ export default function InventoryIndex({
                                             }}
                                             className="cursor-pointer space-y-2.5 p-4 transition-colors hover:bg-muted/35"
                                         >
-                                            <div className="flex items-start justify-between gap-2">
-                                                <div className="min-w-0 space-y-1">
-                                                    <p className="truncate font-medium text-foreground">
-                                                        {product.name}
-                                                    </p>
-                                                    <div className="flex flex-wrap items-center gap-1.5">
-                                                        {product.category && (
-                                                            <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                                                                {
-                                                                    product.category
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="flex min-w-0 items-start gap-3">
+                                                    <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/40">
+                                                        {product.imageThumbUrl ||
+                                                        product.imageUrl ? (
+                                                            <img
+                                                                src={
+                                                                    (product.imageThumbUrl ||
+                                                                        product.imageUrl)!
                                                                 }
-                                                            </span>
+                                                                alt={
+                                                                    product.name
+                                                                }
+                                                                loading="lazy"
+                                                                className="size-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Package className="size-4 text-muted-foreground/70" />
                                                         )}
-                                                        <Badge
-                                                            variant="outline"
-                                                            className={cn(
-                                                                'rounded-full text-[10px] font-medium',
-                                                                statusMeta.className,
+                                                    </div>
+                                                    <div className="min-w-0 space-y-1">
+                                                        <p className="truncate font-medium text-foreground">
+                                                            {product.name}
+                                                        </p>
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            {product.category && (
+                                                                <span className="rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                                                    {
+                                                                        product.category
+                                                                    }
+                                                                </span>
                                                             )}
-                                                        >
-                                                            {statusMeta.label}
-                                                        </Badge>
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={cn(
+                                                                    'rounded-full text-[10px] font-medium',
+                                                                    statusMeta.className,
+                                                                )}
+                                                            >
+                                                                {
+                                                                    statusMeta.label
+                                                                }
+                                                            </Badge>
+                                                        </div>
                                                     </div>
                                                 </div>
                                                 <div className="shrink-0 text-right tabular-nums">
