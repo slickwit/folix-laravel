@@ -16,6 +16,7 @@ use App\Http\Controllers\Workspace\ClientController;
 use App\Http\Controllers\Workspace\ClientImportController;
 use App\Http\Controllers\Workspace\ClientPrintController;
 use App\Http\Controllers\Workspace\ClientServiceRecordController;
+use App\Http\Controllers\Workspace\CounterCheckoutController;
 use App\Http\Controllers\Workspace\DashboardController;
 use App\Http\Controllers\Workspace\FollowUpController;
 use App\Http\Controllers\Workspace\HelpController;
@@ -251,6 +252,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                     Route::patch('{product}', [InventoryController::class, 'update'])->name('update');
                     Route::delete('{product}', [InventoryController::class, 'destroy'])->name('destroy');
                     Route::post('{product}/movements', [InventoryController::class, 'recordMovement'])->name('movements.store');
+                });
+
+            Route::middleware('module:counter_checkout')
+                ->prefix('checkout')
+                ->name('checkout.')
+                ->group(function () {
+                    Route::get('/', [CounterCheckoutController::class, 'index'])->name('index');
+                    Route::get('clients', [CounterCheckoutController::class, 'clients'])->name('clients');
+                    Route::post('/', [CounterCheckoutController::class, 'store'])->name('store');
+                    Route::post('{counterSale}/void', [CounterCheckoutController::class, 'void'])->name('void');
+                    Route::get('{counterSale}/slip', [CounterCheckoutController::class, 'slip'])->name('slip');
                 });
 
             Route::get('qr-studio', [QrCardController::class, 'index'])->name('qr-studio.index');

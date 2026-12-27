@@ -13,6 +13,7 @@ import {
     LayoutGrid,
     Package,
     QrCode,
+    ShoppingBag,
     Tags,
     Users,
     Wallet,
@@ -21,6 +22,7 @@ import { AdminSidebar } from '@/components/admin-sidebar';
 import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
+import { index as checkoutIndex } from '@/actions/App/Http/Controllers/Workspace/CounterCheckoutController';
 import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
@@ -142,6 +144,19 @@ export function AppSidebar() {
                                         title: 'Inventory',
                                         href: inventoryIndex(),
                                         icon: Package,
+                                    },
+                                ]
+                              : []),
+                          ...(organization.enabledModules?.includes(
+                              'counter_checkout',
+                          ) &&
+                          (permissions.createPayments ||
+                              permissions.manageServiceCatalog)
+                              ? [
+                                    {
+                                        title: 'Counter Checkout',
+                                        href: checkoutIndex(),
+                                        icon: ShoppingBag,
                                     },
                                 ]
                               : []),
