@@ -83,6 +83,10 @@ type DocumentationPayload = {
     organization_name: string;
     timezone: string;
     accepts_third_party_payers: boolean;
+    retail_inventory_active?: boolean;
+    counter_checkout_active?: boolean;
+    eopt_notice?: string;
+    eopt_summary?: string;
     labels: Record<string, string>;
     workflow: WorkflowStep[];
     status_groups: StatusGroup[];
@@ -248,8 +252,9 @@ export default function HelpIndex({
                                     </CardTitle>
                                     <CardDescription className="text-xs">
                                         Front-desk quick reference: daily
-                                        workflow, status glossary, staff pages,
-                                        and troubleshooting FAQ.
+                                        workflow, Quick-View Drawers, status
+                                        glossary, BIR EOPT slip notice, active
+                                        modules, and troubleshooting FAQ.
                                     </CardDescription>
                                 </div>
                                 <Button
@@ -284,8 +289,9 @@ export default function HelpIndex({
                                         </CardTitle>
                                         <CardDescription className="text-xs">
                                             Complete manual including Owner
-                                            Playbook, permissions matrix,
-                                            settings, reports, and full FAQ.
+                                            Playbook, Modules &amp; Add-Ons,
+                                            permissions matrix, reports, BIR
+                                            EOPT guidance, and full FAQ.
                                         </CardDescription>
                                     </div>
                                     <Button

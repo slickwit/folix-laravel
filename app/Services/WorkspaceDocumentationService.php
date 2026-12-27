@@ -12,7 +12,11 @@ final class WorkspaceDocumentationService
 {
     public const DOCS_VERSION = 'v5.0.0';
 
-    public const LAST_UPDATED = 'December 26, 2026';
+    public const LAST_UPDATED = 'December 27, 2026';
+
+    public function __construct(
+        private readonly ModuleAccessService $modules,
+    ) {}
 
     /**
      * Build the full structured documentation payload tailored to an organization's preset and settings.
@@ -23,6 +27,8 @@ final class WorkspaceDocumentationService
     {
         $labels = WorkspaceOrganization::labelsFor($organization);
         $acceptsPayers = (bool) $organization->accepts_third_party_payers;
+        $retailInventoryActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY);
+        $counterCheckoutActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT);
         $client = $labels['client'];
         $clients = $labels['clients'];
         $clientLower = strtolower($client);
@@ -36,12 +42,12 @@ final class WorkspaceDocumentationService
         $providerLower = strtolower($provider);
         $orgLabel = $labels['organization'];
 
-        $workflow = $this->workflowSteps($client, $clientLower, $record, $recordLower, $receivables, $providerLower, $acceptsPayers);
-        $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers);
-        $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $forOwner);
-        $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers);
-        $faqs = $this->faqs($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $forOwner);
-        $checklists = $this->checklists($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers);
+        $workflow = $this->workflowSteps($client, $clientLower, $record, $records, $recordLower, $receivables, $providerLower, $acceptsPayers, $counterCheckoutActive);
+        $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
+        $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $forOwner);
+        $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
+        $faqs = $this->faqs($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $forOwner);
+        $checklists = $this->checklists($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
 
         return [
             'docs_version' => self::DOCS_VERSION,
@@ -49,6 +55,10 @@ final class WorkspaceDocumentationService
             'organization_name' => $organization->name,
             'timezone' => $organization->timezone ?: 'Asia/Manila',
             'accepts_third_party_payers' => $acceptsPayers,
+            'retail_inventory_active' => $retailInventoryActive,
+            'counter_checkout_active' => $counterCheckoutActive,
+            'eopt_notice' => CounterCheckoutService::EOPT_NOTICE,
+            'eopt_summary' => CounterCheckoutService::EOPT_SUB_NOTICE,
             'labels' => $labels,
             'workflow' => $workflow,
             'status_groups' => $statusGroups,
@@ -67,17 +77,24 @@ final class WorkspaceDocumentationService
         string $client,
         string $clientLower,
         string $record,
+        string $records,
         string $recordLower,
         string $receivables,
         string $providerLower,
         bool $acceptsPayers,
+        bool $counterCheckoutActive,
     ): array {
         $paymentActions = [
+            'Open the '.$clientLower.'\'s Quick-View Drawer and click + Collect Payment in place (no page redirect), or use Finance → Payment Ledger.',
             'Choose the payment method (Cash, GCash, Card, Bank Transfer'
                 .($acceptsPayers ? ', or HMO / Third-Party).' : ').'),
             'When linked to a '.$recordLower.', Folix automatically pre-fills the remaining balance if the Amount field is blank.',
             'For partial or installment payments, enter the amount received today; the remaining Balance Due updates automatically on the '.$clientLower.' profile.',
         ];
+
+        if ($counterCheckoutActive) {
+            $paymentActions[] = 'When checking out retail products alongside an unpaid '.$recordLower.', use Operations → Counter Checkout to ring everything in one cart with split payments (Cash + GCash/Card) and automatic balance settlement.';
+        }
 
         if ($acceptsPayers) {
             $paymentActions[] = 'For HMO / third-party claims, save the payment as Pending with the payer name and approval/LOA reference. It automatically appears in '.$receivables.' for later batch confirmation.';
@@ -124,11 +141,11 @@ final class WorkspaceDocumentationService
             [
                 'step' => 4,
                 'title' => "Log the {$record}",
-                'page' => "Operations → {$client}s → {$client} Profile",
+                'page' => "Operations → {$records} / {$client} Quick-View Drawer",
                 'audience' => 'Owner & Staff',
-                'summary' => "Record what was performed, assign the {$providerLower}, set pricing, and schedule the next follow-up inside a clean dialog.",
+                'summary' => "Record what was performed, assign the {$providerLower}, set pricing, and schedule the next follow-up directly in place without leaving your current screen.",
                 'actions' => [
-                    'Click + Log '.$record.' on the '.$clientLower.' header card (or let an appointment handoff open it automatically).',
+                    'Click any '.$clientLower.' row to open the Quick-View Drawer and click + Log '.$record.', or use Operations → '.$records.' (zero redirect).',
                     'Selecting a Service Catalog item auto-fills Title, Billed Amount, default Summary, Detailed Notes, and Follow-up date/note (click any pre-filled field to select-all for fast editing).',
                     'Saving a '.$record.' launched from an appointment automatically links it and marks the appointment Completed.',
                 ],
@@ -136,7 +153,9 @@ final class WorkspaceDocumentationService
             [
                 'step' => 5,
                 'title' => 'Record Payment (Full, Partial, or Pending)',
-                'page' => "Operations → {$client} Profile / Finance → Payment Ledger",
+                'page' => $counterCheckoutActive
+                    ? "Operations → Counter Checkout / {$client} Quick-View Drawer / Payment Ledger"
+                    : "Operations → {$client} Quick-View Drawer / Finance → Payment Ledger",
                 'audience' => 'Owner & Staff',
                 'summary' => 'Log payments safely with built-in overpayment and already-paid guardrails.',
                 'actions' => $paymentActions,
@@ -144,13 +163,13 @@ final class WorkspaceDocumentationService
             [
                 'step' => 6,
                 'title' => 'Send Visit Summary & Close Out',
-                'page' => "Operations → {$client} Profile / {$record}s",
+                'page' => "Operations → {$client} Profile / {$records}",
                 'audience' => 'Owner & Staff',
-                'summary' => 'Share a clean summary with the '.$clientLower.' via email or chat, print records, and track follow-ups.',
+                'summary' => 'Share a clean summary or supplementary acknowledgment slip with the '.$clientLower.' via email or chat, print records, and track follow-ups.',
                 'actions' => [
                     'Click Send Summary on any '.$record.' to send by Email or switch to Messenger / Viber to copy a ready-made text message.',
                     'Include Detailed Notes is OFF by default so internal notes stay private unless you explicitly toggle it on.',
-                    'Use Print Summary, Print Full Profile, or Print Payment Statement for crisp light-mode paper or PDF copies.',
+                    'Send or print Acknowledgment Receipts and supplementary Order Slips (A5, Thermal 80mm, or 58mm) bearing the notice: "'.CounterCheckoutService::EOPT_NOTICE.'"',
                     'Monitor overdue and due-today reminders inside Operations → Follow-Ups.',
                 ],
             ],
@@ -167,6 +186,8 @@ final class WorkspaceDocumentationService
         string $recordLower,
         string $receivables,
         bool $acceptsPayers,
+        bool $retailInventoryActive,
+        bool $counterCheckoutActive,
     ): array {
         $groups = [
             [
@@ -241,6 +262,31 @@ final class WorkspaceDocumentationService
             ],
         ];
 
+        if ($retailInventoryActive) {
+            $groups[] = [
+                'module' => 'Inventory & Stock Ledger',
+                'items' => [
+                    ['label' => 'Stock In', 'variant' => 'success', 'meaning' => 'Incoming delivery or opening stock added to the append-only ledger.', 'next_action' => 'Review unit cost (Owner only) and verify updated stock-on-hand balance.'],
+                    ['label' => 'Sale', 'variant' => 'info', 'meaning' => 'Stock automatically deducted by a completed Counter Checkout slip.', 'next_action' => 'To reverse a sale mistake, void the slip from Counter Checkout → Recent Slips.'],
+                    ['label' => 'Void Restock', 'variant' => 'secondary', 'meaning' => 'Stock automatically returned to inventory when a Counter Checkout slip is voided.', 'next_action' => 'No manual adjustment needed; history remains permanently audited.'],
+                    ['label' => 'Adjustment', 'variant' => 'warning', 'meaning' => 'Manual stock count reconciliation (positive or negative) recorded with a reason.', 'next_action' => 'Always enter a clear reason note during physical stock counts.'],
+                    ['label' => 'Damage / Shrinkage', 'variant' => 'danger', 'meaning' => 'Damaged, expired, or lost items written off from sellable stock.', 'next_action' => 'Record the unit count and brief explanation for owner review.'],
+                    ['label' => 'Low Stock', 'variant' => 'warning', 'meaning' => 'Stock on hand is at or below the product\'s reorder threshold.', 'next_action' => 'Reorder soon and log a Stock In entry when supplies arrive.'],
+                ],
+            ];
+        }
+
+        if ($counterCheckoutActive) {
+            $groups[] = [
+                'module' => 'Counter Checkout & Order Slips',
+                'items' => [
+                    ['label' => 'Completed', 'variant' => 'success', 'meaning' => 'Finalized slip with stock deducted and any linked service balances settled.', 'next_action' => 'Print or reprint the A5 / 58mm / 80mm supplementary Order Slip anytime.'],
+                    ['label' => 'Voided', 'variant' => 'danger', 'meaning' => 'Cancelled slip preserved for audit history. Retail stock is restocked and linked service payments are reversed automatically.', 'next_action' => 'Ring up a fresh slip if the transaction should be re-entered correctly.'],
+                    ['label' => 'Slip: SLIP-...', 'variant' => 'secondary', 'meaning' => 'Badge in Payment Ledger linking a payment to its parent Counter Checkout slip.', 'next_action' => 'Void from Counter Checkout → Recent Slips so stock, totals, and linked payments stay balanced.'],
+                ],
+            ];
+        }
+
         return $groups;
     }
 
@@ -260,6 +306,8 @@ final class WorkspaceDocumentationService
         string $provider,
         string $orgLabel,
         bool $acceptsPayers,
+        bool $retailInventoryActive,
+        bool $counterCheckoutActive,
         bool $forOwner,
     ): array {
         $pages = [
@@ -311,8 +359,9 @@ final class WorkspaceDocumentationService
                 'name' => $clients,
                 'path' => "Operations → {$clients}",
                 'access' => 'Owner & Staff',
-                'summary' => 'Searchable directory with balance filters, Active/Archived views, CSV Import, and full profile printing.',
+                'summary' => 'Searchable directory with the Client Quick-View Drawer, balance filters, Active/Archived views, CSV Import, and full profile printing.',
                 'highlights' => [
+                    'Click any row to open the Client Quick-View Drawer for instant balance status, pinned alerts, recent '.$recordsLower.', and in-place + Log '.$record.' / + Collect Payment modals without leaving the list.',
                     'CSV Import supports up to 1,000 rows (max 2 MB) with live preview and automatic duplicate detection.',
                     'Profile Print Menu provides both Full '.$client.' Profile Print and '.$client.' Payment Statement (All Payments).',
                     'Upload private attachments (JPG, PNG, WebP, or PDF, max 10 MB) on each profile.',
@@ -322,8 +371,9 @@ final class WorkspaceDocumentationService
                 'name' => $records,
                 'path' => "Operations → {$records}",
                 'access' => 'Owner & Staff',
-                'summary' => 'Chronological log of all completed visits across the organization.',
+                'summary' => 'Chronological log of all completed visits with fast in-place creation and quick-view drawers.',
                 'highlights' => [
+                    'Click + Log '.$record.' to record a visit right on the page (zero redirect), or click a row to inspect details and launch the '.$clientLower.'\'s Quick-View Drawer.',
                     'Quick Send Summary icon opens Email and Messenger / Viber copy options right from the table.',
                     'Filter by search, date, or '.$provider.', and toggle Dense rows, Rows per page (10/25/50/100), or Bulk Print.',
                 ],
@@ -336,6 +386,7 @@ final class WorkspaceDocumentationService
                 'highlights' => [
                     'Smart Auto-Fill populates remaining balance on blank Amount fields.',
                     'Built-in non-blocking warnings alert you for Already Paid or Pending-aware Overpayment totals.',
+                    'Payments collected through Counter Checkout display a Slip: SLIP-... badge; Void Governance locks direct Void/Replace here so you must void the parent slip from Counter Checkout → Recent Slips to keep stock and totals reconciled.',
                 ],
             ],
         ];
@@ -350,6 +401,37 @@ final class WorkspaceDocumentationService
                     'Click any payer summary card to filter claims below.',
                     'Update LOA / approval references inline without voiding the payment.',
                     'Select multiple pending claims to Batch Confirm Payout in one step (with Undo support).',
+                ],
+            ];
+        }
+
+        if ($retailInventoryActive) {
+            $pages[] = [
+                'name' => 'Retail Inventory & Stock Ledger',
+                'path' => 'Operations → Inventory',
+                'access' => 'View & Stock-In: Owner & Staff · Cost/Margin & Pricing: Owner only',
+                'summary' => 'Manage sellable retail products with optional photos, SKU/barcode lookup, low-stock alerts, and an append-only stock ledger.',
+                'highlights' => [
+                    'Upload optional private product photos (JPG, PNG, or WebP) displayed across Inventory cards, detail drawer, and Counter Checkout.',
+                    'Stock quantities are strictly ledger-driven (Stock In, Adjustment, Damage / Shrinkage, Sale, and Void Restock) — stock can never be silently overwritten.',
+                    'Plug-and-play USB HID barcode scanners work directly in search and stock lookup fields.',
+                    'Click any product row to open the Product History drawer, review every stock movement, and monitor Low Stock thresholds. Cost price and profit margins remain visible to Owners only.',
+                ],
+            ];
+        }
+
+        if ($counterCheckoutActive) {
+            $pages[] = [
+                'name' => 'Counter Checkout & Order Slips',
+                'path' => 'Operations → Counter Checkout',
+                'access' => 'Checkout & Reprint: Owner & Staff · Void Slip: Owner only',
+                'summary' => 'Ring up retail products and settle unpaid '.$recordsLower.' in one unified counter cart with split payments and light-mode slips.',
+                'highlights' => [
+                    'Add products by search, tap, or USB barcode scanner (press Enter to add immediately) alongside an existing unpaid '.$recordLower.' without double-discounting.',
+                    'PH Senior Citizen / PWD discounts and 12% VAT exemption apply strictly to eligible retail items; pre-discounted '.$recordsLower.' keep their original net balance untouched.',
+                    'Accept split payments across Cash, GCash, Card, Bank Transfer, and HMO / Payer (when enabled), with automatic change calculation.',
+                    'Prints crisp light-mode A5, Thermal 80mm, and Thermal 58mm supplementary Order Slips carrying the mandatory BIR EOPT notice: "'.CounterCheckoutService::EOPT_NOTICE.'"',
+                    'Void Governance: voiding a slip in Recent Slips automatically restocks retail items and reverses linked service payments in one audited step.',
                 ],
             ];
         }
@@ -373,6 +455,7 @@ final class WorkspaceDocumentationService
                 'summary' => 'Financial close-out summaries by date range, payment method, and status with Print/PDF and CSV export.',
                 'highlights' => [
                     'Monthly Report alerts deep-link straight to the previous calendar month ready for 1-click Print / Save PDF.',
+                    'When retail modules are active (or historical slips exist), Reports automatically break down Service vs. Retail revenue, Completed vs. Voided slips, Top-Selling Retail Products, and Owner-only COGS, Gross Profit, and Margin %.',
                 ],
             ];
             $pages[] = [
@@ -408,15 +491,28 @@ final class WorkspaceDocumentationService
 
         $pages[] = [
             'name' => 'Settings (Profile, Security, Appearance, Notifications'
-                .($forOwner ? ', Organization, Team / Staff' : '').')',
+                .($forOwner ? ', Organization, Modules & Add-Ons, Team / Staff' : '').')',
             'path' => 'Administration → Settings',
-            'access' => $forOwner ? 'Personal tabs: All · Organization & Team: Owner only' : 'Owner & Staff (personal settings)',
-            'summary' => 'Configure account details, password/2FA, Light/Dark/System theme, Content Width (Standard / Wide / Full Width), and alert preferences.',
+            'access' => $forOwner ? 'Personal tabs: All · Organization, Modules & Team: Owner only' : 'Owner & Staff (personal settings)',
+            'summary' => 'Configure account details, password/2FA, 12-hour shift sessions, Light/Dark/System theme, Content Width (Standard / Wide / Full Width), and alert preferences.',
             'highlights' => [
+                'Shift-friendly security: idle sessions last 12 hours to reduce mid-shift sign-outs. Remember Me (30 days) is unchecked by default — use it on personal devices only, never on shared front-desk PCs.',
                 'Settings → Notifications includes a Send Test Notification button (rate-limited to 5 per minute) to test bell and email delivery.',
                 $forOwner
                     ? "Settings → Organization controls {$orgLabel} Logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), Slogan visibility toggles, Address, Contact Email, HMO / Third-Party Payers, and the VAT-Registered (12% VAT) toggle for automatic SC/PWD VAT exemption."
                     : 'Contact your workspace owner if business branding, timezone, or team permissions need updating.',
+            ],
+        ];
+
+        $pages[] = [
+            'name' => 'Modules & Add-Ons',
+            'path' => 'Settings → Modules & Add-Ons',
+            'access' => 'Owner only',
+            'summary' => 'Enable optional industry modules included with your workspace and manage entitled Pro Add-Ons.',
+            'highlights' => [
+                'Optional Industry Modules (Included): toggle Dental FDI Charting & Clinical Fields and HMO & Third-Party Payer Receivables anytime with zero data loss.',
+                'Pro Add-Ons: activate entitled modules such as Retail Inventory & Stock Ledger, Counter Checkout & Order Slips, and Offline Desktop Terminal.',
+                'Module dependency: Counter Checkout requires Retail Inventory to be active. Turning off Retail Inventory automatically disables Counter Checkout while keeping all past slips and ledger history safe.',
             ],
         ];
 
@@ -505,11 +601,11 @@ final class WorkspaceDocumentationService
 
         $pages[] = [
             'name' => 'Guided Workflows',
-            'path' => 'Sidebar Bottom → Workflows',
+            'path' => 'Resources → Workflows',
             'access' => 'Owner & Staff',
-            'summary' => 'Role-filtered interactive step-by-step walkthroughs across real workspace screens so owners and new staff learn quickly.',
+            'summary' => 'Role-filtered interactive step-by-step walkthroughs (7 tours) across real workspace screens so owners and new staff learn quickly.',
             'highlights' => [
-                'Covers Receive a '.$client.', Record & Manage Payments, Create & Print Desk QR Cards, Set Up Service Catalog & Auto-Fill, Daily & Monthly Close-Out, and Workspace Setup, Forms & Team.',
+                'Covers all 7 role-filtered tours: Receive a '.$client.', Record & Manage Payments, Create & Print Desk QR Cards, Set Up Service Catalog & Auto-Fill, Daily & Monthly Close-Out, Workspace Setup, Forms & Team, and Reminders & Retention.',
                 'Uses temporary read-only Tour Sample rows (Maria Santos) and a read-only Sample '.$client.' Preview—never modifies real records and disappears immediately when closed.',
             ],
         ];
@@ -533,8 +629,14 @@ final class WorkspaceDocumentationService
     /**
      * @return list<array{capability: string, owner: string, staff: string}>
      */
-    private function permissionsMatrix(string $clients, string $records, string $receivables, bool $acceptsPayers): array
-    {
+    private function permissionsMatrix(
+        string $clients,
+        string $records,
+        string $receivables,
+        bool $acceptsPayers,
+        bool $retailInventoryActive,
+        bool $counterCheckoutActive,
+    ): array {
         $rows = [
             ['capability' => 'Dashboard, Quick Search (Ctrl/Cmd+K), Notification Bell & Inbox', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Appointments (view, create, edit, check in/out, link client)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
@@ -554,6 +656,16 @@ final class WorkspaceDocumentationService
             $rows[] = ['capability' => $receivables.' (view, update LOA ref, batch confirm/undo)', 'owner' => 'Allowed', 'staff' => 'Allowed'];
         }
 
+        if ($retailInventoryActive) {
+            $rows[] = ['capability' => 'Inventory (view catalog, record Stock In / Adjustment / Damage)', 'owner' => 'Full Access', 'staff' => 'Allowed'];
+            $rows[] = ['capability' => 'Inventory (cost price, margins, create/edit/archive products)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        }
+
+        if ($counterCheckoutActive) {
+            $rows[] = ['capability' => 'Counter Checkout (ring up cart, split payments, print Order Slips)', 'owner' => 'Full Access', 'staff' => 'Allowed'];
+            $rows[] = ['capability' => 'Counter Checkout (void completed Order Slips & restock)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        }
+
         $rows[] = ['capability' => 'Service Catalog (view active items)', 'owner' => 'Allowed', 'staff' => 'Allowed (Read-only)'];
         $rows[] = ['capability' => 'Service Catalog (create, edit, CSV import, archive/restore)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
         $rows[] = ['capability' => 'Financial Reports (view, print/PDF, CSV export)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
@@ -562,6 +674,7 @@ final class WorkspaceDocumentationService
         $rows[] = ['capability' => 'Settings: Profile, Security, Appearance, Daily Bell Alerts', 'owner' => 'Allowed', 'staff' => 'Allowed'];
         $rows[] = ['capability' => 'Settings: Owner Email Alert Preferences', 'owner' => 'Allowed', 'staff' => 'Hidden / Preserved'];
         $rows[] = ['capability' => 'Settings: Organization & Branding', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        $rows[] = ['capability' => 'Settings: Modules & Add-Ons (toggle included & entitled modules)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
         $rows[] = ['capability' => 'Settings: Team / Staff Invites & Roles', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
         $rows[] = ['capability' => 'Help & Docs + Staff Guidelines PDF', 'owner' => 'Allowed', 'staff' => 'Allowed'];
         $rows[] = ['capability' => 'Owner Guidelines PDF', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
@@ -579,6 +692,8 @@ final class WorkspaceDocumentationService
         string $recordLower,
         string $receivables,
         bool $acceptsPayers,
+        bool $retailInventoryActive,
+        bool $counterCheckoutActive,
         bool $forOwner,
     ): array {
         $faqs = [
@@ -657,7 +772,38 @@ final class WorkspaceDocumentationService
                 'answer' => 'Whenever an appointment start time is more than 15 minutes in the past (in your workspace timezone), Folix shows a non-blocking amber warning to help catch accidental AM/PM typos. You can still save immediately if you are logging a legitimate earlier walk-in or past visit.',
                 'audience' => 'both',
             ],
+            [
+                'question' => 'Are Folix payment receipts and Counter Checkout Order Slips official BIR Sales Invoices?',
+                'answer' => 'No. Under the BIR EOPT framework, Folix generates supplementary Order / Acknowledgment Slips only — they carry the notice "'.CounterCheckoutService::EOPT_NOTICE.'" and are not a replacement for BIR-accredited Sales or Service Invoices. Continue issuing your official BIR invoices alongside Folix slips.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'How long do login sessions stay active, and should staff tick Remember Me?',
+                'answer' => 'Idle sessions stay signed in for 12 hours to avoid interruptions during a normal shift. The optional Remember Me checkbox (30 days) is unchecked by default and should only be used on personal devices — never on shared front-desk computers.',
+                'audience' => 'both',
+            ],
+            [
+                'question' => 'What is the Client Quick-View Drawer?',
+                'answer' => 'Clicking a '.$clientLower.' row across key tables opens a slide-over drawer showing balance status, pinned alerts, recent '.$recordLower.' history, and in-place + Log '.$record.' and + Collect Payment buttons so staff can finish routine work without losing their place.',
+                'audience' => 'both',
+            ],
         ];
+
+        if ($retailInventoryActive) {
+            $faqs[] = [
+                'question' => 'Why can I not edit a product\'s stock number directly?',
+                'answer' => 'Stock quantities are powered by an append-only Stock Ledger so every change has a clear audit trail. Record a Stock In, Adjustment, or Damage / Shrinkage movement with a brief reason to update stock on hand safely.',
+                'audience' => 'both',
+            ];
+        }
+
+        if ($counterCheckoutActive) {
+            $faqs[] = [
+                'question' => 'Why is Void or Replace disabled on some payments in the Payment Ledger?',
+                'answer' => 'Payments collected through Counter Checkout carry a Slip: SLIP-... badge and follow Void Governance. Owners must void the parent slip from Counter Checkout → Recent Slips so linked service payments, retail revenue, and inventory stock are reversed together cleanly.',
+                'audience' => 'both',
+            ];
+        }
 
         if ($acceptsPayers) {
             $faqs[] = [
@@ -693,16 +839,21 @@ final class WorkspaceDocumentationService
         string $recordLower,
         string $receivables,
         bool $acceptsPayers,
+        bool $retailInventoryActive,
+        bool $counterCheckoutActive,
     ): array {
         $owner = [
             'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), slogan visibility toggles, business address, and contact email.',
+            'Review Settings → Modules & Add-Ons to turn optional included modules (Dental FDI Charting, HMO & Third-Party Payers) or entitled Pro Add-Ons on or off as your business evolves.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
             'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',
-            'Use Guided Workflows in the sidebar bottom to train new front-desk staff in minutes with safe read-only sample rows.',
+            'Use Resources → Workflows to train new front-desk staff in minutes with 7 role-filtered walkthroughs and safe read-only sample rows.',
             'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
             'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
-                .($acceptsPayers ? " in {$receivables}" : '').', print/save PDF, and spot-check the Activity Log.',
+                .($acceptsPayers ? " in {$receivables}" : '')
+                .($retailInventoryActive ? ', review Low Stock alerts and inventory margins' : '')
+                .', print/save PDF, and spot-check the Activity Log.',
         ];
 
         $staff = [
@@ -710,9 +861,11 @@ final class WorkspaceDocumentationService
             'Greet arriving '.$clientLower.'s: verify they completed the Intake QR form, then click Check In on their appointment.',
             'For walk-ins: add them in Appointments or tick Add to Today\'s Queue when linking their form in the Intake Queue.',
             'Watch for the amber No Intake Form badge before starting a session and collect consent before checkout.',
-            'After the visit: click Log '.$record.', double-check catalog auto-filled fields and follow-up date, and record payment (watch overpayment warnings).',
-            'Share the visit summary via Email or Copy Message (Messenger / Viber) with Detailed Notes kept OFF unless instructed.',
-            'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule) and verify all cash/GCash payments are confirmed.',
+            'After the visit: open the '.$clientLower.'\'s Quick-View Drawer and click + Log '.$record.' (in place), double-check auto-filled fields and follow-up date, and record payment.',
+            $counterCheckoutActive
+                ? 'For retail items + unpaid '.$recordLower.' balances, use Operations → Counter Checkout, issue your supplementary Order Slip ("'.CounterCheckoutService::EOPT_NOTICE.'"), and remind the '.$clientLower.' to keep your official BIR invoice.'
+                : 'Share the visit summary via Email or Copy Message (Messenger / Viber) with Detailed Notes kept OFF unless instructed.',
+            'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule), verify all cash/GCash payments are confirmed, and sign out on shared front-desk PCs (leave Remember Me unchecked).',
         ];
 
         return [
