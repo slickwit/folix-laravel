@@ -30,6 +30,10 @@ class DatabaseSeeder extends Seeder
             ],
         );
 
+        $this->call([
+            DemoRetailCheckoutSeeder::class,
+        ]);
+
         $emptyOrganization = Organization::query()->create([
             'name' => 'Matina Family Dental',
             'slug' => self::EMPTY_ORGANIZATION_SLUG,
