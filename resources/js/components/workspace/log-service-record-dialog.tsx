@@ -78,6 +78,13 @@ type StoreServiceRecordJsonResponse = {
     next_appointment_url: string | null;
 };
 
+export type LogServiceRecordPrefill = {
+    appointmentId?: string;
+    title?: string;
+    serviceCatalogItemId?: string | null;
+    assignedUserId?: string | null;
+};
+
 export type LogServiceRecordDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -86,6 +93,7 @@ export type LogServiceRecordDialogProps = {
         displayName: string;
         phone?: string | null;
     } | null;
+    prefill?: LogServiceRecordPrefill | null;
     onSaved?: (result: StoreServiceRecordJsonResponse) => void;
 };
 
@@ -103,6 +111,7 @@ export function LogServiceRecordDialog({
     open,
     onOpenChange,
     fixedClient = null,
+    prefill = null,
     onSaved,
 }: LogServiceRecordDialogProps) {
     const { organization, labels } = useWorkspaceOrganization();
@@ -150,8 +159,8 @@ export function LogServiceRecordDialog({
                 ? `${fixedClient.displayName}${fixedClient.phone ? ` (${fixedClient.phone})` : ''}`
                 : '',
         );
-        setCatalogItemId('');
-        setTitle('');
+        setCatalogItemId(prefill?.serviceCatalogItemId ?? '');
+        setTitle(prefill?.title ?? '');
         setGrossMajor('');
         setDiscountType('none');
         setDiscountValueRaw('');
@@ -186,10 +195,56 @@ export function LogServiceRecordDialog({
                 }
                 setOptions(payload);
                 setOccurredAt(payload.default_occurred_at_local);
+                const prefillProvider = prefill?.assignedUserId
+                    ? payload.providers.find(
+                          (p) => p.id === prefill.assignedUserId,
+                      )
+                    : undefined;
                 const selfMatches = payload.providers.some(
                     (p) => p.id === payload.current_user_id,
                 );
-                setAssignedUserId(selfMatches ? payload.current_user_id : '');
+                setAssignedUserId(
+                    prefillProvider
+                        ? prefillProvider.id
+                        : selfMatches
+                          ? payload.current_user_id
+                          : '',
+                );
+                if (prefill?.serviceCatalogItemId) {
+                    const matched = payload.catalog_services.find(
+                        (s) => s.id === prefill.serviceCatalogItemId,
+                    );
+                    if (matched) {
+                        if (matched.default_price_minor > 0) {
+                            setGrossMajor(
+                                (matched.default_price_minor / 100).toFixed(2),
+                            );
+                        }
+                        if (!prefill.title) {
+                            setTitle(matched.name);
+                        }
+                        if (matched.default_summary) {
+                            setSummary(matched.default_summary);
+                        }
+                        if (matched.default_detailed_notes) {
+                            setNotes(matched.default_detailed_notes);
+                        }
+                        if (
+                            matched.default_follow_up_days !== null &&
+                            matched.default_follow_up_days > 0
+                        ) {
+                            setNextFollowUpAt(
+                                addDaysToLocalDate(
+                                    payload.default_occurred_at_local,
+                                    matched.default_follow_up_days,
+                                ),
+                            );
+                        }
+                        if (matched.default_follow_up_note) {
+                            setFollowUpNote(matched.default_follow_up_note);
+                        }
+                    }
+                }
                 setLoadingOptions(false);
             })
             .catch((err: unknown) => {
@@ -208,7 +263,7 @@ export function LogServiceRecordDialog({
             });
 
         return () => controller.abort();
-    }, [open, fixedClient]);
+    }, [open, fixedClient, prefill]);
 
     const grossAmountMinor = useMemo(
         () => parseMajorToMinorHalfUp(grossMajor),
@@ -310,6 +365,7 @@ export function LogServiceRecordDialog({
         setSaving(true);
         try {
             const payload: Record<string, unknown> = {
+                appointment_id: prefill?.appointmentId || null,
                 service_catalog_item_id: catalogItemId || null,
                 assigned_user_id: assignedUserId
                     ? Number(assignedUserId)
