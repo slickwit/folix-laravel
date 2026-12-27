@@ -11,6 +11,8 @@ use App\Services\InventoryLedgerService;
 use App\Services\ModuleAccessService;
 use App\Support\OrganizationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use LogicException;
@@ -455,5 +457,79 @@ class InventoryTest extends TestCase
         $this->actingAs($staffA)
             ->deleteJson(route('workspace.inventory.destroy', $productA->id))
             ->assertForbidden();
+    }
+
+    public function test_optional_product_image_upload_stream_replace_remove_and_security(): void
+    {
+        Storage::fake('local');
+
+        $orgA = Organization::factory()->create();
+        $ownerA = User::factory()->memberOf($orgA, OrganizationRole::Owner->value)->create();
+        $this->enableRetailInventory($orgA, $ownerA);
+
+        $orgB = Organization::factory()->create();
+        $ownerB = User::factory()->memberOf($orgB, OrganizationRole::Owner->value)->create();
+        $this->enableRetailInventory($orgB, $ownerB);
+
+        // Reject SVG upload (XSS / disallowed MIME)
+        $svg = UploadedFile::fake()->createWithContent(
+            'evil.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+        );
+
+        $this->actingAs($ownerA)
+            ->post(route('workspace.inventory.store'), [
+                'name' => 'Bad Image Item',
+                'selling_price' => '100.00',
+                'image' => $svg,
+            ], ['Accept' => 'application/json'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
+
+        // Create product with optional PNG image
+        $png = UploadedFile::fake()->image('serum.png', 600, 600);
+
+        $created = $this->actingAs($ownerA)
+            ->post(route('workspace.inventory.store'), [
+                'name' => 'Hydrating Serum',
+                'selling_price' => '450.00',
+                'track_inventory' => '1',
+                'image' => $png,
+            ], ['Accept' => 'application/json'])
+            ->assertCreated();
+
+        $productId = (string) $created->json('product.id');
+        $this->assertNotNull($created->json('product.imageUrl'));
+        $this->assertNotNull($created->json('product.imageThumbUrl'));
+
+        // Streams privately with nosniff header
+        $streamRes = $this->actingAs($ownerA)
+            ->get(route('workspace.inventory.image', ['product' => $productId, 'variant' => 'thumb']))
+            ->assertOk();
+
+        $this->assertSame('nosniff', $streamRes->headers->get('X-Content-Type-Options'));
+        $this->assertStringContainsString('private', (string) $streamRes->headers->get('Cache-Control'));
+
+        // Cross-tenant image access -> 404
+        $this->actingAs($ownerB)
+            ->get(route('workspace.inventory.image', $productId))
+            ->assertNotFound();
+
+        // Remove image via multipart PATCH
+        $removed = $this->actingAs($ownerA)
+            ->post(route('workspace.inventory.update', $productId), [
+                '_method' => 'PATCH',
+                'name' => 'Hydrating Serum',
+                'selling_price' => '450.00',
+                'remove_image' => '1',
+            ], ['Accept' => 'application/json'])
+            ->assertOk();
+
+        $this->assertNull($removed->json('product.imageUrl'));
+        $this->assertNull($removed->json('product.imageThumbUrl'));
+
+        $this->actingAs($ownerA)
+            ->get(route('workspace.inventory.image', $productId))
+            ->assertNotFound();
     }
 }
