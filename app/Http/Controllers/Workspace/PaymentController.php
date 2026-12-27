@@ -16,6 +16,7 @@ use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -195,7 +196,7 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function store(StorePaymentRequest $request, WorkspaceOrganization $workspace): RedirectResponse
+    public function store(StorePaymentRequest $request, WorkspaceOrganization $workspace): RedirectResponse|JsonResponse
     {
         $organization = $workspace->requireModel();
 
@@ -213,6 +214,20 @@ class PaymentController extends Controller
                 'status' => $payment->status,
             ],
         );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'payment' => [
+                    'id' => $payment->id,
+                    'client_id' => $payment->client_id,
+                    'service_record_id' => $payment->service_record_id,
+                    'amount_minor' => $payment->amount_minor,
+                    'status' => $payment->status,
+                    'method' => $payment->method,
+                ],
+                'message' => 'Payment recorded.',
+            ], 201);
+        }
 
         Inertia::flash('toast', [
             'type' => 'success',

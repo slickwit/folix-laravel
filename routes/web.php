@@ -29,6 +29,7 @@ use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
 use App\Http\Controllers\Workspace\PaymentReceiptController;
 use App\Http\Controllers\Workspace\QrCardController;
+use App\Http\Controllers\Workspace\QuickActionController;
 use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
@@ -246,6 +247,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
             Route::get('workflows', [WorkflowController::class, 'index'])->name('workflows.index');
             Route::get('workflows/preview/client', [WorkflowController::class, 'previewClient'])->name('workflows.preview-client');
+
+            Route::get('quick-actions/form-options', [QuickActionController::class, 'formOptions'])->name('quick-actions.form-options');
         });
 });
 

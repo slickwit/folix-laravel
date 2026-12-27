@@ -10,6 +10,7 @@ use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -20,7 +21,7 @@ class ClientServiceRecordController extends Controller
         UpsertServiceRecordRequest $request,
         WorkspaceOrganization $workspace,
         Client $client,
-    ): RedirectResponse {
+    ): RedirectResponse|JsonResponse {
         $organization = $workspace->requireModel();
         $labels = WorkspaceOrganization::labelsFor($organization);
         $actor = $request->user();
@@ -78,6 +79,9 @@ class ClientServiceRecordController extends Controller
             causer: $actor,
         );
 
+        $nextAppointmentUrl = null;
+        $toastMessage = "{$labels['serviceRecord']} logged.";
+
         if ($record->next_follow_up_at !== null) {
             $suggestedDate = $record->next_follow_up_at->format('Y-m-d');
             $formattedDate = $record->next_follow_up_at->format('M j, Y');
@@ -90,29 +94,58 @@ class ClientServiceRecordController extends Controller
                 'notes' => $record->title,
             ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-            Inertia::flash('next_appointment_prompt', [
-                'client_id' => $client->id,
-                'client_name' => $client->display_name,
-                'service_catalog_item_id' => $record->service_catalog_item_id,
-                'service_name' => $record->title,
-                'assigned_user_id' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
-                'suggested_date' => $suggestedDate,
-            ]);
+            $nextAppointmentUrl = route('workspace.appointments.index', $bookingQuery);
+            $toastMessage = "{$labels['serviceRecord']} saved. Follow-up set for {$formattedDate}.";
 
+            if (! $request->expectsJson()) {
+                Inertia::flash('next_appointment_prompt', [
+                    'client_id' => $client->id,
+                    'client_name' => $client->display_name,
+                    'service_catalog_item_id' => $record->service_catalog_item_id,
+                    'service_name' => $record->title,
+                    'assigned_user_id' => $record->assigned_user_id !== null ? (string) $record->assigned_user_id : null,
+                    'suggested_date' => $suggestedDate,
+                ]);
+
+                Inertia::flash('toast', [
+                    'type' => 'success',
+                    'message' => $toastMessage,
+                    'action' => [
+                        'label' => 'Book Appointment',
+                        'url' => $nextAppointmentUrl,
+                        'method' => 'get',
+                    ],
+                ]);
+            }
+        } elseif (! $request->expectsJson()) {
             Inertia::flash('toast', [
                 'type' => 'success',
-                'message' => "{$labels['serviceRecord']} saved. Follow-up set for {$formattedDate}.",
-                'action' => [
-                    'label' => 'Book Appointment',
-                    'url' => route('workspace.appointments.index', $bookingQuery),
-                    'method' => 'get',
+                'message' => $toastMessage,
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'record' => [
+                    'id' => $record->id,
+                    'client_id' => $record->client_id,
+                    'title' => $record->title,
+                    'gross_amount_minor' => $record->gross_amount_minor,
+                    'billed_amount_minor' => $record->billed_amount_minor,
+                    'vat_exempt_amount_minor' => (int) ($record->vat_exempt_amount_minor ?? 0),
+                    'discount_amount_minor' => (int) ($record->discount_amount_minor ?? 0),
+                    'is_vat_exempt_applied' => (bool) $record->is_vat_exempt_applied,
+                    'discount_type' => $record->discount_type ?: 'none',
+                    'occurred_at' => $record->occurred_at->toIso8601String(),
+                    'next_follow_up_at' => $record->next_follow_up_at?->format('Y-m-d'),
                 ],
-            ]);
-        } else {
-            Inertia::flash('toast', [
-                'type' => 'success',
-                'message' => "{$labels['serviceRecord']} logged.",
-            ]);
+                'message' => $toastMessage,
+                'next_appointment_url' => $nextAppointmentUrl,
+            ], 201);
+        }
+
+        if ($request->boolean('stay')) {
+            return back();
         }
 
         return to_route('workspace.clients.show', $client);

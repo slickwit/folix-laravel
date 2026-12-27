@@ -4,6 +4,7 @@ namespace App\Http\Requests\Workspace;
 
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\ServiceRecord;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -54,6 +55,9 @@ class StorePaymentRequest extends FormRequest
             'payer_name' => ['nullable', 'string', 'max:255', 'required_if:payer_type,'.Payment::PAYER_THIRD_PARTY],
             'provider_reference' => ['nullable', 'string', 'max:255'],
             'paid_at' => ['nullable', 'date', 'required_if:status,'.Payment::STATUS_CONFIRMED],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'enforce_overpayment_guard' => ['nullable', 'boolean'],
+            'allow_overpayment' => ['nullable', 'boolean'],
         ];
     }
 
@@ -74,6 +78,39 @@ class StorePaymentRequest extends FormRequest
                         'payer_type',
                         'Third-party / HMO payers are currently disabled in Organization Settings.',
                     );
+                }
+
+                if (
+                    $this->boolean('enforce_overpayment_guard')
+                    && ! $this->boolean('allow_overpayment')
+                    && ! $validator->errors()->has('amount')
+                    && ! $validator->errors()->has('service_record_id')
+                ) {
+                    $serviceRecordId = $this->input('service_record_id');
+                    $amount = $this->input('amount');
+
+                    if (is_string($serviceRecordId) && $serviceRecordId !== '' && is_numeric($amount)) {
+                        $record = ServiceRecord::query()
+                            ->select(['id', 'billed_amount_minor'])
+                            ->withSum(
+                                ['payments as confirmed_paid_minor' => static fn ($q) => $q->where('status', Payment::STATUS_CONFIRMED)],
+                                'amount_minor',
+                            )
+                            ->find($serviceRecordId);
+
+                        if ($record instanceof ServiceRecord) {
+                            $billedMinor = max(0, (int) ($record->billed_amount_minor ?? 0));
+                            $confirmedMinor = max(0, (int) ($record->getAttribute('confirmed_paid_minor') ?? 0));
+                            $enteredMinor = PaymentPresenter::parseAmountMinor((string) $amount);
+
+                            if ($billedMinor > 0 && ($confirmedMinor + $enteredMinor) > $billedMinor) {
+                                $validator->errors()->add(
+                                    'amount',
+                                    'Payment amount exceeds the remaining balance. Confirm overpayment to proceed.',
+                                );
+                            }
+                        }
+                    }
                 }
             },
         ];
@@ -96,7 +133,7 @@ class StorePaymentRequest extends FormRequest
     }
 
     /**
-     * @return array{client_id: string, service_record_id: ?string, amount_minor: int, currency: string, method: string, status: string, payer_type: string, payer_name: ?string, provider_reference: ?string, paid_at: ?CarbonImmutable}
+     * @return array{client_id: string, service_record_id: ?string, amount_minor: int, currency: string, method: string, status: string, payer_type: string, payer_name: ?string, provider_reference: ?string, paid_at: ?CarbonImmutable, metadata: ?array{notes: string}}
      */
     public function paymentAttributes(Organization $organization): array
     {
@@ -107,6 +144,8 @@ class StorePaymentRequest extends FormRequest
         $status = (string) $this->validated('status');
         $paidAt = $this->validated('paid_at');
         $amount = $this->validated('amount');
+        $notes = $this->validated('notes');
+        $cleanNotes = is_string($notes) && trim($notes) !== '' ? trim($notes) : null;
 
         return [
             'client_id' => (string) $this->validated('client_id'),
@@ -125,6 +164,7 @@ class StorePaymentRequest extends FormRequest
             'paid_at' => $status === Payment::STATUS_CONFIRMED && is_string($paidAt) && trim($paidAt) !== ''
                 ? CarbonImmutable::parse(trim($paidAt), $organization->timezone)->utc()
                 : null,
+            'metadata' => $cleanNotes !== null ? ['notes' => $cleanNotes] : null,
         ];
     }
 }
