@@ -10,8 +10,13 @@ use App\Support\AuditLog;
 use App\Support\OrganizationContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Product catalog domain logic: creation (with ledger-backed opening stock), updates that can never
@@ -49,10 +54,10 @@ final class ProductService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(Organization $organization, array $data, User $actor): Product
+    public function create(Organization $organization, array $data, User $actor, ?UploadedFile $image = null): Product
     {
-        return $this->context->run($organization->id, function () use ($data, $actor): Product {
-            return DB::transaction(function () use ($data, $actor): Product {
+        return $this->context->run($organization->id, function () use ($data, $actor, $image): Product {
+            return DB::transaction(function () use ($data, $actor, $image): Product {
                 $attributes = Arr::only($data, self::UPDATABLE_FIELDS);
                 $attributes['is_active'] = $attributes['is_active'] ?? true;
 
@@ -69,7 +74,11 @@ final class ProductService
                     );
                 }
 
-                $product->refresh();
+                if ($image !== null) {
+                    $this->attachImage($product, $image);
+                }
+
+                $product->refresh()->load('media');
 
                 AuditLog::record(
                     'inventory',
@@ -80,6 +89,7 @@ final class ProductService
                         'product_id' => $product->id,
                         'sku' => $product->sku,
                         'opening_stock' => $product->track_inventory ? $openingStock : 0,
+                        'has_image' => $image !== null,
                     ],
                     causer: $actor,
                 );
@@ -92,7 +102,7 @@ final class ProductService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Product $product, array $data, User $actor): Product
+    public function update(Product $product, array $data, User $actor, ?UploadedFile $image = null, bool $removeImage = false): Product
     {
         // Only whitelisted catalog fields are applied: stock_on_hand / opening_stock are never writable here.
         $attributes = Arr::only($data, self::UPDATABLE_FIELDS);
@@ -102,18 +112,99 @@ final class ProductService
 
         if ($changed !== []) {
             $product->save();
+        }
 
+        $imageChanged = false;
+        if ($image !== null) {
+            $this->attachImage($product, $image);
+            $changed[] = 'image';
+            $imageChanged = true;
+        } elseif ($removeImage) {
+            $this->removeImage($product);
+            $changed[] = 'image_removed';
+            $imageChanged = true;
+        }
+
+        if ($changed !== []) {
             AuditLog::record(
                 'inventory',
                 'product_updated',
                 "Updated product: {$product->name}.",
                 $product,
-                ['product_id' => $product->id, 'changed_fields' => $changed],
+                [
+                    'product_id' => $product->id,
+                    'changed_fields' => $changed,
+                    'image_changed' => $imageChanged,
+                ],
                 causer: $actor,
             );
         }
 
-        return $product->refresh();
+        return $product->refresh()->load('media');
+    }
+
+    public function attachImage(Product $product, UploadedFile $file): Media
+    {
+        $disk = $product->resolveImageDisk();
+        $extension = strtolower($file->extension() ?: $file->getClientOriginalExtension());
+        $storedFileName = strtolower((string) Str::ulid()).($extension !== '' ? '.'.$extension : '');
+
+        return $product
+            ->addMedia($file)
+            ->usingName($product->name)
+            ->usingFileName($storedFileName)
+            ->withCustomProperties([
+                'organization_id' => $product->organization_id,
+                'original_filename' => $file->getClientOriginalName(),
+            ])
+            ->toMediaCollection(Product::MEDIA_COLLECTION_IMAGE, $disk);
+    }
+
+    public function removeImage(Product $product): void
+    {
+        $product->clearMediaCollection(Product::MEDIA_COLLECTION_IMAGE);
+    }
+
+    public function streamImage(Product $product, ?string $variant = null): StreamedResponse
+    {
+        $product->loadMissing('media');
+        $media = $product->imageMedia();
+
+        abort_if($media === null, 404);
+
+        $useThumb = $variant === Product::MEDIA_CONVERSION_THUMB
+            && $media->hasGeneratedConversion(Product::MEDIA_CONVERSION_THUMB);
+
+        $relativePath = $useThumb
+            ? $media->getPathRelativeToRoot(Product::MEDIA_CONVERSION_THUMB)
+            : $media->getPathRelativeToRoot();
+
+        $disk = Storage::disk($media->disk);
+        if (! $disk->exists($relativePath)) {
+            $relativePath = $media->getPathRelativeToRoot();
+            abort_unless($disk->exists($relativePath), 404);
+        }
+
+        $stream = $disk->readStream($relativePath);
+        abort_if($stream === null, 404);
+
+        $mimeType = $useThumb
+            ? 'image/jpeg'
+            : ($media->mime_type !== '' ? $media->mime_type : 'application/octet-stream');
+
+        $headers = [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="'.addslashes($media->file_name).'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=3600',
+        ];
+
+        return response()->stream(static function () use ($stream): void {
+            fpassthru($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }, 200, $headers);
     }
 
     /**
@@ -122,7 +213,7 @@ final class ProductService
      */
     public function list(array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = Product::query();
+        $query = Product::query()->with('media');
         $this->applyStatus($query, $filters['status']);
 
         if ($filters['category'] !== 'all') {
@@ -232,6 +323,8 @@ final class ProductService
             'stockStatus' => $product->stockStatus(),
             'isActive' => (bool) $product->is_active,
             'notes' => $product->notes,
+            'imageUrl' => $product->imageUrl(),
+            'imageThumbUrl' => $product->imageThumbUrl(),
             'updatedAt' => $product->updated_at?->toIso8601String(),
         ];
     }
@@ -241,6 +334,7 @@ final class ProductService
      */
     public function preview(Product $product, bool $includeCost): array
     {
+        $product->loadMissing('media');
         $movements = $product->movements()
             ->with('user:id,name')
             ->orderByDesc('occurred_at')

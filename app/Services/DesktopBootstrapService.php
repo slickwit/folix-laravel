@@ -78,6 +78,7 @@ final class DesktopBootstrapService
 
         $products = $inventoryActive
             ? Product::query()
+                ->with('media')
                 ->where('is_active', true)
                 ->orderBy('name')
                 ->get()
@@ -218,6 +219,7 @@ final class DesktopBootstrapService
         $deletedProductIds = [];
         if ($inventoryActive) {
             $allChangedProducts = Product::withTrashed()
+                ->with('media')
                 ->where(static function ($query) use ($since): void {
                     $query->where('updated_at', '>', $since)
                         ->orWhere('deleted_at', '>', $since);

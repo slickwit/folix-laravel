@@ -46,6 +46,7 @@ class CounterCheckoutController extends Controller
         $perPage = TablePagination::resolvePerPage($request, 15);
 
         $catalogProducts = Product::query()
+            ->with('media')
             ->where('is_active', true)
             ->orderBy('name')
             ->orderBy('id')
@@ -63,6 +64,8 @@ class CounterCheckoutController extends Controller
                 'stockOnHand' => $product->stock_on_hand,
                 'lowStockThreshold' => $product->low_stock_threshold,
                 'stockStatus' => $product->stockStatus(),
+                'imageUrl' => $product->imageUrl(),
+                'imageThumbUrl' => $product->imageThumbUrl(),
             ])
             ->values()
             ->all();

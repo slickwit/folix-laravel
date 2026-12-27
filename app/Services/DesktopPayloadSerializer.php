@@ -243,6 +243,8 @@ final class DesktopPayloadSerializer
             'low_stock_threshold' => (int) $product->low_stock_threshold,
             'is_active' => (bool) $product->is_active,
             'notes' => $product->notes,
+            'image_url' => $product->imageUrl(),
+            'image_thumb_url' => $product->imageThumbUrl(),
             'updated_at' => $product->updated_at?->utc()->toIso8601String(),
         ];
     }

@@ -248,6 +248,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 ->group(function () {
                     Route::get('/', [InventoryController::class, 'index'])->name('index');
                     Route::post('/', [InventoryController::class, 'store'])->name('store');
+                    Route::get('{product}/image', [InventoryController::class, 'image'])->name('image');
                     Route::get('{product}/preview', [InventoryController::class, 'preview'])->name('preview');
                     Route::patch('{product}', [InventoryController::class, 'update'])->name('update');
                     Route::delete('{product}', [InventoryController::class, 'destroy'])->name('destroy');

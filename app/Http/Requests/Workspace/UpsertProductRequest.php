@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 class UpsertProductRequest extends FormRequest
@@ -41,6 +42,15 @@ class UpsertProductRequest extends FormRequest
             }
         } elseif (! $this->isMethod('PATCH') && ! $this->isMethod('PUT')) {
             $normalized['unit'] = 'pcs';
+        }
+
+        foreach (['track_inventory', 'is_active', 'remove_image'] as $boolField) {
+            if ($this->has($boolField) && is_string($this->input($boolField))) {
+                $parsed = filter_var($this->input($boolField), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($parsed !== null) {
+                    $normalized[$boolField] = $parsed;
+                }
+            }
         }
 
         if ($normalized !== []) {
@@ -87,7 +97,21 @@ class UpsertProductRequest extends FormRequest
             'opening_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'is_active' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.Product::MAX_IMAGE_KB],
+            'remove_image' => ['sometimes', 'boolean'],
         ];
+    }
+
+    public function imageFile(): ?UploadedFile
+    {
+        $file = $this->file('image');
+
+        return $file instanceof UploadedFile ? $file : null;
+    }
+
+    public function shouldRemoveImage(): bool
+    {
+        return (bool) $this->boolean('remove_image');
     }
 
     /**

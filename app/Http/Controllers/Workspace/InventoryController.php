@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InventoryController extends Controller
 {
@@ -82,7 +83,12 @@ class InventoryController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        $product = $products->create($organization, $request->productAttributes(), $actor);
+        $product = $products->create(
+            $organization,
+            $request->productAttributes(),
+            $actor,
+            $request->imageFile(),
+        );
         $message = "Added {$product->name}.";
 
         if ($request->expectsJson()) {
@@ -103,7 +109,13 @@ class InventoryController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        $updated = $products->update($product, $request->productAttributes(), $actor);
+        $updated = $products->update(
+            $product,
+            $request->productAttributes(),
+            $actor,
+            $request->imageFile(),
+            $request->shouldRemoveImage(),
+        );
         $message = "Updated {$updated->name}.";
 
         if ($request->expectsJson()) {
@@ -149,6 +161,17 @@ class InventoryController extends Controller
             'type' => 'success',
             'message' => $message,
         ]);
+    }
+
+    public function image(Request $request, Product $product, WorkspaceOrganization $workspace, ProductService $products): StreamedResponse
+    {
+        Gate::authorize('viewAny', [Product::class, $workspace->requireModel()]);
+
+        $variant = $request->query('variant') === Product::MEDIA_CONVERSION_THUMB
+            ? Product::MEDIA_CONVERSION_THUMB
+            : null;
+
+        return $products->streamImage($product, $variant);
     }
 
     public function preview(Request $request, Product $product, WorkspaceOrganization $workspace, ProductService $products): JsonResponse
