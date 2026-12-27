@@ -14,6 +14,7 @@ use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\ServiceRecordRevision;
 use App\Models\User;
+use App\Services\ClientPreviewService;
 use App\Services\ServiceRecordAttachmentService;
 use App\Support\AuditLog;
 use App\Support\BillingBalance;
@@ -28,6 +29,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -355,7 +357,20 @@ class ClientController extends Controller
             'defaultOccurredAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
             'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
             'prefillAppointment' => $prefillAppointment,
+            'initialAction' => $request->query('action') === 'log_service' ? 'log_service' : null,
         ]);
+    }
+
+    public function preview(
+        WorkspaceOrganization $workspace,
+        Client $client,
+        ClientPreviewService $previewService,
+    ): JsonResponse {
+        Gate::authorize('view', $client);
+
+        $organization = $workspace->requireModel();
+
+        return response()->json($previewService->build($organization, $client));
     }
 
     public function search(Request $request, WorkspaceOrganization $workspace): JsonResponse

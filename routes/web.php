@@ -137,6 +137,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('clients/import', [ClientImportController::class, 'store'])->name('clients.import.store');
             Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
             Route::get('clients/{client}', [ClientController::class, 'show'])->name('clients.show');
+            Route::get('clients/{client}/preview', [ClientController::class, 'preview'])->name('clients.preview');
             Route::get('clients/{client}/print', [ClientPrintController::class, 'profile'])->name('clients.print-profile');
             Route::get('clients/{client}/print/payments', [ClientPrintController::class, 'payments'])->name('clients.print-payments');
             Route::patch('clients/{client}', [ClientController::class, 'update'])->name('clients.update');
