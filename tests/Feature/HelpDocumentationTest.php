@@ -209,6 +209,11 @@ class HelpDocumentationTest extends TestCase
         $this->assertContains('Counter Checkout (void completed Order Slips & restock)', $permissionsCapabilities);
         $this->assertContains('Why is Void or Replace disabled on some payments in the Payment Ledger?', $faqQuestions);
         $this->assertStringContainsString('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.', $encoded);
+        $this->assertStringContainsString('Retail → Inventory', $encoded);
+        $this->assertStringContainsString('Retail → Counter Checkout', $encoded);
+        $this->assertStringContainsString('9 role-filtered', $encoded);
+        $this->assertStringContainsString('Manage Retail Inventory & Stock', $encoded);
+        $this->assertStringContainsString('Run Counter Checkout & Order Slips', $encoded);
         $this->assertStringNotContainsString('403', $encoded);
         $this->assertStringNotContainsString('/workspace/', $encoded);
 

@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
 use App\Models\Client;
+use App\Models\CounterSale;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
@@ -79,6 +81,10 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.has_custom_qr_cards', false)
                 ->where('readiness.has_follow_ups', true)
                 ->where('readiness.accepts_third_party_payers', true)
+                ->where('readiness.retail_inventory_active', false)
+                ->where('readiness.counter_checkout_active', false)
+                ->where('readiness.has_products', false)
+                ->where('readiness.has_counter_sales', false)
                 ->where('readiness.user_role', 'owner')
             );
 
@@ -102,6 +108,69 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.has_catalog_items', false)
                 ->where('readiness.has_follow_ups', false)
                 ->where('readiness.accepts_third_party_payers', false)
+                ->where('readiness.retail_inventory_active', false)
+                ->where('readiness.counter_checkout_active', false)
+                ->where('readiness.has_products', false)
+                ->where('readiness.has_counter_sales', false)
+            );
+    }
+
+    public function test_workflows_hub_exposes_retail_and_checkout_readiness_when_active(): void
+    {
+        [$retailOrg, $retailOwner] = $this->createOrgWithMembers([
+            'name' => 'Retail Clinic',
+            'entitled_modules' => ['retail_inventory', 'counter_checkout'],
+            'enabled_modules' => ['retail_inventory', 'counter_checkout'],
+        ]);
+        [, $otherOwner] = $this->createOrgWithMembers([
+            'name' => 'Empty Retail Clinic',
+            'entitled_modules' => ['retail_inventory', 'counter_checkout'],
+            'enabled_modules' => ['retail_inventory', 'counter_checkout'],
+        ]);
+
+        app(OrganizationContext::class)->run($retailOrg->id, function () use ($retailOwner): void {
+            Product::query()->create([
+                'name' => 'Whitening Toothpaste',
+                'selling_price_centavos' => 25000,
+                'cost_price_centavos' => 12000,
+                'track_inventory' => true,
+                'stock_on_hand' => 10,
+                'low_stock_threshold' => 3,
+                'is_active' => true,
+            ]);
+
+            CounterSale::query()->create([
+                'user_id' => $retailOwner->id,
+                'slip_number' => 'SLIP-20261227-0001',
+                'status' => CounterSale::STATUS_COMPLETED,
+                'retail_gross_centavos' => 25000,
+                'retail_net_centavos' => 25000,
+                'grand_total_centavos' => 25000,
+                'total_paid_centavos' => 25000,
+                'completed_at' => now(),
+            ]);
+        });
+
+        $this->actingAs($retailOwner)
+            ->get('/workspace/workflows')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workspace/workflows/index')
+                ->where('readiness.retail_inventory_active', true)
+                ->where('readiness.counter_checkout_active', true)
+                ->where('readiness.has_products', true)
+                ->where('readiness.has_counter_sales', true)
+            );
+
+        $this->actingAs($otherOwner)
+            ->get('/workspace/workflows')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workspace/workflows/index')
+                ->where('readiness.retail_inventory_active', true)
+                ->where('readiness.counter_checkout_active', true)
+                ->where('readiness.has_products', false)
+                ->where('readiness.has_counter_sales', false)
             );
     }
 
