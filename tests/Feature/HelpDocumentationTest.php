@@ -153,7 +153,7 @@ class HelpDocumentationTest extends TestCase
         $this->assertContains('Payment Acknowledgment Receipts', $pageNames);
         $this->assertContains('Pinned Client Alerts', $pageNames);
         $this->assertContains('Private Visit Photos & PDF Attachments', $pageNames);
-        $encoded = (string) json_encode($dentalDocs);
+        $encoded = (string) json_encode($dentalDocs, JSON_UNESCAPED_UNICODE);
         $this->assertStringContainsString('Tour Sample', $encoded);
         $this->assertStringContainsString('Upload-to-Regenerate QR', $encoded);
         $this->assertStringContainsString('Owner Only', $encoded);
@@ -170,5 +170,62 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringNotContainsString('zustand', strtolower($encoded));
         $this->assertStringNotContainsString('inertia', strtolower($encoded));
         $this->assertStringNotContainsString('spatie', strtolower($encoded));
+
+        // Verify v4.15 synced topics on standard (non-retail) org
+        $this->assertContains('Modules & Add-Ons', $dentalPageNames);
+        $this->assertNotContains('Retail Inventory & Stock Ledger', $dentalPageNames);
+        $this->assertNotContains('Counter Checkout & Order Slips', $dentalPageNames);
+        $this->assertStringContainsString('Quick-View Drawer', $encoded);
+        $this->assertStringContainsString('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.', $encoded);
+        $this->assertStringContainsString('12 hours', $encoded);
+        $this->assertStringContainsString('Remember Me', $encoded);
+        $this->assertStringContainsString('Resources → Workflows', $encoded);
+        $this->assertStringContainsString('7 role-filtered', $encoded);
+    }
+
+    public function test_documentation_and_pdfs_include_retail_inventory_and_counter_checkout_when_active(): void
+    {
+        [$retailOrg, $owner, $staff] = $this->createOrgWithOwnerAndStaff([
+            'name' => 'Glow Retail Salon',
+            'accepts_third_party_payers' => false,
+            'entitled_modules' => ['retail_inventory', 'counter_checkout'],
+            'enabled_modules' => ['retail_inventory', 'counter_checkout'],
+        ]);
+
+        $docs = app(WorkspaceDocumentationService::class)->buildForOrganization($retailOrg, forOwner: true);
+        $pageNames = array_column($docs['pages'], 'name');
+        $groupNames = array_column($docs['status_groups'], 'module');
+        $permissionsCapabilities = array_column($docs['permissions_matrix'], 'capability');
+        $faqQuestions = array_column($docs['faqs'], 'question');
+        $encoded = (string) json_encode($docs, JSON_UNESCAPED_UNICODE);
+
+        $this->assertTrue($docs['retail_inventory_active']);
+        $this->assertTrue($docs['counter_checkout_active']);
+        $this->assertContains('Retail Inventory & Stock Ledger', $pageNames);
+        $this->assertContains('Counter Checkout & Order Slips', $pageNames);
+        $this->assertContains('Inventory & Stock Ledger', $groupNames);
+        $this->assertContains('Counter Checkout & Order Slips', $groupNames);
+        $this->assertContains('Inventory (view catalog, record Stock In / Adjustment / Damage)', $permissionsCapabilities);
+        $this->assertContains('Counter Checkout (void completed Order Slips & restock)', $permissionsCapabilities);
+        $this->assertContains('Why is Void or Replace disabled on some payments in the Payment Ledger?', $faqQuestions);
+        $this->assertStringContainsString('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.', $encoded);
+        $this->assertStringNotContainsString('403', $encoded);
+        $this->assertStringNotContainsString('/workspace/', $encoded);
+
+        foreach ([$owner, $staff] as $user) {
+            $staffPdf = $this->actingAs($user)->get('/workspace/help/guidelines/staff.pdf');
+            $staffPdf->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $staffPdf->headers->get('Content-Type'));
+            $this->assertStringStartsWith('%PDF', (string) $staffPdf->getContent());
+        }
+
+        $ownerPdf = $this->actingAs($owner)->get('/workspace/help/guidelines/owner.pdf');
+        $ownerPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $ownerPdf->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', (string) $ownerPdf->getContent());
+
+        $this->actingAs($staff)
+            ->get('/workspace/help/guidelines/owner.pdf')
+            ->assertForbidden();
     }
 }
