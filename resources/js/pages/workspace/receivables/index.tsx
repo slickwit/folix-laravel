@@ -46,6 +46,12 @@ import {
     PaymentFormDialog,
     type EditablePendingPayment,
 } from '@/components/workspace/payment-form-dialog';
+import { ConfirmPaymentDialog } from '@/components/workspace/payment-lifecycle-dialogs';
+import { ReceivableDetailSheet } from '@/components/workspace/receivable-detail-sheet';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
+import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
+import { isInteractiveRowClick } from '@/lib/row-click';
+import type { PaymentItem } from '@/types';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import {
     getVerticalSampleService,
@@ -222,6 +228,49 @@ export default function ReceivablesIndex({
     const [isFetching, setIsFetching] = useState(false);
     const [editingPayment, setEditingPayment] =
         useState<EditablePendingPayment | null>(null);
+    const [detailReceivable, setDetailReceivable] =
+        useState<ReceivableItem | null>(null);
+    const [detailInitialTab, setDetailInitialTab] =
+        useState<WorkspaceRecordSheetTab>('details');
+    const [confirmingReceivable, setConfirmingReceivable] =
+        useState<PaymentItem | null>(null);
+
+    const openReceivableDetail = (
+        item: ReceivableItem,
+        tab: WorkspaceRecordSheetTab = 'details',
+    ) => {
+        setDetailInitialTab(tab);
+        setDetailReceivable(item);
+    };
+
+    const toConfirmPaymentItem = (item: ReceivableItem): PaymentItem => ({
+        id: item.id,
+        clientId: item.clientId,
+        clientName: item.clientName,
+        clientEmail: null,
+        clientPhone: null,
+        serviceRecordId: item.serviceRecordId,
+        serviceRecordTitle: item.serviceRecordTitle,
+        serviceRecordBilledMinor: null,
+        serviceRecordConfirmedPaidMinor: null,
+        amountMinor: item.amountMinor,
+        amountFormatted: (item.amountMinor / 100).toFixed(2),
+        currency: item.currency,
+        method: item.method,
+        methodLabel: item.methodLabel,
+        payerType: 'third_party',
+        payerName: item.payerName,
+        status: item.status,
+        providerReference: item.providerReference,
+        paidAt: null,
+        paidAtLocal: item.paidAtLocal,
+        lastReceiptSentAt: null,
+        createdAt: item.createdAt,
+        replacesPaymentId: null,
+        voidedAt: null,
+        voidedByName: null,
+        voidReason: null,
+    });
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const receivableIds = receivables.data.map((r) => r.id);
 
@@ -847,8 +896,21 @@ export default function ReceivablesIndex({
                                         {receivables.data.map((item) => (
                                             <tr
                                                 key={item.id}
+                                                onClick={(event) => {
+                                                    if (
+                                                        isInteractiveRowClick(
+                                                            event,
+                                                        )
+                                                    ) {
+                                                        return;
+                                                    }
+                                                    openReceivableDetail(
+                                                        item,
+                                                        'details',
+                                                    );
+                                                }}
                                                 className={cn(
-                                                    'align-middle transition-colors hover:bg-muted/35',
+                                                    'cursor-pointer align-middle transition-colors hover:bg-muted/35',
                                                     selectedIds.includes(
                                                         item.id,
                                                     ) && 'bg-primary/[0.04]',
@@ -919,6 +981,21 @@ export default function ReceivablesIndex({
                                                                 item.clientId,
                                                             )}
                                                             prefetch
+                                                            onClick={(
+                                                                event,
+                                                            ) => {
+                                                                if (
+                                                                    !isModifiedClick(
+                                                                        event,
+                                                                    )
+                                                                ) {
+                                                                    event.preventDefault();
+                                                                    openReceivableDetail(
+                                                                        item,
+                                                                        'client',
+                                                                    );
+                                                                }
+                                                            }}
                                                             className="font-medium text-foreground underline-offset-4 hover:underline"
                                                         >
                                                             {item.clientName}
@@ -1073,6 +1150,45 @@ export default function ReceivablesIndex({
                 editingPayment={editingPayment}
                 currency={currency}
                 defaultPaidAtLocal={defaultPaidAtLocal}
+            />
+
+            <ConfirmPaymentDialog
+                payment={confirmingReceivable}
+                defaultPaidAtLocal={defaultPaidAtLocal}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) {
+                        setConfirmingReceivable(null);
+                    }
+                }}
+            />
+
+            <ReceivableDetailSheet
+                receivable={detailReceivable}
+                open={detailReceivable !== null}
+                initialTab={detailInitialTab}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDetailReceivable(null);
+                    }
+                }}
+                onConfirmPayout={(item) =>
+                    setConfirmingReceivable(toConfirmPaymentItem(item))
+                }
+                onEditReference={(item) => openEditRef(item)}
+                onEditClaim={(item) =>
+                    setEditingPayment({
+                        id: item.id,
+                        clientId: item.clientId,
+                        clientName: item.clientName,
+                        serviceRecordId: item.serviceRecordId,
+                        serviceRecordTitle: item.serviceRecordTitle,
+                        amountMinor: item.amountMinor,
+                        method: item.method,
+                        payerType: 'third_party',
+                        payerName: item.payerName,
+                        providerReference: item.providerReference,
+                    })
+                }
             />
 
             {/* Edit Reference / LOA Dialog */}

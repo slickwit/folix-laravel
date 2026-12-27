@@ -42,10 +42,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import {
-    ClientQuickViewSheet,
-    shouldInterceptClientPreviewClick,
-} from '@/components/workspace/client-quick-view-sheet';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
+import { ServiceRecordDetailSheet } from '@/components/workspace/service-record-detail-sheet';
+import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
+import { isInteractiveRowClick } from '@/lib/row-click';
+import { isTourSampleId } from '@/lib/workflow-sample-data';
 import { CollectPaymentDialog } from '@/components/workspace/collect-payment-dialog';
 import { EmptyState } from '@/components/workspace/empty-state';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
@@ -210,12 +211,21 @@ export default function ServiceRecordsIndex({
     const [followUpInput, setFollowUpInput] = useState<FollowUpFilter>(
         filters.follow_up || 'all',
     );
-    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
-        null,
-    );
+    const [detailRecord, setDetailRecord] =
+        useState<ServiceRecordListItem | null>(null);
+    const [detailInitialTab, setDetailInitialTab] =
+        useState<WorkspaceRecordSheetTab>('details');
     const [logDialogOpen, setLogDialogOpen] = useState(false);
     const [collectTarget, setCollectTarget] =
         useState<ServiceRecordListItem | null>(null);
+
+    const openRecordDetail = (
+        record: ServiceRecordListItem,
+        tab: WorkspaceRecordSheetTab = 'details',
+    ) => {
+        setDetailInitialTab(tab);
+        setDetailRecord(record);
+    };
 
     useEffect(() => {
         setLayoutProps({
@@ -841,8 +851,21 @@ export default function ServiceRecordsIndex({
                                         return (
                                             <div
                                                 key={record.id}
+                                                onClick={(event) => {
+                                                    if (
+                                                        isInteractiveRowClick(
+                                                            event,
+                                                        )
+                                                    ) {
+                                                        return;
+                                                    }
+                                                    openRecordDetail(
+                                                        record,
+                                                        'details',
+                                                    );
+                                                }}
                                                 className={cn(
-                                                    'flex flex-col gap-3 transition-colors hover:bg-muted/35 lg:flex-row lg:items-center lg:justify-between',
+                                                    'flex cursor-pointer flex-col gap-3 transition-colors hover:bg-muted/35 lg:flex-row lg:items-center lg:justify-between',
                                                     isDense
                                                         ? 'px-4 py-2.5'
                                                         : 'p-4',
@@ -939,13 +962,17 @@ export default function ServiceRecordsIndex({
                                                                     event,
                                                                 ) => {
                                                                     if (
-                                                                        shouldInterceptClientPreviewClick(
+                                                                        !isModifiedClick(
                                                                             event,
+                                                                        ) &&
+                                                                        !isTourSampleId(
                                                                             record.clientId,
                                                                         )
                                                                     ) {
-                                                                        setQuickViewClientId(
-                                                                            record.clientId,
+                                                                        event.preventDefault();
+                                                                        openRecordDetail(
+                                                                            record,
+                                                                            'client',
                                                                         );
                                                                     }
                                                                 }}
@@ -1199,14 +1226,22 @@ export default function ServiceRecordsIndex({
                 target={sendSummaryTarget}
             />
 
-            <ClientQuickViewSheet
-                clientId={quickViewClientId}
-                open={quickViewClientId !== null}
+            <ServiceRecordDetailSheet
+                record={detailRecord}
+                open={detailRecord !== null}
+                currency={currency}
+                initialTab={detailInitialTab}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setQuickViewClientId(null);
+                        setDetailRecord(null);
                     }
                 }}
+                onCollectPayment={(record) =>
+                    setCollectTarget(record as ServiceRecordListItem)
+                }
+                onSendSummary={(record) =>
+                    openSendSummaryFor(record as ServiceRecordListItem)
+                }
             />
         </>
     );

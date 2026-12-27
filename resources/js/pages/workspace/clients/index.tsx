@@ -44,6 +44,8 @@ import {
 } from '@/components/workspace/client-quick-view-sheet';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
+import { isInteractiveRowClick } from '@/lib/row-click';
+import { isTourSampleId } from '@/lib/workflow-sample-data';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -681,7 +683,16 @@ export default function ClientsIndex({
                             {clients.data.map((client) => (
                                 <li
                                     key={client.id}
-                                    className={`flex flex-col justify-between gap-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center ${
+                                    onClick={(event) => {
+                                        if (
+                                            isInteractiveRowClick(event) ||
+                                            isTourSampleId(client.id)
+                                        ) {
+                                            return;
+                                        }
+                                        setQuickViewClientId(client.id);
+                                    }}
+                                    className={`flex cursor-pointer flex-col justify-between gap-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center ${
                                         isDense
                                             ? 'px-3 py-2 sm:px-4'
                                             : 'px-4 py-3.5 sm:px-5'

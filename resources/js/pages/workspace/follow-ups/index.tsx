@@ -48,6 +48,10 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { EmptyState } from '@/components/workspace/empty-state';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
+import { FollowUpDetailSheet } from '@/components/workspace/follow-up-detail-sheet';
+import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
+import { isInteractiveRowClick } from '@/lib/row-click';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import {
     getVerticalSampleService,
@@ -150,6 +154,17 @@ export default function FollowUpsIndex({
         BulkReminderItem[]
     >([]);
     const [bulkEmailSubmitting, setBulkEmailSubmitting] = useState(false);
+    const [detailItem, setDetailItem] = useState<FollowUpPageItem | null>(null);
+    const [detailInitialTab, setDetailInitialTab] =
+        useState<WorkspaceRecordSheetTab>('details');
+
+    const openFollowUpDetail = (
+        item: FollowUpPageItem,
+        tab: WorkspaceRecordSheetTab = 'details',
+    ) => {
+        setDetailInitialTab(tab);
+        setDetailItem(item);
+    };
 
     const { data, setData, patch, processing, errors, reset, clearErrors } =
         useForm({
@@ -615,8 +630,21 @@ export default function FollowUpsIndex({
                                             return (
                                                 <tr
                                                     key={item.id}
+                                                    onClick={(event) => {
+                                                        if (
+                                                            isInteractiveRowClick(
+                                                                event,
+                                                            )
+                                                        ) {
+                                                            return;
+                                                        }
+                                                        openFollowUpDetail(
+                                                            item,
+                                                            'details',
+                                                        );
+                                                    }}
                                                     className={cn(
-                                                        'align-top transition-colors hover:bg-muted/35',
+                                                        'cursor-pointer align-top transition-colors hover:bg-muted/35',
                                                         isSelected(item.id) &&
                                                             'bg-primary/[0.04]',
                                                     )}
@@ -653,6 +681,21 @@ export default function FollowUpsIndex({
                                                                     item.clientId,
                                                                 )}
                                                                 prefetch
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    if (
+                                                                        !isModifiedClick(
+                                                                            event,
+                                                                        )
+                                                                    ) {
+                                                                        event.preventDefault();
+                                                                        openFollowUpDetail(
+                                                                            item,
+                                                                            'client',
+                                                                        );
+                                                                    }
+                                                                }}
                                                                 className="font-medium text-foreground underline-offset-4 hover:underline"
                                                             >
                                                                 {
@@ -1060,6 +1103,20 @@ export default function FollowUpsIndex({
                         );
                     })
                 }
+            />
+
+            <FollowUpDetailSheet
+                item={detailItem}
+                open={detailItem !== null}
+                initialTab={detailInitialTab}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDetailItem(null);
+                    }
+                }}
+                onMarkDone={(item) => setCompletingItem(item)}
+                onRemind={(item) => openReminderDialog(item)}
+                onReschedule={(item) => openReschedule(item)}
             />
         </>
     );

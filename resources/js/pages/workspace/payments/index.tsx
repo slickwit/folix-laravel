@@ -3,7 +3,9 @@ import {
     Ban,
     Check,
     Download,
+    Eye,
     Mail,
+    MoreHorizontal,
     Pencil,
     Plus,
     Printer,
@@ -51,11 +53,19 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { EmptyState } from '@/components/workspace/empty-state';
 import {
-    ClientQuickViewSheet,
-    shouldInterceptClientPreviewClick,
-} from '@/components/workspace/client-quick-view-sheet';
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { EmptyState } from '@/components/workspace/empty-state';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
+import { PaymentDetailSheet } from '@/components/workspace/payment-detail-sheet';
+import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
+import { isInteractiveRowClick } from '@/lib/row-click';
+import { isTourSampleId } from '@/lib/workflow-sample-data';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import {
@@ -183,9 +193,19 @@ export default function PaymentsIndex({
         warnings: ClientMessageWarning[];
     } | null>(null);
     const [sendingReceipt, setSendingReceipt] = useState(false);
-    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
+    const [detailPayment, setDetailPayment] = useState<PaymentItem | null>(
         null,
     );
+    const [detailInitialTab, setDetailInitialTab] =
+        useState<WorkspaceRecordSheetTab>('details');
+
+    const openPaymentDetail = (
+        payment: PaymentItem,
+        tab: WorkspaceRecordSheetTab = 'details',
+    ) => {
+        setDetailInitialTab(tab);
+        setDetailPayment(payment);
+    };
 
     const openSendReceipt = (payment: PaymentItem) => {
         const msg = buildPaymentReceiptMessage(payment, organization);
@@ -1059,8 +1079,21 @@ export default function PaymentsIndex({
                                             return (
                                                 <tr
                                                     key={payment.id}
+                                                    onClick={(event) => {
+                                                        if (
+                                                            isInteractiveRowClick(
+                                                                event,
+                                                            )
+                                                        ) {
+                                                            return;
+                                                        }
+                                                        openPaymentDetail(
+                                                            payment,
+                                                            'details',
+                                                        );
+                                                    }}
                                                     className={cn(
-                                                        'align-top transition-colors hover:bg-muted/35',
+                                                        'cursor-pointer align-top transition-colors hover:bg-muted/35',
                                                         isSelected(
                                                             payment.id,
                                                         ) &&
@@ -1120,13 +1153,17 @@ export default function PaymentsIndex({
                                                                     event,
                                                                 ) => {
                                                                     if (
-                                                                        shouldInterceptClientPreviewClick(
+                                                                        !isModifiedClick(
                                                                             event,
+                                                                        ) &&
+                                                                        !isTourSampleId(
                                                                             payment.clientId,
                                                                         )
                                                                     ) {
-                                                                        setQuickViewClientId(
-                                                                            payment.clientId,
+                                                                        event.preventDefault();
+                                                                        openPaymentDetail(
+                                                                            payment,
+                                                                            'client',
                                                                         );
                                                                     }
                                                                 }}
@@ -1224,65 +1261,28 @@ export default function PaymentsIndex({
                                                     <td className="px-4 py-3 text-right whitespace-nowrap">
                                                         <div className="inline-flex flex-nowrap items-center justify-end gap-1">
                                                             {payment.status ===
-                                                                'confirmed' && (
-                                                                <>
+                                                                'pending' &&
+                                                                permissions.confirmPayments && (
                                                                     <Button
                                                                         type="button"
-                                                                        variant="outline"
                                                                         size="sm"
                                                                         onClick={() =>
-                                                                            openSendReceipt(
+                                                                            setConfirmingPayment(
                                                                                 payment,
                                                                             )
                                                                         }
                                                                     >
-                                                                        <Mail aria-hidden="true" />
+                                                                        <Check aria-hidden="true" />
                                                                         <span>
-                                                                            Receipt
+                                                                            Confirm
                                                                         </span>
                                                                     </Button>
-                                                                    <Button
-                                                                        asChild
-                                                                        variant="ghost"
-                                                                        size="icon-sm"
-                                                                        className="shrink-0"
-                                                                        title="Print Receipt"
-                                                                    >
-                                                                        <a
-                                                                            href={showPaymentReceipt.url(
-                                                                                payment.id,
-                                                                            )}
-                                                                            target="_blank"
-                                                                            rel="noreferrer"
-                                                                            aria-label="Print Receipt"
-                                                                        >
-                                                                            <Receipt aria-hidden="true" />
-                                                                        </a>
-                                                                    </Button>
-                                                                </>
-                                                            )}
-                                                            {permissions.createPayments && (
-                                                                <Button
-                                                                    asChild
-                                                                    variant="ghost"
-                                                                    size="icon-sm"
-                                                                    title="Print Summary"
-                                                                >
-                                                                    <Link
-                                                                        href={printPayment.url(
-                                                                            payment.id,
-                                                                        )}
-                                                                        aria-label="Print Summary"
-                                                                    >
-                                                                        <Printer aria-hidden="true" />
-                                                                    </Link>
-                                                                </Button>
-                                                            )}
+                                                                )}
 
-                                                            {(permissions.createPayments ||
-                                                                permissions.confirmPayments) &&
-                                                                payment.status ===
-                                                                    'pending' && (
+                                                            {payment.status ===
+                                                                'pending' &&
+                                                                !permissions.confirmPayments &&
+                                                                permissions.createPayments && (
                                                                     <Button
                                                                         type="button"
                                                                         variant="outline"
@@ -1300,64 +1300,163 @@ export default function PaymentsIndex({
                                                                     </Button>
                                                                 )}
 
-                                                            {permissions.confirmPayments &&
-                                                                payment.status ===
-                                                                    'pending' && (
-                                                                    <Button
-                                                                        type="button"
-                                                                        size="sm"
-                                                                        onClick={() =>
-                                                                            setConfirmingPayment(
-                                                                                payment,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <Check aria-hidden="true" />
-                                                                        <span>
-                                                                            Confirm
-                                                                        </span>
-                                                                    </Button>
-                                                                )}
+                                                            {payment.status ===
+                                                                'confirmed' && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        openSendReceipt(
+                                                                            payment,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Mail aria-hidden="true" />
+                                                                    <span>
+                                                                        Receipt
+                                                                    </span>
+                                                                </Button>
+                                                            )}
 
-                                                            {permissions.voidOrReplacePayments &&
-                                                                payment.status ===
-                                                                    'confirmed' && (
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger
+                                                                    asChild
+                                                                >
                                                                     <Button
                                                                         type="button"
-                                                                        variant="outline"
-                                                                        size="sm"
-                                                                        onClick={() =>
-                                                                            setReplacingPayment(
-                                                                                payment,
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <RefreshCw aria-hidden="true" />
-                                                                        <span>
-                                                                            Replace
-                                                                        </span>
-                                                                    </Button>
-                                                                )}
-
-                                                            {permissions.voidOrReplacePayments &&
-                                                                payment.status !==
-                                                                    'voided' && (
-                                                                    <Button
-                                                                        type="button"
+                                                                        size="icon-sm"
                                                                         variant="ghost"
-                                                                        size="sm"
-                                                                        onClick={() =>
-                                                                            setVoidingPayment(
+                                                                        aria-label={`More actions for payment ${payment.id}`}
+                                                                    >
+                                                                        <MoreHorizontal
+                                                                            aria-hidden="true"
+                                                                            className="size-4"
+                                                                        />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent
+                                                                    align="end"
+                                                                    className="w-48"
+                                                                >
+                                                                    <DropdownMenuItem
+                                                                        onSelect={() =>
+                                                                            openPaymentDetail(
                                                                                 payment,
+                                                                                'details',
                                                                             )
                                                                         }
                                                                     >
-                                                                        <Ban aria-hidden="true" />
-                                                                        <span>
-                                                                            Void
-                                                                        </span>
-                                                                    </Button>
-                                                                )}
+                                                                        <Eye
+                                                                            aria-hidden="true"
+                                                                            className="mr-2 size-4"
+                                                                        />
+                                                                        View
+                                                                        Details
+                                                                    </DropdownMenuItem>
+
+                                                                    {payment.status ===
+                                                                        'pending' &&
+                                                                        (permissions.createPayments ||
+                                                                            permissions.confirmPayments) && (
+                                                                            <DropdownMenuItem
+                                                                                onSelect={() =>
+                                                                                    setEditingPayment(
+                                                                                        payment,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <Pencil
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Edit
+                                                                                Payment
+                                                                            </DropdownMenuItem>
+                                                                        )}
+
+                                                                    {payment.status ===
+                                                                        'confirmed' && (
+                                                                        <DropdownMenuItem
+                                                                            asChild
+                                                                        >
+                                                                            <a
+                                                                                href={showPaymentReceipt.url(
+                                                                                    payment.id,
+                                                                                )}
+                                                                                target="_blank"
+                                                                                rel="noreferrer"
+                                                                            >
+                                                                                <Receipt
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Print
+                                                                                Receipt
+                                                                            </a>
+                                                                        </DropdownMenuItem>
+                                                                    )}
+
+                                                                    {permissions.createPayments && (
+                                                                        <DropdownMenuItem
+                                                                            asChild
+                                                                        >
+                                                                            <Link
+                                                                                href={printPayment.url(
+                                                                                    payment.id,
+                                                                                )}
+                                                                            >
+                                                                                <Printer
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Print
+                                                                                Summary
+                                                                            </Link>
+                                                                        </DropdownMenuItem>
+                                                                    )}
+
+                                                                    {permissions.voidOrReplacePayments &&
+                                                                        payment.status !==
+                                                                            'voided' && (
+                                                                            <>
+                                                                                <DropdownMenuSeparator />
+                                                                                {payment.status ===
+                                                                                    'confirmed' && (
+                                                                                    <DropdownMenuItem
+                                                                                        onSelect={() =>
+                                                                                            setReplacingPayment(
+                                                                                                payment,
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        <RefreshCw
+                                                                                            aria-hidden="true"
+                                                                                            className="mr-2 size-4"
+                                                                                        />
+                                                                                        Replace
+                                                                                        Payment
+                                                                                    </DropdownMenuItem>
+                                                                                )}
+                                                                                <DropdownMenuItem
+                                                                                    className="text-destructive focus:text-destructive"
+                                                                                    onSelect={() =>
+                                                                                        setVoidingPayment(
+                                                                                            payment,
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <Ban
+                                                                                        aria-hidden="true"
+                                                                                        className="mr-2 size-4"
+                                                                                    />
+                                                                                    Void
+                                                                                    Payment
+                                                                                </DropdownMenuItem>
+                                                                            </>
+                                                                        )}
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -1491,14 +1590,20 @@ export default function PaymentsIndex({
                 }}
             />
 
-            <ClientQuickViewSheet
-                clientId={quickViewClientId}
-                open={quickViewClientId !== null}
+            <PaymentDetailSheet
+                payment={detailPayment}
+                open={detailPayment !== null}
+                initialTab={detailInitialTab}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setQuickViewClientId(null);
+                        setDetailPayment(null);
                     }
                 }}
+                onConfirm={(payment) => setConfirmingPayment(payment)}
+                onEdit={(payment) => setEditingPayment(payment)}
+                onSendReceipt={(payment) => openSendReceipt(payment)}
+                onReplace={(payment) => setReplacingPayment(payment)}
+                onVoid={(payment) => setVoidingPayment(payment)}
             />
         </>
     );

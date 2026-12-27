@@ -8,6 +8,7 @@ import {
     Bell,
     Calendar,
     Check,
+    CheckCircle2,
     ChevronLeft,
     ChevronRight,
     ClipboardCheck,
@@ -24,7 +25,7 @@ import {
     UserPlus,
     UserX,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     index as appointmentsIndex,
@@ -35,17 +36,28 @@ import {
     transition as transitionAppointment,
     update as updateAppointment,
 } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
-import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
+import {
+    search as searchClients,
+    show as showClient,
+} from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import {
     BulkClientReminderDialog,
     type BulkReminderItem,
 } from '@/components/bulk-client-reminder-dialog';
 import { ClientAlertBanner } from '@/components/client-alert-banner';
-import { ClientCombobox } from '@/components/client-combobox';
 import {
-    ClientQuickViewSheet,
-    shouldInterceptClientPreviewClick,
-} from '@/components/workspace/client-quick-view-sheet';
+    ClientCombobox,
+    type ClientSearchResult,
+} from '@/components/client-combobox';
+import { AppointmentDetailSheet } from '@/components/workspace/appointment-detail-sheet';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
+import {
+    LogServiceRecordDialog,
+    type LogServiceRecordPrefill,
+} from '@/components/workspace/log-service-record-dialog';
+import type { WorkspaceRecordSheetTab } from '@/components/workspace/workspace-record-sheet';
+import { isInteractiveRowClick } from '@/lib/row-click';
+import { isTourSampleId } from '@/lib/workflow-sample-data';
 import {
     SendClientMessageDialog,
     type ClientMessageWarning,
@@ -60,7 +72,11 @@ import { TablePrintMenu } from '@/components/data-table/table-print-menu';
 import { useTableDensity } from '@/components/data-table/use-table-density';
 import { useTableSelection } from '@/components/data-table/use-table-selection';
 import { Checkbox } from '@/components/ui/checkbox';
-import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
+import {
+    formatPhPhoneDisplay,
+    formatPhPhoneInput,
+    normalizePhPhoneSearch,
+} from '@/lib/format-phone';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -316,9 +332,22 @@ export default function AppointmentsIndex({
         BulkReminderItem[]
     >([]);
     const [bulkEmailSubmitting, setBulkEmailSubmitting] = useState(false);
-    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
-        null,
-    );
+    const [detailAppointment, setDetailAppointment] =
+        useState<AppointmentItem | null>(null);
+    const [detailInitialTab, setDetailInitialTab] =
+        useState<WorkspaceRecordSheetTab>('details');
+    const [logServiceTarget, setLogServiceTarget] = useState<{
+        client: { id: string; displayName: string; phone?: string | null };
+        prefill: LogServiceRecordPrefill;
+    } | null>(null);
+
+    const openAppointmentDetail = (
+        item: AppointmentItem,
+        tab: WorkspaceRecordSheetTab = 'details',
+    ) => {
+        setDetailInitialTab(tab);
+        setDetailAppointment(item);
+    };
 
     const openBulkReminderDialog = () => {
         const nowMs = new Date().getTime();
@@ -404,6 +433,12 @@ export default function AppointmentsIndex({
     );
     const [selectedClientLabel, setSelectedClientLabel] = useState('');
     const [linkClientLabel, setLinkClientLabel] = useState('');
+    const [matchedExistingClient, setMatchedExistingClient] = useState<{
+        client: ClientSearchResult;
+        reason: 'phone' | 'name';
+    } | null>(null);
+    const [searchingExistingMatch, setSearchingExistingMatch] = useState(false);
+    const userTouchedLinkClientRef = useRef(false);
 
     const linkForm = useForm({
         mode: 'existing' as 'existing' | 'create' | 'check_in',
@@ -818,7 +853,9 @@ export default function AppointmentsIndex({
 
     const openLinkDialog = (item: AppointmentItem) => {
         linkForm.clearErrors();
+        userTouchedLinkClientRef.current = false;
         setLinkClientLabel('');
+        setMatchedExistingClient(null);
         const matchedCheckIn = recentUnlinkedCheckIns.find((checkIn) =>
             isCloseCheckInMatch(item, checkIn),
         );
@@ -833,6 +870,119 @@ export default function AppointmentsIndex({
         });
         setLinkingItem(item);
     };
+
+    useEffect(() => {
+        if (!linkingItem) {
+            setMatchedExistingClient(null);
+            setSearchingExistingMatch(false);
+            return;
+        }
+
+        const controller = new AbortController();
+        const apptDigits = (linkingItem.clientPhone ?? '').replace(/\D+/g, '');
+        const apptName = linkingItem.clientName.trim().toLowerCase();
+
+        const fetchCandidates = async (
+            q: string,
+        ): Promise<ClientSearchResult[]> => {
+            const response = await fetch(searchClients.url({ query: { q } }), {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!response.ok) {
+                return [];
+            }
+            const json = (await response.json()) as {
+                clients?: ClientSearchResult[];
+            };
+            return json.clients ?? [];
+        };
+
+        const runLookup = async () => {
+            setSearchingExistingMatch(true);
+            try {
+                let found: {
+                    client: ClientSearchResult;
+                    reason: 'phone' | 'name';
+                } | null = null;
+
+                if (apptDigits.length >= 7) {
+                    const phoneQuery = normalizePhPhoneSearch(
+                        linkingItem.clientPhone ?? '',
+                    );
+                    if (phoneQuery !== '') {
+                        const phoneCandidates =
+                            await fetchCandidates(phoneQuery);
+                        const match = phoneCandidates.find((candidate) => {
+                            const cDigits = (candidate.phone ?? '').replace(
+                                /\D+/g,
+                                '',
+                            );
+                            return (
+                                cDigits.length >= 7 &&
+                                cDigits.slice(-7) === apptDigits.slice(-7)
+                            );
+                        });
+                        if (match) {
+                            found = { client: match, reason: 'phone' };
+                        }
+                    }
+                }
+
+                if (!found && apptName.length >= 2) {
+                    const nameCandidates = await fetchCandidates(
+                        linkingItem.clientName.trim(),
+                    );
+                    const exactMatch = nameCandidates.find(
+                        (candidate) =>
+                            candidate.displayName.trim().toLowerCase() ===
+                            apptName,
+                    );
+                    const partialMatch =
+                        !exactMatch && apptName.length >= 3
+                            ? nameCandidates.find((candidate) => {
+                                  const cName = candidate.displayName
+                                      .trim()
+                                      .toLowerCase();
+                                  return (
+                                      cName.length >= 3 &&
+                                      (cName.includes(apptName) ||
+                                          apptName.includes(cName))
+                                  );
+                              })
+                            : undefined;
+                    const best = exactMatch ?? partialMatch;
+                    if (best) {
+                        found = { client: best, reason: 'name' };
+                    }
+                }
+
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                setMatchedExistingClient(found);
+
+                if (found && !userTouchedLinkClientRef.current) {
+                    setLinkClientLabel(
+                        `${found.client.displayName}${found.client.phone ? ` (${formatPhPhoneDisplay(found.client.phone)})` : ''}`,
+                    );
+                    linkForm.setData('client_id', found.client.id);
+                }
+            } catch {
+                // Ignore aborted requests
+            } finally {
+                if (!controller.signal.aborted) {
+                    setSearchingExistingMatch(false);
+                }
+            }
+        };
+
+        void runLookup();
+
+        return () => controller.abort();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkingItem]);
 
     const handleLinkSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -1404,7 +1554,20 @@ export default function AppointmentsIndex({
                                             return (
                                                 <tr
                                                     key={item.id}
-                                                    className="align-middle transition-colors hover:bg-muted/35"
+                                                    onClick={(event) => {
+                                                        if (
+                                                            isInteractiveRowClick(
+                                                                event,
+                                                            )
+                                                        ) {
+                                                            return;
+                                                        }
+                                                        openAppointmentDetail(
+                                                            item,
+                                                            'details',
+                                                        );
+                                                    }}
+                                                    className="cursor-pointer align-middle transition-colors hover:bg-muted/35"
                                                 >
                                                     <td
                                                         className={
@@ -1470,13 +1633,17 @@ export default function AppointmentsIndex({
                                                                             event,
                                                                         ) => {
                                                                             if (
-                                                                                shouldInterceptClientPreviewClick(
+                                                                                !isModifiedClick(
                                                                                     event,
+                                                                                ) &&
+                                                                                !isTourSampleId(
                                                                                     item.clientId,
                                                                                 )
                                                                             ) {
-                                                                                setQuickViewClientId(
-                                                                                    item.clientId,
+                                                                                event.preventDefault();
+                                                                                openAppointmentDetail(
+                                                                                    item,
+                                                                                    'client',
                                                                                 );
                                                                             }
                                                                         }}
@@ -2413,9 +2580,20 @@ export default function AppointmentsIndex({
                             Link or Create {labels.client}
                         </DialogTitle>
                         <DialogDescription>
-                            {linkingItem
-                                ? `Attach ${linkingItem.clientName}'s appointment (${linkingItem.title}) to a ${labels.client.toLowerCase()} record so you can log a ${labels.serviceRecord.toLowerCase()}.`
-                                : ''}
+                            {linkingItem ? (
+                                <>
+                                    Attach{' '}
+                                    <strong className="font-semibold text-foreground">
+                                        {linkingItem.clientName}
+                                    </strong>
+                                    &apos;s appointment ({linkingItem.title}) to
+                                    a {labels.client.toLowerCase()} record so
+                                    you can log a{' '}
+                                    {labels.serviceRecord.toLowerCase()}.
+                                </>
+                            ) : (
+                                ''
+                            )}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -2495,9 +2673,10 @@ export default function AppointmentsIndex({
                                     currency={currency}
                                     placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
                                     onSelect={(chosen) => {
+                                        userTouchedLinkClientRef.current = true;
                                         setLinkClientLabel(
                                             chosen
-                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                ? `${chosen.displayName}${chosen.phone ? ` (${formatPhPhoneDisplay(chosen.phone)})` : ''}`
                                                 : '',
                                         );
                                         linkForm.setData(
@@ -2506,6 +2685,80 @@ export default function AppointmentsIndex({
                                         );
                                     }}
                                 />
+                                {searchingExistingMatch ? (
+                                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                        <Loader2
+                                            aria-hidden="true"
+                                            className="size-3 animate-spin"
+                                        />
+                                        <span>
+                                            Checking for matching{' '}
+                                            {labels.client.toLowerCase()}…
+                                        </span>
+                                    </p>
+                                ) : matchedExistingClient &&
+                                  linkForm.data.client_id ===
+                                      matchedExistingClient.client.id ? (
+                                    <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-200">
+                                        <CheckCircle2
+                                            aria-hidden="true"
+                                            className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                                        />
+                                        <p>
+                                            Matched existing{' '}
+                                            {labels.client.toLowerCase()} by{' '}
+                                            {matchedExistingClient.reason} (
+                                            <strong className="font-semibold">
+                                                {
+                                                    matchedExistingClient.client
+                                                        .displayName
+                                                }
+                                            </strong>
+                                            {matchedExistingClient.client.phone
+                                                ? ` · ${formatPhPhoneDisplay(matchedExistingClient.client.phone)}`
+                                                : ''}
+                                            ) — pre-selected. Verify before
+                                            linking.
+                                        </p>
+                                    </div>
+                                ) : matchedExistingClient ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                                        <span>
+                                            Suggested match:{' '}
+                                            <strong className="font-medium text-foreground">
+                                                {
+                                                    matchedExistingClient.client
+                                                        .displayName
+                                                }
+                                            </strong>{' '}
+                                            (by {matchedExistingClient.reason})
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                userTouchedLinkClientRef.current = true;
+                                                setLinkClientLabel(
+                                                    `${matchedExistingClient.client.displayName}${matchedExistingClient.client.phone ? ` (${formatPhPhoneDisplay(matchedExistingClient.client.phone)})` : ''}`,
+                                                );
+                                                linkForm.setData(
+                                                    'client_id',
+                                                    matchedExistingClient.client
+                                                        .id,
+                                                );
+                                            }}
+                                            className="cursor-pointer font-medium text-primary underline-offset-4 hover:underline"
+                                        >
+                                            Use match
+                                        </button>
+                                    </div>
+                                ) : linkForm.data.client_id === '' ? (
+                                    <p className="text-xs text-muted-foreground">
+                                        No existing{' '}
+                                        {labels.client.toLowerCase()} matched
+                                        this name or phone — search above or
+                                        switch to Create New.
+                                    </p>
+                                ) : null}
                                 {linkForm.errors.client_id && (
                                     <p className="text-xs text-destructive">
                                         {linkForm.errors.client_id}
@@ -2886,15 +3139,62 @@ export default function AppointmentsIndex({
                 }
             />
 
-            <ClientQuickViewSheet
-                clientId={quickViewClientId}
-                open={quickViewClientId !== null}
+            <AppointmentDetailSheet
+                appointment={detailAppointment}
+                open={detailAppointment !== null}
+                isBusy={
+                    detailAppointment !== null &&
+                    transitioningId === detailAppointment.id
+                }
+                initialTab={detailInitialTab}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setQuickViewClientId(null);
+                        setDetailAppointment(null);
                     }
                 }}
+                onTransition={(id, nextStatus) => {
+                    setDetailAppointment(null);
+                    handleTransition(id, nextStatus);
+                }}
+                onEdit={(item) => openEdit(item)}
+                onLinkClient={(item) => openLinkDialog(item)}
+                onLogService={(item) => {
+                    if (!item.clientId) {
+                        return;
+                    }
+                    setLogServiceTarget({
+                        client: {
+                            id: item.clientId,
+                            displayName: item.clientName,
+                            phone: item.clientPhone,
+                        },
+                        prefill: {
+                            appointmentId: item.id,
+                            title: item.title,
+                            serviceCatalogItemId: item.serviceCatalogItemId,
+                            assignedUserId: item.assignedUserId ?? null,
+                        },
+                    });
+                }}
+                onSendMessage={(item, kind) => openMessageDialog(item, kind)}
+                onRequestCancel={(item) => setConfirmCancelItem(item)}
             />
+
+            {logServiceTarget && (
+                <LogServiceRecordDialog
+                    open={logServiceTarget !== null}
+                    onOpenChange={(nextOpen) => {
+                        if (!nextOpen) {
+                            setLogServiceTarget(null);
+                        }
+                    }}
+                    fixedClient={logServiceTarget.client}
+                    prefill={logServiceTarget.prefill}
+                    onSaved={() => {
+                        router.reload({ preserveUrl: true });
+                    }}
+                />
+            )}
         </>
     );
 }

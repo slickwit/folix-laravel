@@ -38,7 +38,9 @@ import {
     type UnlinkedAppointmentOption,
 } from '@/components/workspace/intake-submission-drawer';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
+import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
+import { isInteractiveRowClick } from '@/lib/row-click';
 import {
     getVerticalSampleService,
     notifyTourSampleAction,
@@ -101,9 +103,20 @@ export default function CheckInsIndex({
     const [qrOpen, setQrOpen] = useState(false);
     const [activeSubmission, setActiveSubmission] =
         useState<IntakeSubmissionItem | null>(inspectedSubmission);
+    const [activeSubmissionTab, setActiveSubmissionTab] = useState<
+        'details' | 'client'
+    >('details');
     const [prefillSubmission, setPrefillSubmission] =
         useState<IntakeSubmissionItem | null>(null);
     const [createClientOpen, setCreateClientOpen] = useState(false);
+
+    const openSubmissionDrawer = (
+        submission: IntakeSubmissionItem,
+        tab: 'details' | 'client' = 'details',
+    ) => {
+        setActiveSubmissionTab(tab);
+        setActiveSubmission(submission);
+    };
 
     useEffect(() => {
         setLayoutProps({
@@ -635,8 +648,21 @@ export default function CheckInsIndex({
                                             return (
                                                 <tr
                                                     key={submission.id}
+                                                    onClick={(event) => {
+                                                        if (
+                                                            isInteractiveRowClick(
+                                                                event,
+                                                            )
+                                                        ) {
+                                                            return;
+                                                        }
+                                                        openSubmissionDrawer(
+                                                            submission,
+                                                            'details',
+                                                        );
+                                                    }}
                                                     className={cn(
-                                                        'align-middle transition-colors hover:bg-muted/35',
+                                                        'cursor-pointer align-middle transition-colors hover:bg-muted/35',
                                                         isSelected(
                                                             submission.id,
                                                         ) &&
@@ -727,6 +753,21 @@ export default function CheckInsIndex({
                                                                             .id,
                                                                     )}
                                                                     prefetch
+                                                                    onClick={(
+                                                                        event,
+                                                                    ) => {
+                                                                        if (
+                                                                            !isModifiedClick(
+                                                                                event,
+                                                                            )
+                                                                        ) {
+                                                                            event.preventDefault();
+                                                                            openSubmissionDrawer(
+                                                                                submission,
+                                                                                'client',
+                                                                            );
+                                                                        }
+                                                                    }}
                                                                     className="text-xs font-medium text-foreground underline-offset-4 hover:underline"
                                                                 >
                                                                     {
@@ -773,8 +814,9 @@ export default function CheckInsIndex({
                                                                                 0
                                                                         ) {
                                                                             event.preventDefault();
-                                                                            setActiveSubmission(
+                                                                            openSubmissionDrawer(
                                                                                 submission,
+                                                                                'details',
                                                                             );
                                                                         }
                                                                     }}
@@ -839,6 +881,7 @@ export default function CheckInsIndex({
             <IntakeSubmissionDrawer
                 submission={activeSubmission}
                 open={activeSubmission !== null}
+                initialTab={activeSubmissionTab}
                 onOpenChange={(nextOpen) => {
                     if (!nextOpen) {
                         setActiveSubmission(null);
