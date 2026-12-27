@@ -8,6 +8,7 @@ use App\Models\ServiceRecord;
 use App\Models\User;
 use App\Modules\Dental\DentalMetadata;
 use App\Modules\Dental\DentalPreset;
+use App\Services\ModuleAccessService;
 use App\Support\BillingBalance;
 use App\Support\PaymentPresenter;
 use App\Support\WorkspaceOrganization;
@@ -35,6 +36,9 @@ class ServiceRecordPrintController extends Controller
         $methodLabels = WorkspaceOrganization::paymentMethodsFor($organization);
         $metadata = is_array($organization->metadata) ? $organization->metadata : [];
         $presetKey = WorkspaceOrganization::presetKeyFor($organization);
+        $moduleAccess = app(ModuleAccessService::class);
+        $activeModules = $moduleAccess->activeModuleKeys($organization);
+        $dentalActive = in_array(DentalPreset::KEY, $activeModules, true);
         $client = $serviceRecord->client;
         $recordedBy = $serviceRecord->recordedBy;
 
@@ -75,7 +79,8 @@ class ServiceRecordPrintController extends Controller
                 'phone' => $organization->resolvedPhone(),
                 'labels' => WorkspaceOrganization::labelsFor($organization),
                 'presetKey' => $presetKey,
-                'verticalConfig' => $presetKey === DentalPreset::KEY ? [
+                'enabledModules' => $activeModules,
+                'verticalConfig' => $dentalActive ? [
                     'procedures' => DentalMetadata::PROCEDURES,
                     'surfaces' => DentalMetadata::SURFACES,
                 ] : null,

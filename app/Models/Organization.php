@@ -104,6 +104,8 @@ class Organization extends Model implements HasMedia
         'accepts_third_party_payers',
         'is_vat_registered',
         'display_settings',
+        'enabled_modules',
+        'entitled_modules',
         'onboarding_completed_at',
         'plan_tier',
         'subscription_status',
@@ -115,7 +117,7 @@ class Organization extends Model implements HasMedia
     ];
 
     /**
-     * @return array{accepts_third_party_payers: 'boolean', is_vat_registered: 'boolean', display_settings: 'array', metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
+     * @return array{accepts_third_party_payers: 'boolean', is_vat_registered: 'boolean', display_settings: 'array', enabled_modules: 'array', entitled_modules: 'array', metadata: 'array', onboarding_completed_at: 'datetime', trial_duration_days: 'integer', trial_started_at: 'datetime', trial_ends_at: 'datetime', subscription_ends_at: 'datetime'}
      */
     protected function casts(): array
     {
@@ -123,6 +125,8 @@ class Organization extends Model implements HasMedia
             'accepts_third_party_payers' => 'boolean',
             'is_vat_registered' => 'boolean',
             'display_settings' => 'array',
+            'enabled_modules' => 'array',
+            'entitled_modules' => 'array',
             'metadata' => 'array',
             'onboarding_completed_at' => 'datetime',
             'trial_duration_days' => 'integer',

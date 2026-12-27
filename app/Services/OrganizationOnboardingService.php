@@ -158,6 +158,8 @@ final class OrganizationOnboardingService
                 'onboarding_completed_at' => now(),
             ])->save();
 
+            app(ModuleAccessService::class)->syncThirdPartyPayerModule($lockedOrg, $acceptsThirdPartyPayers);
+
             $seededCatalogCount = 0;
             $createdIntakeForm = false;
 

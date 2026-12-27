@@ -79,6 +79,7 @@ Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
         Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
         Route::patch('organizations/{organization}/subscription', [AdminOrganizationController::class, 'updateSubscription'])->name('organizations.update-subscription');
+        Route::patch('organizations/{organization}/entitlements', [AdminOrganizationController::class, 'updateEntitlements'])->name('organizations.update-entitlements');
     });
 
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {

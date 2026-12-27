@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureActiveOrganization;
 use App\Http\Middleware\EnsureActiveSubscription;
+use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsureOrganizationOnboarded;
 use App\Http\Middleware\EnsureRegistrationEnabled;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -45,6 +46,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'organization.active' => EnsureActiveOrganization::class,
             'organization.onboarded' => EnsureOrganizationOnboarded::class,
             'subscription.active' => EnsureActiveSubscription::class,
+            'module' => EnsureModuleEnabled::class,
             'super-admin' => EnsureSuperAdmin::class,
             'forbid.impersonating' => ForbidWhileImpersonating::class,
             'intake.form' => ResolvePublicIntakeForm::class,

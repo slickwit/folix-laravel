@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\ModuleSettingsController;
 use App\Http\Controllers\Settings\NotificationSettingsController;
 use App\Http\Controllers\Settings\OrganizationSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -43,6 +44,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
         Route::get('settings/organization', [OrganizationSettingsController::class, 'edit'])->name('organization.edit');
         Route::patch('settings/organization', [OrganizationSettingsController::class, 'update'])->name('organization.update');
+
+        Route::get('settings/modules', [ModuleSettingsController::class, 'index'])->name('settings.modules.index');
+        Route::patch('workspace/settings/modules/{module}', [ModuleSettingsController::class, 'update'])->name('workspace.settings.modules.update');
 
         Route::get('settings/team', [TeamController::class, 'index'])->name('team.index');
         Route::post('settings/team/invites', [TeamController::class, 'storeInvite'])->name('team.invites.store');

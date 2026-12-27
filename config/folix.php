@@ -46,4 +46,14 @@ return [
     |
     */
     'allow_registration' => filter_var(env('FOLIX_ALLOW_REGISTRATION', true), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Support Contact Email
+    |--------------------------------------------------------------------------
+    |
+    | Contact email displayed in add-on upgrade / access request dialogs.
+    |
+    */
+    'support_email' => env('FOLIX_SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS', 'support@folix.app')),
 ];

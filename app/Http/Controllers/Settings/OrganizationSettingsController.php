@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\UpdateOrganizationRequest;
 use App\Models\Organization;
 use App\Services\LogoUploadService;
+use App\Services\ModuleAccessService;
 use App\Support\AuditLog;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\RedirectResponse;
@@ -146,6 +147,8 @@ class OrganizationSettingsController extends Controller
             'display_settings' => $nextDisplaySettings,
             'metadata' => $metadata,
         ]);
+
+        app(ModuleAccessService::class)->syncThirdPartyPayerModule($organization, $acceptsThirdPartyPayers);
 
         $logoUpdated = false;
         $logoFile = $request->file('logo');

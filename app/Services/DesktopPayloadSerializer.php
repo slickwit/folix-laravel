@@ -20,13 +20,18 @@ final class DesktopPayloadSerializer
     public function organization(Organization $organization): array
     {
         $presetKey = WorkspaceOrganization::presetKeyFor($organization);
-        $enabledModules = array_values(array_filter([
-            $presetKey,
+        $moduleAccess = app(ModuleAccessService::class);
+        $activeModules = $moduleAccess->activeModuleKeys($organization);
+        $entitledModules = $moduleAccess->entitledModuleKeys($organization);
+
+        $baselineModules = array_values(array_filter([
+            $presetKey !== ModuleAccessService::MODULE_DENTAL ? $presetKey : null,
             'front_desk',
             'appointments',
             'service_catalog',
-            $organization->accepts_third_party_payers ? 'third_party_payers' : null,
         ], static fn (?string $module): bool => $module !== null && $module !== ''));
+
+        $enabledModules = array_values(array_unique(array_merge($baselineModules, $activeModules)));
 
         return [
             'id' => $organization->id,
@@ -42,6 +47,7 @@ final class DesktopPayloadSerializer
             'is_vat_registered' => (bool) $organization->is_vat_registered,
             'terminology' => WorkspaceOrganization::labelsFor($organization),
             'enabled_modules' => $enabledModules,
+            'entitled_modules' => $entitledModules,
             'payment_methods' => WorkspaceOrganization::paymentMethodsFor($organization),
             'updated_at' => $organization->updated_at?->utc()->toIso8601String(),
         ];

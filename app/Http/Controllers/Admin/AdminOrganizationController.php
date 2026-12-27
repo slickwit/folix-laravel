@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\OwnerWorkspaceInvitationMail;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\ModuleAccessService;
 use App\Support\AuditLog;
 use App\Support\OrganizationContext;
 use App\Support\RolePermissionSync;
@@ -25,7 +26,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 class AdminOrganizationController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, ModuleAccessService $moduleAccess): Response
     {
         $paginator = Organization::query()
             ->with([
@@ -47,7 +48,7 @@ class AdminOrganizationController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $rows = $paginator->getCollection()->map(static function (Organization $org): array {
+        $rows = $paginator->getCollection()->map(static function (Organization $org) use ($moduleAccess): array {
             $primaryOwner = $org->users->first(static function (User $user): bool {
                 $pivot = $user->getRelationValue('pivot');
 
@@ -104,6 +105,8 @@ class AdminOrganizationController extends Controller
                 'members' => $members,
                 'canResendCredentials' => $primaryOwner instanceof User
                     && (! $org->isOnboarded() || (bool) $primaryOwner->must_change_password),
+                'entitledModules' => $moduleAccess->entitledAddonKeys($org),
+                'activeModules' => $moduleAccess->activeModuleKeys($org),
                 'createdAt' => $org->created_at?->toIso8601String(),
             ];
         })->values()->all();
@@ -150,6 +153,7 @@ class AdminOrganizationController extends Controller
                 'pendingOrExpired' => $pendingOrExpiredCount,
             ],
             'provisionedCredentials' => is_array($credentials) ? $credentials : null,
+            'addonModules' => $moduleAccess->addonCatalog(),
         ]);
     }
 
@@ -393,6 +397,33 @@ class AdminOrganizationController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => "Subscription updated for {$organization->name}.",
+        ]);
+
+        return back();
+    }
+
+    public function updateEntitlements(
+        Request $request,
+        Organization $organization,
+        ModuleAccessService $moduleAccess,
+    ): RedirectResponse {
+        $actor = $request->user();
+        if (! $actor instanceof User) {
+            abort(401);
+        }
+
+        $validated = $request->validate([
+            'entitled_modules' => ['present', 'array'],
+            'entitled_modules.*' => ['string'],
+        ]);
+
+        /** @var list<string> $addonKeys */
+        $addonKeys = array_values(array_map('strval', (array) $validated['entitled_modules']));
+        $moduleAccess->updateEntitlements($organization, $addonKeys, $actor);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Pro module entitlements updated for {$organization->name}.",
         ]);
 
         return back();
