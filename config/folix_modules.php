@@ -80,7 +80,7 @@ return [
             'icon' => 'shopping-bag',
             'tier' => 'addon',
             'tier_badge' => 'Pro Add-On',
-            'availability' => 'coming_soon',
+            'availability' => 'available',
             'requires' => ['retail_inventory'],
         ],
 
