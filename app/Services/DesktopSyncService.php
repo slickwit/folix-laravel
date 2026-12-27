@@ -5,9 +5,12 @@ namespace App\Services;
 use App\Enums\WorkspacePermission;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\CounterSale;
 use App\Models\DesktopSyncEvent;
+use App\Models\InventoryMovement;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
@@ -30,6 +33,9 @@ final class DesktopSyncService
     public function __construct(
         private DiscountCalculatorService $discountCalculator,
         private DesktopPayloadSerializer $serializer,
+        private ModuleAccessService $modules,
+        private InventoryLedgerService $ledger,
+        private CounterCheckoutService $checkout,
     ) {}
 
     /**
@@ -106,6 +112,7 @@ final class DesktopSyncService
                 $organization,
                 $actor,
                 $deviceId,
+                $idempotencyKey,
                 $entityType,
                 $localId,
                 $action,
@@ -158,6 +165,7 @@ final class DesktopSyncService
         Organization $organization,
         User $actor,
         string $deviceId,
+        string $idempotencyKey,
         string $entityType,
         string $localId,
         string $action,
@@ -171,6 +179,9 @@ final class DesktopSyncService
             'appointment.update_status' => $this->handleAppointmentUpdateStatus($organization, $actor, $deviceId, $localId, $payload),
             'service_record.create' => $this->handleServiceRecordCreate($organization, $actor, $deviceId, $localId, $payload, $clientCreatedAt),
             'payment.create' => $this->handlePaymentCreate($organization, $actor, $deviceId, $localId, $payload, $clientCreatedAt),
+            'inventory_movement.create' => $this->handleInventoryMovementCreate($organization, $actor, $idempotencyKey, $payload, $clientCreatedAt),
+            'counter_sale.create' => $this->handleCounterSaleCreate($organization, $actor, $idempotencyKey, $payload),
+            'counter_sale.void' => $this->handleCounterSaleVoid($organization, $actor, $localId, $payload),
             default => $this->rejected('unsupported_operation', "Unsupported operation: {$entityType}.{$action}."),
         };
     }
@@ -816,6 +827,259 @@ final class DesktopSyncService
         );
 
         return $this->applied($payment->id, $serialized);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{server_id: ?string, status: string, record: mixed, error_code: ?string, message: ?string}
+     */
+    private function handleInventoryMovementCreate(
+        Organization $organization,
+        User $actor,
+        string $idempotencyKey,
+        array $payload,
+        ?string $clientCreatedAt,
+    ): array {
+        if (! $this->modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY)) {
+            return $this->rejected('module_disabled', 'Retail Inventory module is not enabled for this organization.');
+        }
+
+        if (! $actor->can('operate', [Product::class, $organization])) {
+            return $this->rejected('forbidden', 'You do not have permission to record inventory movements.');
+        }
+
+        $productId = $this->stringValue($payload, ['product_id']);
+        if ($productId === null) {
+            return $this->rejected('validation_error', 'product_id is required.');
+        }
+
+        $product = Product::query()->find($productId);
+        if (! $product instanceof Product) {
+            return $this->rejected('not_found', 'Product not found in this organization.');
+        }
+
+        $type = $this->stringValue($payload, ['type']);
+        if ($type === null || ! in_array($type, InventoryMovement::TYPES, true)) {
+            return $this->rejected('validation_error', 'A valid inventory movement type is required.');
+        }
+
+        if (array_key_exists('quantity_delta', $payload) && is_numeric($payload['quantity_delta'])) {
+            $delta = (int) $payload['quantity_delta'];
+        } elseif (array_key_exists('quantity', $payload) && is_numeric($payload['quantity'])) {
+            $qty = abs((int) $payload['quantity']);
+            $direction = $this->stringValue($payload, ['direction']) ?? 'add';
+            $delta = match ($type) {
+                InventoryMovement::TYPE_SALE, InventoryMovement::TYPE_DAMAGE_SHRINKAGE => -$qty,
+                InventoryMovement::TYPE_ADJUSTMENT => $direction === 'deduct' ? -$qty : $qty,
+                default => $qty,
+            };
+        } else {
+            return $this->rejected('validation_error', 'quantity_delta or quantity is required.');
+        }
+
+        $occurredAt = null;
+        $rawOccurredAt = $this->stringValue($payload, ['occurred_at']) ?? $clientCreatedAt;
+        if ($rawOccurredAt !== null) {
+            try {
+                $occurredAt = CarbonImmutable::parse($rawOccurredAt, $organization->timezone ?: 'Asia/Manila')->utc();
+            } catch (\Throwable) {
+                return $this->rejected('validation_error', 'occurred_at is not a valid timestamp.');
+            }
+        }
+
+        $unitCost = isset($payload['unit_cost_centavos']) && is_numeric($payload['unit_cost_centavos'])
+            ? (int) $payload['unit_cost_centavos']
+            : null;
+
+        try {
+            $movement = $this->ledger->recordMovement(
+                $product,
+                $type,
+                $delta,
+                $actor,
+                [
+                    'idempotency_key' => $idempotencyKey,
+                    'unit_cost_centavos' => $unitCost,
+                    'reference_type' => $this->stringValue($payload, ['reference_type']) ?? 'desktop_sync',
+                    'reference_id' => $this->stringValue($payload, ['reference_id']),
+                    'notes' => $this->stringValue($payload, ['notes']),
+                    'occurred_at' => $occurredAt,
+                ],
+                allowNegative: true,
+            );
+        } catch (ValidationException $exception) {
+            return $this->rejected('validation_error', $this->firstValidationError($exception));
+        }
+
+        return $this->applied($movement->id, [
+            'movement' => $this->serializer->inventoryMovement($movement),
+            'product' => $this->serializer->product($product->refresh()),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{server_id: ?string, status: string, record: mixed, error_code: ?string, message: ?string}
+     */
+    private function handleCounterSaleCreate(
+        Organization $organization,
+        User $actor,
+        string $idempotencyKey,
+        array $payload,
+    ): array {
+        if (! $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT)) {
+            return $this->rejected('module_disabled', 'Counter Checkout module is not enabled for this organization.');
+        }
+
+        if (! $actor->can('operate', [CounterSale::class, $organization])) {
+            return $this->rejected('forbidden', 'You do not have permission to create counter sales.');
+        }
+
+        $resolvedPayload = $payload;
+        $resolvedPayload['idempotency_key'] = $idempotencyKey;
+
+        $rawClientId = $this->stringValue($payload, ['client_id']);
+        if ($rawClientId !== null) {
+            $resolvedPayload['client_id'] = $this->resolveServerId('client', $rawClientId);
+        }
+
+        if (isset($payload['items']) && is_array($payload['items'])) {
+            $resolvedItems = [];
+            foreach ($payload['items'] as $item) {
+                if (is_array($item) && isset($item['service_record_id']) && is_string($item['service_record_id']) && trim($item['service_record_id']) !== '') {
+                    $item['service_record_id'] = $this->resolveServerId('service_record', trim($item['service_record_id']));
+                }
+                $resolvedItems[] = $item;
+            }
+            $resolvedPayload['items'] = $resolvedItems;
+        }
+
+        try {
+            $sale = $this->checkout->checkout($organization, $resolvedPayload, $actor, allowNegativeStock: true);
+        } catch (ValidationException $exception) {
+            return $this->rejected('validation_error', $this->firstValidationError($exception));
+        }
+
+        $stockWarnings = [];
+        $checkedProductIds = [];
+        foreach ($sale->items as $item) {
+            if ($item->item_type !== 'product' || $item->product_id === null || isset($checkedProductIds[$item->product_id])) {
+                continue;
+            }
+            $checkedProductIds[$item->product_id] = true;
+            $product = Product::query()->find($item->product_id);
+            if ($product instanceof Product && $product->track_inventory && $product->stock_on_hand < 0) {
+                $stockWarnings[] = [
+                    'product_id' => $product->id,
+                    'product_name' => $product->name,
+                    'sku' => $product->sku,
+                    'stock_on_hand' => $product->stock_on_hand,
+                ];
+            }
+        }
+
+        $linkedPayments = $sale->linkedPayments()
+            ->get()
+            ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
+            ->values()
+            ->all();
+
+        return $this->applied($sale->id, [
+            'counter_sale' => $this->serializer->counterSale($sale),
+            'linked_payments' => $linkedPayments,
+            'stock_warnings' => $stockWarnings,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{server_id: ?string, status: string, record: mixed, error_code: ?string, message: ?string}
+     */
+    private function handleCounterSaleVoid(
+        Organization $organization,
+        User $actor,
+        string $localId,
+        array $payload,
+    ): array {
+        if (! $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT)) {
+            return $this->rejected('module_disabled', 'Counter Checkout module is not enabled for this organization.');
+        }
+
+        if (! $actor->can('void', [CounterSale::class, $organization])) {
+            return $this->rejected('forbidden', 'You do not have permission to void counter slips.');
+        }
+
+        $rawSaleId = $this->stringValue($payload, ['counter_sale_id', 'id']) ?? $localId;
+        $resolvedSaleId = $this->resolveServerId('counter_sale', $rawSaleId);
+        $sale = CounterSale::query()->with(['items', 'payments'])->find($resolvedSaleId);
+
+        if (! $sale instanceof CounterSale) {
+            return $this->rejected('not_found', 'Counter slip not found in this organization.');
+        }
+
+        if ($sale->status === CounterSale::STATUS_VOIDED) {
+            $restocked = $this->serializeRestockedProducts($sale);
+            $linkedPayments = $sale->linkedPayments()
+                ->get()
+                ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
+                ->values()
+                ->all();
+
+            return $this->applied($sale->id, [
+                'counter_sale' => $this->serializer->counterSale($sale),
+                'restocked_products' => $restocked,
+                'linked_payments' => $linkedPayments,
+            ]);
+        }
+
+        $reason = $this->stringValue($payload, ['reason']);
+        if ($reason === null) {
+            return $this->rejected('validation_error', 'A reason is required to void a counter slip.');
+        }
+
+        try {
+            $voided = $this->checkout->void($sale, $reason, $actor);
+        } catch (ValidationException $exception) {
+            return $this->rejected('validation_error', $this->firstValidationError($exception));
+        }
+
+        $restocked = $this->serializeRestockedProducts($voided);
+        $linkedPayments = $voided->linkedPayments()
+            ->get()
+            ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
+            ->values()
+            ->all();
+
+        return $this->applied($voided->id, [
+            'counter_sale' => $this->serializer->counterSale($voided),
+            'restocked_products' => $restocked,
+            'linked_payments' => $linkedPayments,
+        ]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function serializeRestockedProducts(CounterSale $sale): array
+    {
+        $productIds = [];
+        foreach ($sale->items as $item) {
+            if ($item->item_type === 'product' && $item->product_id !== null) {
+                $productIds[] = $item->product_id;
+            }
+        }
+
+        $productIds = array_values(array_unique($productIds));
+        if ($productIds === []) {
+            return [];
+        }
+
+        return array_values(Product::withTrashed()
+            ->whereIn('id', $productIds)
+            ->get()
+            ->map(fn (Product $product): array => $this->serializer->product($product))
+            ->values()
+            ->all());
     }
 
     private function resolveServerId(string $entityType, string $rawId): string

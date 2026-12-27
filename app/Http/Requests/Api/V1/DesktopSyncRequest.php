@@ -20,9 +20,9 @@ class DesktopSyncRequest extends FormRequest
             'device_id' => ['required', 'uuid'],
             'operations' => ['required', 'array', 'min:1', 'max:200'],
             'operations.*.idempotency_key' => ['required', 'string', 'max:100'],
-            'operations.*.entity_type' => ['required', 'string', 'in:client,appointment,service_record,payment'],
+            'operations.*.entity_type' => ['required', 'string', 'in:client,appointment,service_record,payment,inventory_movement,counter_sale'],
             'operations.*.entity_id' => ['required', 'string', 'max:64'],
-            'operations.*.action' => ['required', 'string', 'in:create,update,update_status'],
+            'operations.*.action' => ['required', 'string', 'in:create,update,update_status,void'],
             'operations.*.payload' => ['required', 'array'],
             'operations.*.client_created_at' => ['nullable', 'date'],
         ];

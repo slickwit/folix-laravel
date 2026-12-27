@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\CounterSale;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
@@ -13,7 +15,10 @@ use Carbon\CarbonImmutable;
 
 final class DesktopBootstrapService
 {
-    public function __construct(private DesktopPayloadSerializer $serializer) {}
+    public function __construct(
+        private DesktopPayloadSerializer $serializer,
+        private ModuleAccessService $modules,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -68,6 +73,24 @@ final class DesktopBootstrapService
             ->orderByDesc('created_at')
             ->get();
 
+        $inventoryActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY);
+        $checkoutActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT);
+
+        $products = $inventoryActive
+            ? Product::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        $counterSales = $checkoutActive
+            ? CounterSale::query()
+                ->with(['items', 'payments'])
+                ->where('completed_at', '>=', $windowStart)
+                ->orderByDesc('completed_at')
+                ->get()
+            : collect();
+
         $appointmentIdsByRecord = $this->resolveAppointmentIdsByRecord(
             array_values($serviceRecords->map(static fn (ServiceRecord $record): string => $record->id)->all()),
         );
@@ -103,6 +126,14 @@ final class DesktopBootstrapService
                 ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
                 ->values()
                 ->all(),
+            'products' => $products
+                ->map(fn (Product $product): array => $this->serializer->product($product))
+                ->values()
+                ->all(),
+            'counter_sales' => $counterSales
+                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale))
+                ->values()
+                ->all(),
             'deleted_ids' => [
                 'providers' => [],
                 'services' => [],
@@ -110,6 +141,8 @@ final class DesktopBootstrapService
                 'appointments' => [],
                 'service_records' => [],
                 'payments' => [],
+                'products' => [],
+                'counter_sales' => [],
             ],
         ];
     }
@@ -178,6 +211,38 @@ final class DesktopBootstrapService
             ->orderByDesc('created_at')
             ->get();
 
+        $inventoryActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY);
+        $checkoutActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT);
+
+        $activeProducts = collect();
+        $deletedProductIds = [];
+        if ($inventoryActive) {
+            $allChangedProducts = Product::withTrashed()
+                ->where(static function ($query) use ($since): void {
+                    $query->where('updated_at', '>', $since)
+                        ->orWhere('deleted_at', '>', $since);
+                })
+                ->orderBy('name')
+                ->get();
+
+            $activeProducts = $allChangedProducts->filter(
+                static fn (Product $product): bool => ! $product->trashed() && (bool) $product->is_active,
+            );
+            $deletedProductIds = $allChangedProducts
+                ->filter(static fn (Product $product): bool => $product->trashed() || ! $product->is_active)
+                ->pluck('id')
+                ->values()
+                ->all();
+        }
+
+        $counterSales = $checkoutActive
+            ? CounterSale::query()
+                ->with(['items', 'payments'])
+                ->where('updated_at', '>', $since)
+                ->orderByDesc('completed_at')
+                ->get()
+            : collect();
+
         $appointmentIdsByRecord = $this->resolveAppointmentIdsByRecord(
             array_values($serviceRecords->map(static fn (ServiceRecord $record): string => $record->id)->all()),
         );
@@ -213,6 +278,14 @@ final class DesktopBootstrapService
                 ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
                 ->values()
                 ->all(),
+            'products' => $activeProducts
+                ->map(fn (Product $product): array => $this->serializer->product($product))
+                ->values()
+                ->all(),
+            'counter_sales' => $counterSales
+                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale))
+                ->values()
+                ->all(),
             'deleted_ids' => [
                 'providers' => $deletedProviderIds,
                 'services' => $deletedServiceIds,
@@ -220,6 +293,8 @@ final class DesktopBootstrapService
                 'appointments' => [],
                 'service_records' => [],
                 'payments' => [],
+                'products' => $deletedProductIds,
+                'counter_sales' => [],
             ],
         ];
     }

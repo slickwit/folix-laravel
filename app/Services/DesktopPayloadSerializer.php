@@ -5,8 +5,13 @@ namespace App\Services;
 use App\Enums\WorkspacePermission;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\CounterSale;
+use App\Models\CounterSaleItem;
+use App\Models\CounterSalePayment;
+use App\Models\InventoryMovement;
 use App\Models\Organization;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
 use App\Models\User;
@@ -203,6 +208,7 @@ final class DesktopPayloadSerializer
         return [
             'id' => $payment->id,
             'service_record_id' => $payment->service_record_id,
+            'counter_sale_id' => $payment->counter_sale_id,
             'client_id' => $payment->client_id,
             'amount_centavos' => (int) $payment->amount_minor,
             'currency' => $payment->currency,
@@ -215,6 +221,115 @@ final class DesktopPayloadSerializer
             'official_receipt_no' => $officialReceiptNo,
             'paid_at' => $payment->paid_at?->utc()->toIso8601String(),
             'updated_at' => $payment->updated_at?->utc()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function product(Product $product): array
+    {
+        return [
+            'id' => $product->id,
+            'name' => $product->name,
+            'sku' => $product->sku,
+            'barcode' => $product->barcode,
+            'category' => $product->category,
+            'unit' => $product->unit,
+            'cost_price_centavos' => (int) $product->cost_price_centavos,
+            'selling_price_centavos' => (int) $product->selling_price_centavos,
+            'track_inventory' => (bool) $product->track_inventory,
+            'stock_on_hand' => (int) $product->stock_on_hand,
+            'low_stock_threshold' => (int) $product->low_stock_threshold,
+            'is_active' => (bool) $product->is_active,
+            'notes' => $product->notes,
+            'updated_at' => $product->updated_at?->utc()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function inventoryMovement(InventoryMovement $movement): array
+    {
+        return [
+            'id' => $movement->id,
+            'product_id' => $movement->product_id,
+            'user_id' => $movement->user_id !== null ? (string) $movement->user_id : null,
+            'idempotency_key' => $movement->idempotency_key,
+            'type' => $movement->type,
+            'quantity_delta' => (int) $movement->quantity_delta,
+            'balance_after' => (int) $movement->balance_after,
+            'unit_cost_centavos' => $movement->unit_cost_centavos !== null ? (int) $movement->unit_cost_centavos : null,
+            'reference_type' => $movement->reference_type,
+            'reference_id' => $movement->reference_id,
+            'notes' => $movement->notes,
+            'occurred_at' => $movement->occurred_at->utc()->toIso8601String(),
+            'created_at' => $movement->created_at?->utc()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Expects `items` and `payments` relations to be loaded on `$sale`.
+     *
+     * @return array<string, mixed>
+     */
+    public function counterSale(CounterSale $sale): array
+    {
+        $sale->loadMissing(['items', 'payments']);
+
+        return [
+            'id' => $sale->id,
+            'client_id' => $sale->client_id,
+            'user_id' => $sale->user_id !== null ? (string) $sale->user_id : null,
+            'idempotency_key' => $sale->idempotency_key,
+            'slip_number' => $sale->slip_number,
+            'status' => $sale->status,
+            'retail_gross_centavos' => (int) $sale->retail_gross_centavos,
+            'retail_vat_exempt_centavos' => (int) $sale->retail_vat_exempt_centavos,
+            'retail_discount_centavos' => (int) $sale->retail_discount_centavos,
+            'retail_net_centavos' => (int) $sale->retail_net_centavos,
+            'service_settlement_centavos' => (int) $sale->service_settlement_centavos,
+            'grand_total_centavos' => (int) $sale->grand_total_centavos,
+            'total_paid_centavos' => (int) $sale->total_paid_centavos,
+            'change_centavos' => (int) $sale->change_centavos,
+            'discount_type' => $sale->discount_type,
+            'discount_value' => $sale->discount_value,
+            'osca_pwd_id' => $sale->osca_pwd_id,
+            'tax_status_snapshot' => $sale->tax_status_snapshot,
+            'notes' => $sale->notes,
+            'completed_at' => $sale->completed_at->utc()->toIso8601String(),
+            'voided_at' => $sale->voided_at?->utc()->toIso8601String(),
+            'voided_by' => $sale->voided_by !== null ? (string) $sale->voided_by : null,
+            'void_reason' => $sale->void_reason,
+            'updated_at' => $sale->updated_at?->utc()->toIso8601String(),
+            'items' => $sale->items
+                ->map(static fn (CounterSaleItem $item): array => [
+                    'id' => $item->id,
+                    'item_type' => $item->item_type,
+                    'product_id' => $item->product_id,
+                    'service_record_id' => $item->service_record_id,
+                    'description' => $item->description,
+                    'sku_snapshot' => $item->sku_snapshot,
+                    'unit_snapshot' => $item->unit_snapshot,
+                    'quantity' => (int) $item->quantity,
+                    'unit_price_centavos' => (int) $item->unit_price_centavos,
+                    'unit_cost_centavos' => (int) $item->unit_cost_centavos,
+                    'line_total_centavos' => (int) $item->line_total_centavos,
+                ])
+                ->values()
+                ->all(),
+            'payments' => $sale->payments
+                ->map(static fn (CounterSalePayment $payment): array => [
+                    'id' => $payment->id,
+                    'method' => $payment->method,
+                    'amount_centavos' => (int) $payment->amount_centavos,
+                    'tendered_centavos' => $payment->tendered_centavos !== null ? (int) $payment->tendered_centavos : null,
+                    'change_centavos' => (int) $payment->change_centavos,
+                    'reference_no' => $payment->reference_no,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 }
