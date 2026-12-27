@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\LogoUploadService;
 use App\Services\QrCardService;
 use App\Support\WorkspaceOrganization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -43,6 +44,21 @@ class QrCardController extends Controller
             'cards' => $cards,
             'branding' => $this->serializeBranding($organization),
             'can_manage' => $canManage,
+        ]);
+    }
+
+    public function intakeCard(
+        WorkspaceOrganization $workspace,
+        QrCardService $qrCards,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $card = $qrCards->ensureDefaultIntakeCard($organization);
+        $card->loadMissing('media');
+
+        return response()->json([
+            'card' => $qrCards->serializeCard($card, $organization),
+            'branding' => $this->serializeBranding($organization),
+            'print_url' => route('workspace.qr-studio.print', $card),
         ]);
     }
 

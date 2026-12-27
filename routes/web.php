@@ -240,6 +240,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('help/guidelines/owner.pdf', [HelpController::class, 'ownerPdf'])->name('help.pdf.owner');
 
             Route::get('qr-studio', [QrCardController::class, 'index'])->name('qr-studio.index');
+            Route::get('qr-studio/intake-card', [QrCardController::class, 'intakeCard'])->name('qr-studio.intake-card');
             Route::post('qr-studio', [QrCardController::class, 'store'])->name('qr-studio.store');
             Route::patch('qr-studio/{qrCard}', [QrCardController::class, 'update'])->name('qr-studio.update');
             Route::delete('qr-studio/{qrCard}', [QrCardController::class, 'destroy'])->name('qr-studio.destroy');

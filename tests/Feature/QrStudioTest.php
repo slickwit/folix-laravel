@@ -529,4 +529,55 @@ class QrStudioTest extends TestCase
                 ->where('cards.0.logo_position', 'center_qr')
             );
     }
+
+    public function test_intake_card_json_endpoint_reflects_updates_for_owner_staff_and_isolates_tenants(): void
+    {
+        [$orgA, $ownerA, $staffA] = $this->createOrgWithOwnerAndStaff(['name' => 'Alpha Clinic']);
+        [$orgB, $ownerB] = $this->createOrgWithOwnerAndStaff(['name' => 'Beta Clinic']);
+
+        $defaultA = app(QrCardService::class)->ensureDefaultIntakeCard($orgA);
+        $defaultB = app(QrCardService::class)->ensureDefaultIntakeCard($orgB);
+
+        $this->actingAs($ownerA)
+            ->patch("/workspace/qr-studio/{$defaultA->id}", [
+                'type' => 'intake',
+                'title' => 'Welcome — Scan Here',
+                'badge_label' => 'CHECK IN',
+                'show_badge' => false,
+                'show_accent_bar' => true,
+                'subtitle' => 'Custom intake instructions.',
+                'footer_note' => 'Have a seat after submitting.',
+                'logo_position' => 'top_left',
+                'logo_source' => 'organization',
+                'accent_color' => '#2563eb',
+                'print_size' => 'a5',
+                'show_org_name' => true,
+                'show_slogan' => false,
+                'show_phone' => true,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        foreach ([$ownerA, $staffA] as $actor) {
+            $this->actingAs($actor)
+                ->getJson('/workspace/qr-studio/intake-card')
+                ->assertOk()
+                ->assertJsonPath('card.id', $defaultA->id)
+                ->assertJsonPath('card.title', 'Welcome — Scan Here')
+                ->assertJsonPath('card.accent_color', '#2563eb')
+                ->assertJsonPath('card.logo_position', 'top_left')
+                ->assertJsonPath('card.show_badge', false)
+                ->assertJsonPath('card.subtitle', 'Custom intake instructions.')
+                ->assertJsonPath('card.footer_note', 'Have a seat after submitting.')
+                ->assertJsonPath('branding.name', 'Alpha Clinic')
+                ->assertJsonPath('print_url', route('workspace.qr-studio.print', $defaultA));
+        }
+
+        // Cross-tenant user only receives their own default intake card
+        $this->actingAs($ownerB)
+            ->getJson('/workspace/qr-studio/intake-card')
+            ->assertOk()
+            ->assertJsonPath('card.id', $defaultB->id)
+            ->assertJsonPath('branding.name', 'Beta Clinic');
+    }
 }
