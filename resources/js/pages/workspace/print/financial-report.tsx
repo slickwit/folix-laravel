@@ -314,6 +314,151 @@ export default function PrintFinancialReport({
                         </section>
                     )}
 
+                    {/* Retail & Margin Summary (light-mode print, shown only when active/historical slips exist) */}
+                    {report.retail?.showSection && (
+                        <section className="mt-6 break-inside-avoid">
+                            <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                                Retail &amp; Margin Summary
+                            </h2>
+                            <div className="mt-2 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-4">
+                                <div>
+                                    <p className="text-slate-500">
+                                        Service Revenue
+                                    </p>
+                                    <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                                        {formatMinorAmount(
+                                            report.summary
+                                                .serviceRevenueCentavos ?? 0,
+                                            report.currency,
+                                        )}
+                                    </p>
+                                </div>
+                                <div>
+                                    <p className="text-slate-500">
+                                        Retail Revenue (Net)
+                                    </p>
+                                    <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                                        {formatMinorAmount(
+                                            report.retail.retailRevenueCentavos,
+                                            report.currency,
+                                        )}
+                                    </p>
+                                </div>
+                                {report.retail.retailCogsCentavos !== null ? (
+                                    <>
+                                        <div>
+                                            <p className="text-slate-500">
+                                                Retail COGS
+                                            </p>
+                                            <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                                                {formatMinorAmount(
+                                                    report.retail
+                                                        .retailCogsCentavos,
+                                                    report.currency,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p className="text-slate-500">
+                                                Gross Profit / Margin
+                                            </p>
+                                            <p className="mt-0.5 font-semibold text-emerald-700 tabular-nums">
+                                                {formatMinorAmount(
+                                                    report.retail
+                                                        .retailGrossProfitCentavos ??
+                                                        0,
+                                                    report.currency,
+                                                )}
+                                                {report.retail
+                                                    .retailMarginPercent !==
+                                                null
+                                                    ? ` (${report.retail.retailMarginPercent.toFixed(1)}%)`
+                                                    : ''}
+                                            </p>
+                                        </div>
+                                    </>
+                                ) : (
+                                    <div>
+                                        <p className="text-slate-500">
+                                            Slips (Comp. / Void)
+                                        </p>
+                                        <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                                            {report.retail.completedSlipsCount}{' '}
+                                            / {report.retail.voidedSlipsCount}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+
+                            {report.retail.topProducts.length > 0 && (
+                                <table className="mt-3 w-full border-collapse text-left text-xs">
+                                    <thead>
+                                        <tr className="border-b border-slate-300 text-slate-600">
+                                            <th className="py-1.5 pr-3 font-semibold">
+                                                Top Product
+                                            </th>
+                                            <th className="px-2 py-1.5 text-right font-semibold">
+                                                Units
+                                            </th>
+                                            <th className="px-2 py-1.5 text-right font-semibold">
+                                                Net Revenue
+                                            </th>
+                                            {report.retail.canViewCost && (
+                                                <>
+                                                    <th className="px-2 py-1.5 text-right font-semibold">
+                                                        COGS
+                                                    </th>
+                                                    <th className="py-1.5 pl-2 text-right font-semibold">
+                                                        Profit
+                                                    </th>
+                                                </>
+                                            )}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-200">
+                                        {report.retail.topProducts.map(
+                                            (prod) => (
+                                                <tr key={prod.productId}>
+                                                    <td className="py-1.5 pr-3 font-medium text-slate-900">
+                                                        {prod.name}
+                                                    </td>
+                                                    <td className="px-2 py-1.5 text-right tabular-nums">
+                                                        {prod.unitsSold}
+                                                    </td>
+                                                    <td className="px-2 py-1.5 text-right tabular-nums">
+                                                        {formatMinorAmount(
+                                                            prod.revenueCentavos,
+                                                            report.currency,
+                                                        )}
+                                                    </td>
+                                                    {report.retail
+                                                        ?.canViewCost && (
+                                                        <>
+                                                            <td className="px-2 py-1.5 text-right text-slate-600 tabular-nums">
+                                                                {formatMinorAmount(
+                                                                    prod.cogsCentavos ??
+                                                                        0,
+                                                                    report.currency,
+                                                                )}
+                                                            </td>
+                                                            <td className="py-1.5 pl-2 text-right font-semibold text-slate-900 tabular-nums">
+                                                                {formatMinorAmount(
+                                                                    prod.grossProfitCentavos ??
+                                                                        0,
+                                                                    report.currency,
+                                                                )}
+                                                            </td>
+                                                        </>
+                                                    )}
+                                                </tr>
+                                            ),
+                                        )}
+                                    </tbody>
+                                </table>
+                            )}
+                        </section>
+                    )}
+
                     {/* Subtle Footer */}
                     <footer className="mt-8 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
                         Internal Collection Summary — Not a BIR Accounting

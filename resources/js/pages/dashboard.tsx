@@ -5,6 +5,7 @@ import {
     ClipboardCheck,
     ClipboardList,
     Clock,
+    Package,
     Plus,
     QrCode,
     Stethoscope,
@@ -16,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
 import { show as showClient } from '@/actions/App/Http/Controllers/Workspace/ClientController';
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
+import { index as inventoryIndex } from '@/actions/App/Http/Controllers/Workspace/InventoryController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
 import { Badge } from '@/components/ui/badge';
@@ -257,6 +259,20 @@ export default function Dashboard({
                                         ? 'payment'
                                         : 'payments'}
                                 </span>
+                                {summary.showRetailBreakdown && (
+                                    <span className="w-full text-[11px] text-muted-foreground tabular-nums">
+                                        Service:{' '}
+                                        {formatMinorAmount(
+                                            summary.serviceRevenueCentavos ?? 0,
+                                            summary.currency,
+                                        )}{' '}
+                                        · Retail:{' '}
+                                        {formatMinorAmount(
+                                            summary.retailRevenueCentavos ?? 0,
+                                            summary.currency,
+                                        )}
+                                    </span>
+                                )}
                                 {summary.revenueDeltaPercent !== null && (
                                     <span
                                         className={cn(
@@ -403,6 +419,61 @@ export default function Dashboard({
                         </CardContent>
                     </Card>
                 </div>
+
+                {summary.inventoryAlerts && (
+                    <Link
+                        href={inventoryIndex.url({
+                            query: {
+                                status:
+                                    summary.inventoryAlerts.lowStockCount > 0
+                                        ? 'low_stock'
+                                        : summary.inventoryAlerts
+                                                .outOfStockCount > 0
+                                          ? 'out_of_stock'
+                                          : 'all',
+                            },
+                        })}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card px-4 py-3 text-sm shadow-xs transition-colors hover:border-primary/40 hover:bg-muted/25"
+                    >
+                        <div className="flex items-center gap-2.5">
+                            <span
+                                className={cn(
+                                    'flex size-8 items-center justify-center rounded-lg',
+                                    summary.inventoryAlerts.lowStockCount > 0 ||
+                                        summary.inventoryAlerts
+                                            .outOfStockCount > 0
+                                        ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                                        : 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+                                )}
+                            >
+                                <Package
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            </span>
+                            <div>
+                                <p className="font-medium text-foreground">
+                                    Low Stock Alerts
+                                </p>
+                                <p className="text-xs text-muted-foreground tabular-nums">
+                                    {summary.inventoryAlerts.lowStockCount ===
+                                        0 &&
+                                    summary.inventoryAlerts.outOfStockCount ===
+                                        0
+                                        ? 'All tracked inventory items are stocked.'
+                                        : `${summary.inventoryAlerts.lowStockCount} low stock · ${summary.inventoryAlerts.outOfStockCount} out of stock`}
+                                </p>
+                            </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                            <span>Open Inventory</span>
+                            <ArrowRight
+                                aria-hidden="true"
+                                className="size-3.5"
+                            />
+                        </span>
+                    </Link>
+                )}
 
                 {/* Charts Row */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.65fr_1fr]">

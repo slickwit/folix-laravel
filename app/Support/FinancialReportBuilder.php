@@ -6,6 +6,8 @@ use App\Models\IntakeSubmission;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
+use App\Services\CounterCheckoutService;
+use App\Services\RetailReportService;
 use Carbon\CarbonImmutable;
 
 /**
@@ -29,12 +31,39 @@ final class FinancialReportBuilder
      *     summary: array{
      *         confirmedTotalMinor: int,
      *         confirmedCount: int,
+     *         serviceRevenueCentavos: int,
+     *         retailRevenueCentavos: int,
+     *         totalCollectedCentavos: int,
      *         pendingTotalMinor: int,
      *         pendingCount: int,
      *         voidedTotalMinor: int,
      *         voidedCount: int,
      *         serviceRecordsCount: int,
      *         submissionsCount: int
+     *     },
+     *     retail: array{
+     *         showSection: bool,
+     *         canViewCost: bool,
+     *         completedSlipsCount: int,
+     *         voidedSlipsCount: int,
+     *         retailGrossCentavos: int,
+     *         retailVatExemptCentavos: int,
+     *         retailDiscountsCentavos: int,
+     *         retailRevenueCentavos: int,
+     *         retailCogsCentavos: ?int,
+     *         retailGrossProfitCentavos: ?int,
+     *         retailMarginPercent: ?float,
+     *         topProducts: list<array{
+     *             productId: string,
+     *             name: string,
+     *             sku: ?string,
+     *             unitsSold: int,
+     *             revenueCentavos: int,
+     *             cogsCentavos: ?int,
+     *             grossProfitCentavos: ?int,
+     *             marginPercent: ?float
+     *         }>,
+     *         inventoryAlerts: ?array{lowStockCount: int, outOfStockCount: int}
      *     },
      *     methodBreakdown: list<array{
      *         key: string,
@@ -64,7 +93,7 @@ final class FinancialReportBuilder
      *     }>
      * }
      */
-    public static function build(Organization $organization, array $params = []): array
+    public static function build(Organization $organization, array $params = [], bool $includeCost = true): array
     {
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $currency = $organization->default_currency ?? 'PHP';
@@ -123,11 +152,27 @@ final class FinancialReportBuilder
         $startUtc = $startLocal->utc();
         $endUtc = $endLocal->utc();
 
-        $confirmedPayments = Payment::query()
+        // Zero-double-counting reconciliation:
+        // - Standalone confirmed payments (counter_sale_id IS NULL)
+        // - Counter sales (completed) contribute service_settlement_centavos + retail_net_centavos
+        // - Per-method collections sum standalone payments + counter_sale_payments
+        $standaloneConfirmedPayments = Payment::query()
+            ->whereNull('counter_sale_id')
             ->where('status', Payment::STATUS_CONFIRMED)
             ->where('currency', $currency)
             ->whereBetween('paid_at', [$startUtc, $endUtc])
             ->get(['paid_at', 'amount_minor', 'method', 'payer_name']);
+
+        $linkedConfirmedPayers = Payment::query()
+            ->whereNotNull('counter_sale_id')
+            ->where('status', Payment::STATUS_CONFIRMED)
+            ->where('currency', $currency)
+            ->whereNotNull('payer_name')
+            ->where('payer_name', '!=', '')
+            ->whereBetween('paid_at', [$startUtc, $endUtc])
+            ->get(['amount_minor', 'payer_name']);
+
+        $retailRollup = app(RetailReportService::class)->buildPeriodRollup($organization, $startUtc, $endUtc, $includeCost);
 
         $pendingPayments = Payment::query()
             ->where('status', Payment::STATUS_PENDING)
@@ -136,6 +181,7 @@ final class FinancialReportBuilder
             ->get(['created_at', 'amount_minor', 'method', 'payer_name']);
 
         $voidedPayments = Payment::query()
+            ->whereNull('counter_sale_id')
             ->where('status', Payment::STATUS_VOIDED)
             ->where('currency', $currency)
             ->whereRaw('COALESCE(voided_at, paid_at, created_at) BETWEEN ? AND ?', [$startUtc, $endUtc])
@@ -149,12 +195,12 @@ final class FinancialReportBuilder
             ->whereBetween('submitted_at', [$startUtc, $endUtc])
             ->count();
 
-        $confirmedTotalMinor = 0;
-        $confirmedCount = $confirmedPayments->count();
+        $standaloneConfirmedTotal = 0;
+        $confirmedCount = $standaloneConfirmedPayments->count() + $retailRollup['completedSlipsCount'];
         $pendingTotalMinor = 0;
         $pendingCount = $pendingPayments->count();
         $voidedTotalMinor = 0;
-        $voidedCount = $voidedPayments->count();
+        $voidedCount = $voidedPayments->count() + $retailRollup['voidedSlipsCount'];
 
         /** @var array<string, array{confirmedCount: int, confirmedTotalMinor: int, pendingCount: int, pendingTotalMinor: int}> */
         $byMethodStats = [];
@@ -163,8 +209,8 @@ final class FinancialReportBuilder
         /** @var array<string, array{visitsCount: int, confirmedCount: int, confirmedTotalMinor: int, pendingTotalMinor: int, voidedCount: int}> */
         $byDayStats = [];
 
-        foreach ($confirmedPayments as $payment) {
-            $confirmedTotalMinor += $payment->amount_minor;
+        foreach ($standaloneConfirmedPayments as $payment) {
+            $standaloneConfirmedTotal += $payment->amount_minor;
             $method = $payment->method;
 
             if (! isset($byMethodStats[$method])) {
@@ -191,6 +237,47 @@ final class FinancialReportBuilder
                 $byDayStats[$dayKey]['confirmedTotalMinor'] += $payment->amount_minor;
             }
         }
+
+        // Merge linked HMO/third-party payers from completed counter sales.
+        foreach ($linkedConfirmedPayers as $payment) {
+            $payer = is_string($payment->payer_name) ? trim($payment->payer_name) : '';
+            if ($payer !== '') {
+                if (! isset($byPayerStats[$payer])) {
+                    $byPayerStats[$payer] = ['confirmedCount' => 0, 'confirmedTotalMinor' => 0, 'pendingCount' => 0, 'pendingTotalMinor' => 0];
+                }
+                $byPayerStats[$payer]['confirmedCount']++;
+                $byPayerStats[$payer]['confirmedTotalMinor'] += $payment->amount_minor;
+            }
+        }
+
+        // Merge completed counter_sale_payments by exact split-tender method.
+        foreach ($retailRollup['paymentsByMethod'] as $method => $stats) {
+            if (! isset($byMethodStats[$method])) {
+                $byMethodStats[$method] = ['confirmedCount' => 0, 'confirmedTotalMinor' => 0, 'pendingCount' => 0, 'pendingTotalMinor' => 0];
+            }
+            $byMethodStats[$method]['confirmedCount'] += $stats['count'];
+            $byMethodStats[$method]['confirmedTotalMinor'] += $stats['totalMinor'];
+        }
+
+        // Merge daily completed/voided counter sale totals.
+        foreach ($retailRollup['dailyTotals'] as $dayKey => $daySale) {
+            if (! isset($byDayStats[$dayKey])) {
+                $byDayStats[$dayKey] = ['visitsCount' => 0, 'confirmedCount' => 0, 'confirmedTotalMinor' => 0, 'pendingTotalMinor' => 0, 'voidedCount' => 0];
+            }
+            $byDayStats[$dayKey]['confirmedCount'] += $daySale['count'];
+            $byDayStats[$dayKey]['confirmedTotalMinor'] += $daySale['totalMinor'];
+        }
+
+        foreach ($retailRollup['dailyVoidedCounts'] as $dayKey => $count) {
+            if (! isset($byDayStats[$dayKey])) {
+                $byDayStats[$dayKey] = ['visitsCount' => 0, 'confirmedCount' => 0, 'confirmedTotalMinor' => 0, 'pendingTotalMinor' => 0, 'voidedCount' => 0];
+            }
+            $byDayStats[$dayKey]['voidedCount'] += $count;
+        }
+
+        $serviceRevenueCentavos = $standaloneConfirmedTotal + $retailRollup['serviceSettlementCentavos'];
+        $retailRevenueCentavos = $retailRollup['retailRevenueCentavos'];
+        $confirmedTotalMinor = $serviceRevenueCentavos + $retailRevenueCentavos;
 
         foreach ($pendingPayments as $payment) {
             $pendingTotalMinor += $payment->amount_minor;
@@ -261,7 +348,7 @@ final class FinancialReportBuilder
         foreach ($byMethodStats as $key => $stats) {
             $methodBreakdown[] = [
                 'key' => $key,
-                'label' => ucfirst(str_replace('_', ' ', $key)),
+                'label' => CounterCheckoutService::METHOD_LABELS[$key] ?? ucfirst(str_replace('_', ' ', $key)),
                 'confirmedCount' => $stats['confirmedCount'],
                 'confirmedTotalMinor' => $stats['confirmedTotalMinor'],
                 'pendingCount' => $stats['pendingCount'],
@@ -321,12 +408,30 @@ final class FinancialReportBuilder
             'summary' => [
                 'confirmedTotalMinor' => $confirmedTotalMinor,
                 'confirmedCount' => $confirmedCount,
+                'serviceRevenueCentavos' => $serviceRevenueCentavos,
+                'retailRevenueCentavos' => $retailRevenueCentavos,
+                'totalCollectedCentavos' => $confirmedTotalMinor,
                 'pendingTotalMinor' => $pendingTotalMinor,
                 'pendingCount' => $pendingCount,
                 'voidedTotalMinor' => $voidedTotalMinor,
                 'voidedCount' => $voidedCount,
                 'serviceRecordsCount' => $serviceRecords->count(),
                 'submissionsCount' => $submissionsCount,
+            ],
+            'retail' => [
+                'showSection' => $retailRollup['showSection'],
+                'canViewCost' => $retailRollup['canViewCost'],
+                'completedSlipsCount' => $retailRollup['completedSlipsCount'],
+                'voidedSlipsCount' => $retailRollup['voidedSlipsCount'],
+                'retailGrossCentavos' => $retailRollup['retailGrossCentavos'],
+                'retailVatExemptCentavos' => $retailRollup['retailVatExemptCentavos'],
+                'retailDiscountsCentavos' => $retailRollup['retailDiscountsCentavos'],
+                'retailRevenueCentavos' => $retailRollup['retailRevenueCentavos'],
+                'retailCogsCentavos' => $retailRollup['retailCogsCentavos'],
+                'retailGrossProfitCentavos' => $retailRollup['retailGrossProfitCentavos'],
+                'retailMarginPercent' => $retailRollup['retailMarginPercent'],
+                'topProducts' => $retailRollup['topProducts'],
+                'inventoryAlerts' => $retailRollup['inventoryAlerts'],
             ],
             'methodBreakdown' => $methodBreakdown,
             'payerBreakdown' => $payerBreakdown,

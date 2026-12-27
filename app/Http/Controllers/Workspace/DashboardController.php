@@ -5,11 +5,15 @@ namespace App\Http\Controllers\Workspace;
 use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\CounterSale;
 use App\Models\IntakeForm;
 use App\Models\IntakeSubmission;
 use App\Models\Payment;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
+use App\Services\CounterCheckoutService;
+use App\Services\ModuleAccessService;
+use App\Services\RetailReportService;
 use App\Support\IntakeQrCode;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
@@ -88,19 +92,23 @@ class DashboardController extends Controller
         $prevStartUtc = $prevStartLocal->utc();
         $prevEndUtc = $prevEndLocal->utc();
 
-        // 1. Confirmed payments in selected period (excludes pending and voided).
-        $confirmedPayments = Payment::query()
+        // 1. Confirmed revenue (zero double-counting: standalone payments + completed counter sales).
+        $standaloneConfirmedPayments = Payment::query()
+            ->whereNull('counter_sale_id')
             ->where('status', Payment::STATUS_CONFIRMED)
             ->where('currency', $currency)
             ->whereBetween('paid_at', [$startUtc, $endUtc])
             ->get(['paid_at', 'amount_minor', 'method']);
 
-        $confirmedTotalMinor = 0;
+        $retailRollup = app(RetailReportService::class)->buildPeriodRollup($organization, $startUtc, $endUtc, includeCost: false);
+        $checkoutActive = app(ModuleAccessService::class)->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT);
+
+        $standaloneTotalMinor = 0;
         $dailyRevenueMinor = [];
         $totalsByMethod = [];
 
-        foreach ($confirmedPayments as $payment) {
-            $confirmedTotalMinor += $payment->amount_minor;
+        foreach ($standaloneConfirmedPayments as $payment) {
+            $standaloneTotalMinor += $payment->amount_minor;
             $method = $payment->method;
 
             if (! isset($totalsByMethod[$method])) {
@@ -116,17 +124,40 @@ class DashboardController extends Controller
             }
         }
 
-        $confirmedCount = $confirmedPayments->count();
+        foreach ($retailRollup['paymentsByMethod'] as $method => $stats) {
+            if (! isset($totalsByMethod[$method])) {
+                $totalsByMethod[$method] = ['totalMinor' => 0, 'count' => 0];
+            }
+
+            $totalsByMethod[$method]['totalMinor'] += $stats['totalMinor'];
+            $totalsByMethod[$method]['count'] += $stats['count'];
+        }
+
+        foreach ($retailRollup['dailyTotals'] as $dayKey => $daySale) {
+            $dailyRevenueMinor[$dayKey] = ($dailyRevenueMinor[$dayKey] ?? 0) + $daySale['totalMinor'];
+        }
+
+        $serviceRevenueCentavos = $standaloneTotalMinor + $retailRollup['serviceSettlementCentavos'];
+        $retailRevenueCentavos = $retailRollup['retailRevenueCentavos'];
+        $confirmedTotalMinor = $serviceRevenueCentavos + $retailRevenueCentavos;
+        $confirmedCount = $standaloneConfirmedPayments->count() + $retailRollup['completedSlipsCount'];
+        $showRetailBreakdown = $checkoutActive || $retailRevenueCentavos > 0;
 
         // 2. Previous period confirmed revenue for delta comparison.
-        $previousConfirmedRow = Payment::query()
+        $previousStandaloneRow = Payment::query()
+            ->whereNull('counter_sale_id')
             ->where('status', Payment::STATUS_CONFIRMED)
             ->where('currency', $currency)
             ->whereBetween('paid_at', [$prevStartUtc, $prevEndUtc])
-            ->selectRaw('count(*) as row_count, coalesce(sum(amount_minor), 0) as total_minor')
+            ->selectRaw('coalesce(sum(amount_minor), 0) as total_minor')
             ->first();
 
-        $previousConfirmedTotalMinor = (int) ($previousConfirmedRow?->getAttribute('total_minor') ?? 0);
+        $previousCounterSalesMinor = (int) CounterSale::query()
+            ->where('status', CounterSale::STATUS_COMPLETED)
+            ->whereBetween('completed_at', [$prevStartUtc, $prevEndUtc])
+            ->sum('grand_total_centavos');
+
+        $previousConfirmedTotalMinor = (int) ($previousStandaloneRow?->getAttribute('total_minor') ?? 0) + $previousCounterSalesMinor;
         $revenueDeltaPercent = $previousConfirmedTotalMinor > 0
             ? round((($confirmedTotalMinor - $previousConfirmedTotalMinor) / $previousConfirmedTotalMinor) * 100, 1)
             : null;
@@ -213,7 +244,7 @@ class DashboardController extends Controller
         foreach ($totalsByMethod as $key => $stats) {
             $byMethod[] = [
                 'key' => $key,
-                'label' => ucfirst(str_replace('_', ' ', $key)),
+                'label' => CounterCheckoutService::METHOD_LABELS[$key] ?? ucfirst(str_replace('_', ' ', $key)),
                 'totalMinor' => $stats['totalMinor'],
                 'count' => $stats['count'],
                 'sharePercent' => $confirmedTotalMinor > 0
@@ -370,6 +401,10 @@ class DashboardController extends Controller
                 'defaultPaidAtLocal' => $nowLocal->format('Y-m-d\TH:i'),
                 'confirmedTotalMinor' => $confirmedTotalMinor,
                 'confirmedCount' => $confirmedCount,
+                'serviceRevenueCentavos' => $serviceRevenueCentavos,
+                'retailRevenueCentavos' => $retailRevenueCentavos,
+                'showRetailBreakdown' => $showRetailBreakdown,
+                'inventoryAlerts' => $retailRollup['inventoryAlerts'],
                 'previousConfirmedTotalMinor' => $previousConfirmedTotalMinor,
                 'revenueDeltaPercent' => $revenueDeltaPercent,
                 'pendingTotalMinor' => $pendingTotalMinor,

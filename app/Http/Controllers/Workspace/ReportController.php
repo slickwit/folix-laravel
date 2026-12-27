@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Workspace;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
 use App\Support\AuditLog;
 use App\Support\FinancialReportBuilder;
 use App\Support\WorkspaceOrganization;
@@ -21,7 +22,8 @@ class ReportController extends Controller
         Gate::authorize('viewReports', $organization);
 
         $validated = $this->validateParams($request);
-        $report = FinancialReportBuilder::build($organization, $validated);
+        $includeCost = $request->user()?->can('manage', [Product::class, $organization]) ?? false;
+        $report = FinancialReportBuilder::build($organization, $validated, $includeCost);
 
         return Inertia::render('workspace/reports/index', [
             'report' => $report,
@@ -34,7 +36,8 @@ class ReportController extends Controller
         Gate::authorize('viewReports', $organization);
 
         $validated = $this->validateParams($request);
-        $report = FinancialReportBuilder::build($organization, $validated);
+        $includeCost = $request->user()?->can('manage', [Product::class, $organization]) ?? false;
+        $report = FinancialReportBuilder::build($organization, $validated, $includeCost);
 
         AuditLog::record(
             'payments',
@@ -80,7 +83,8 @@ class ReportController extends Controller
         Gate::authorize('viewReports', $organization);
 
         $validated = $this->validateParams($request);
-        $report = FinancialReportBuilder::build($organization, $validated);
+        $includeCost = $request->user()?->can('manage', [Product::class, $organization]) ?? false;
+        $report = FinancialReportBuilder::build($organization, $validated, $includeCost);
         $labels = WorkspaceOrganization::labelsFor($organization);
 
         AuditLog::record(
@@ -174,6 +178,51 @@ class ReportController extends Controller
                     self::sanitizeCsvCell(self::formatMoney($report['summary']['pendingTotalMinor'], $currency)),
                     (string) $report['summary']['voidedCount'],
                 ]);
+
+                // Section 4: Retail & Margin Summary (when active or historical slips exist)
+                if ($report['retail']['showSection']) {
+                    fputcsv($handle, []);
+                    fputcsv($handle, ['Retail & Margin Summary']);
+                    fputcsv($handle, ['Metric', 'Value']);
+                    fputcsv($handle, ['Service Revenue', self::sanitizeCsvCell(self::formatMoney($report['summary']['serviceRevenueCentavos'], $currency))]);
+                    fputcsv($handle, ['Retail Revenue (Net)', self::sanitizeCsvCell(self::formatMoney($report['retail']['retailRevenueCentavos'], $currency))]);
+                    fputcsv($handle, ['Retail Discounts', self::sanitizeCsvCell(self::formatMoney($report['retail']['retailDiscountsCentavos'], $currency))]);
+                    fputcsv($handle, ['Retail VAT Exempt', self::sanitizeCsvCell(self::formatMoney($report['retail']['retailVatExemptCentavos'], $currency))]);
+                    if ($report['retail']['retailCogsCentavos'] !== null) {
+                        fputcsv($handle, ['Retail COGS', self::sanitizeCsvCell(self::formatMoney($report['retail']['retailCogsCentavos'], $currency))]);
+                        fputcsv($handle, ['Retail Gross Profit', self::sanitizeCsvCell(self::formatMoney($report['retail']['retailGrossProfitCentavos'] ?? 0, $currency))]);
+                        fputcsv($handle, ['Retail Gross Margin (%)', $report['retail']['retailMarginPercent'] !== null ? number_format($report['retail']['retailMarginPercent'], 1).'%' : '—']);
+                    }
+                    fputcsv($handle, ['Completed Slips', (string) $report['retail']['completedSlipsCount']]);
+                    fputcsv($handle, ['Voided Slips', (string) $report['retail']['voidedSlipsCount']]);
+
+                    if ($report['retail']['topProducts'] !== []) {
+                        fputcsv($handle, []);
+                        fputcsv($handle, ['Top-Selling Retail Products']);
+                        $headers = ['Product', 'SKU', 'Units Sold', 'Net Revenue'];
+                        if ($report['retail']['canViewCost']) {
+                            $headers = [...$headers, 'COGS', 'Gross Profit', 'Margin (%)'];
+                        }
+                        fputcsv($handle, $headers);
+                        foreach ($report['retail']['topProducts'] as $prod) {
+                            $row = [
+                                self::sanitizeCsvCell($prod['name']),
+                                self::sanitizeCsvCell($prod['sku']),
+                                (string) $prod['unitsSold'],
+                                self::sanitizeCsvCell(self::formatMoney($prod['revenueCentavos'], $currency)),
+                            ];
+                            if ($report['retail']['canViewCost']) {
+                                $row = [
+                                    ...$row,
+                                    self::sanitizeCsvCell(self::formatMoney($prod['cogsCentavos'] ?? 0, $currency)),
+                                    self::sanitizeCsvCell(self::formatMoney($prod['grossProfitCentavos'] ?? 0, $currency)),
+                                    $prod['marginPercent'] !== null ? number_format($prod['marginPercent'], 1).'%' : '—',
+                                ];
+                            }
+                            fputcsv($handle, $row);
+                        }
+                    }
+                }
 
                 fclose($handle);
             },

@@ -321,6 +321,8 @@ export type PaymentItem = {
     serviceRecordTitle: string | null;
     serviceRecordBilledMinor?: number | null;
     serviceRecordConfirmedPaidMinor?: number | null;
+    counterSaleId?: string | null;
+    counterSaleSlipNumber?: string | null;
     amountMinor: number;
     amountFormatted: string;
     currency: string;
@@ -432,6 +434,38 @@ export type FinancialReportDailyRow = {
     voidedCount: number;
 };
 
+export type FinancialReportTopProduct = {
+    productId: string;
+    name: string;
+    sku: string | null;
+    unitsSold: number;
+    revenueCentavos: number;
+    cogsCentavos: number | null;
+    grossProfitCentavos: number | null;
+    marginPercent: number | null;
+};
+
+export type InventoryAlertCounts = {
+    lowStockCount: number;
+    outOfStockCount: number;
+};
+
+export type FinancialReportRetailSummary = {
+    showSection: boolean;
+    canViewCost: boolean;
+    completedSlipsCount: number;
+    voidedSlipsCount: number;
+    retailGrossCentavos: number;
+    retailVatExemptCentavos: number;
+    retailDiscountsCentavos: number;
+    retailRevenueCentavos: number;
+    retailCogsCentavos: number | null;
+    retailGrossProfitCentavos: number | null;
+    retailMarginPercent: number | null;
+    topProducts: FinancialReportTopProduct[];
+    inventoryAlerts: InventoryAlertCounts | null;
+};
+
 export type FinancialReportData = {
     filters: {
         preset: 'today' | 'this_week' | 'this_month' | 'last_month' | 'custom';
@@ -445,6 +479,9 @@ export type FinancialReportData = {
     summary: {
         confirmedTotalMinor: number;
         confirmedCount: number;
+        serviceRevenueCentavos?: number;
+        retailRevenueCentavos?: number;
+        totalCollectedCentavos?: number;
         pendingTotalMinor: number;
         pendingCount: number;
         voidedTotalMinor: number;
@@ -452,6 +489,7 @@ export type FinancialReportData = {
         serviceRecordsCount: number;
         submissionsCount: number;
     };
+    retail?: FinancialReportRetailSummary;
     methodBreakdown: FinancialReportMethodRow[];
     payerBreakdown: FinancialReportPayerRow[];
     dailyBreakdown: FinancialReportDailyRow[];
@@ -468,6 +506,10 @@ export type DashboardSummary = {
     defaultPaidAtLocal: string;
     confirmedTotalMinor: number;
     confirmedCount: number;
+    serviceRevenueCentavos?: number;
+    retailRevenueCentavos?: number;
+    showRetailBreakdown?: boolean;
+    inventoryAlerts?: InventoryAlertCounts | null;
     previousConfirmedTotalMinor: number;
     revenueDeltaPercent: number | null;
     pendingTotalMinor: number;

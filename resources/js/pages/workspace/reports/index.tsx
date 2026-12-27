@@ -224,9 +224,25 @@ export default function ReportsIndex({
                             <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                                 {report.summary.confirmedCount}{' '}
                                 {report.summary.confirmedCount === 1
-                                    ? 'confirmed payment'
-                                    : 'confirmed payments'}
+                                    ? 'confirmed entry'
+                                    : 'confirmed entries'}
                             </p>
+                            {report.retail?.showSection && (
+                                <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                                    Service:{' '}
+                                    {formatMinorAmount(
+                                        report.summary.serviceRevenueCentavos ??
+                                            0,
+                                        report.currency,
+                                    )}{' '}
+                                    · Retail:{' '}
+                                    {formatMinorAmount(
+                                        report.summary.retailRevenueCentavos ??
+                                            0,
+                                        report.currency,
+                                    )}
+                                </p>
+                            )}
                         </CardContent>
                     </Card>
 
@@ -536,6 +552,189 @@ export default function ReportsIndex({
                         </div>
                     </CardContent>
                 </Card>
+
+                {/* Retail & Margin Summary (shown only when retail/checkout active or slips exist) */}
+                {report.retail?.showSection && (
+                    <Card className="overflow-hidden border-border/80">
+                        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <CardTitle>
+                                    Retail &amp; Margin Summary
+                                </CardTitle>
+                                <CardDescription className="tabular-nums">
+                                    {report.retail.completedSlipsCount}{' '}
+                                    completed · {report.retail.voidedSlipsCount}{' '}
+                                    voided slips
+                                    {report.retail.inventoryAlerts
+                                        ? ` · ${report.retail.inventoryAlerts.lowStockCount} low stock · ${report.retail.inventoryAlerts.outOfStockCount} out of stock`
+                                        : ''}
+                                </CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                <div className="rounded-lg border border-border/80 bg-muted/25 p-3">
+                                    <p className="text-xs text-muted-foreground">
+                                        Retail Revenue (Net)
+                                    </p>
+                                    <p className="mt-1 text-lg font-semibold tabular-nums">
+                                        {formatMinorAmount(
+                                            report.retail.retailRevenueCentavos,
+                                            report.currency,
+                                        )}
+                                    </p>
+                                    {(report.retail.retailDiscountsCentavos >
+                                        0 ||
+                                        report.retail.retailVatExemptCentavos >
+                                            0) && (
+                                        <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                                            Disc:{' '}
+                                            {formatMinorAmount(
+                                                report.retail
+                                                    .retailDiscountsCentavos,
+                                                report.currency,
+                                            )}
+                                            {report.retail
+                                                .retailVatExemptCentavos > 0
+                                                ? ` · VAT-Ex: ${formatMinorAmount(report.retail.retailVatExemptCentavos, report.currency)}`
+                                                : ''}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {report.retail.retailCogsCentavos !== null && (
+                                    <>
+                                        <div className="rounded-lg border border-border/80 bg-muted/25 p-3">
+                                            <p className="text-xs text-muted-foreground">
+                                                Retail COGS
+                                            </p>
+                                            <p className="mt-1 text-lg font-semibold tabular-nums">
+                                                {formatMinorAmount(
+                                                    report.retail
+                                                        .retailCogsCentavos,
+                                                    report.currency,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-lg border border-border/80 bg-muted/25 p-3">
+                                            <p className="text-xs text-muted-foreground">
+                                                Gross Profit
+                                            </p>
+                                            <p className="mt-1 text-lg font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                                                {formatMinorAmount(
+                                                    report.retail
+                                                        .retailGrossProfitCentavos ??
+                                                        0,
+                                                    report.currency,
+                                                )}
+                                            </p>
+                                        </div>
+                                        <div className="rounded-lg border border-border/80 bg-muted/25 p-3">
+                                            <p className="text-xs text-muted-foreground">
+                                                Gross Margin
+                                            </p>
+                                            <p className="mt-1 text-lg font-semibold tabular-nums">
+                                                {report.retail
+                                                    .retailMarginPercent !==
+                                                null
+                                                    ? `${report.retail.retailMarginPercent.toFixed(1)}%`
+                                                    : '—'}
+                                            </p>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            {report.retail.topProducts.length > 0 && (
+                                <div className="overflow-x-auto rounded-lg border border-border/80">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-border/70 bg-muted/30 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                                                <th className="px-4 py-2.5">
+                                                    Top Product
+                                                </th>
+                                                <th className="px-4 py-2.5 text-right">
+                                                    Units
+                                                </th>
+                                                <th className="px-4 py-2.5 text-right">
+                                                    Net Revenue
+                                                </th>
+                                                {report.retail.canViewCost && (
+                                                    <>
+                                                        <th className="px-4 py-2.5 text-right">
+                                                            COGS
+                                                        </th>
+                                                        <th className="px-4 py-2.5 text-right">
+                                                            Profit
+                                                        </th>
+                                                        <th className="px-4 py-2.5 text-right">
+                                                            Margin
+                                                        </th>
+                                                    </>
+                                                )}
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-dashed divide-border/80">
+                                            {report.retail.topProducts.map(
+                                                (prod) => (
+                                                    <tr
+                                                        key={prod.productId}
+                                                        className="hover:bg-muted/25"
+                                                    >
+                                                        <td className="px-4 py-2.5">
+                                                            <p className="font-medium text-foreground">
+                                                                {prod.name}
+                                                            </p>
+                                                            {prod.sku && (
+                                                                <p className="font-mono text-[11px] text-muted-foreground">
+                                                                    {prod.sku}
+                                                                </p>
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-2.5 text-right tabular-nums">
+                                                            {prod.unitsSold}
+                                                        </td>
+                                                        <td className="px-4 py-2.5 text-right font-medium tabular-nums">
+                                                            {formatMinorAmount(
+                                                                prod.revenueCentavos,
+                                                                report.currency,
+                                                            )}
+                                                        </td>
+                                                        {report.retail
+                                                            ?.canViewCost && (
+                                                            <>
+                                                                <td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
+                                                                    {formatMinorAmount(
+                                                                        prod.cogsCentavos ??
+                                                                            0,
+                                                                        report.currency,
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-4 py-2.5 text-right font-medium text-emerald-600 tabular-nums dark:text-emerald-400">
+                                                                    {formatMinorAmount(
+                                                                        prod.grossProfitCentavos ??
+                                                                            0,
+                                                                        report.currency,
+                                                                    )}
+                                                                </td>
+                                                                <td className="px-4 py-2.5 text-right tabular-nums">
+                                                                    {prod.marginPercent !==
+                                                                    null
+                                                                        ? `${prod.marginPercent.toFixed(1)}%`
+                                                                        : '—'}
+                                                                </td>
+                                                            </>
+                                                        )}
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                )}
             </div>
         </>
     );
