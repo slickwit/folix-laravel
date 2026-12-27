@@ -11,13 +11,13 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -441,25 +441,28 @@ export function LogServiceRecordDialog({
         discountType === 'senior_citizen' || discountType === 'pwd';
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-                <DialogHeader className="shrink-0 border-b border-dashed border-border/80 px-5 py-4 pr-10">
-                    <DialogTitle>Log {labels.serviceRecord}</DialogTitle>
-                    <DialogDescription className="text-xs">
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>Log {labels.serviceRecord}</SheetTitle>
+                    <SheetDescription className="text-xs">
                         Live PH billing math (
                         {isVatRegistered
                             ? 'VAT-Registered: removes 12% VAT before 20% SC/PWD discount'
                             : 'Non-VAT: straight 20% SC/PWD discount'}
                         ).
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <form
                     onSubmit={(e) => void handleSubmit(e)}
                     noValidate
-                    className="flex min-h-0 flex-1 flex-col"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
                 >
-                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                         {optionsError && (
                             <Alert variant="destructive">
                                 <AlertCircle aria-hidden="true" />
@@ -824,7 +827,7 @@ export function LogServiceRecordDialog({
                         )}
                     </div>
 
-                    <DialogFooter className="shrink-0 border-t border-border/80 bg-card px-5 py-3.5">
+                    <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 bg-card px-5 py-3.5 sm:flex-row sm:justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -853,9 +856,9 @@ export function LogServiceRecordDialog({
                                     : `Save ${labels.serviceRecord}`}
                             </span>
                         </Button>
-                    </DialogFooter>
+                    </SheetFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

@@ -70,6 +70,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -2692,23 +2699,24 @@ export default function ClientShow({
             </div>
 
             {!client.isArchived && (
-                <Dialog
+                <Sheet
                     open={loggingNewRecord}
                     onOpenChange={setLoggingNewRecord}
                 >
-                    <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col overflow-hidden p-0 sm:max-w-2xl md:max-w-3xl">
-                        <DialogHeader className="shrink-0 border-b px-5 py-4">
-                            <DialogTitle>
-                                Log {labels.serviceRecord}
-                            </DialogTitle>
-                            <DialogDescription>
+                    <SheetContent
+                        side="right"
+                        className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-2xl md:max-w-3xl"
+                    >
+                        <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                            <SheetTitle>Log {labels.serviceRecord}</SheetTitle>
+                            <SheetDescription>
                                 Record a completed visit for{' '}
                                 <span className="font-medium text-foreground">
                                     {client.displayName}
                                 </span>
                                 .
-                            </DialogDescription>
-                        </DialogHeader>
+                            </SheetDescription>
+                        </SheetHeader>
                         <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                             {client.importantAlerts && (
                                 <ClientAlertBanner
@@ -2732,8 +2740,8 @@ export default function ClientShow({
                                 onClose={() => setLoggingNewRecord(false)}
                             />
                         </div>
-                    </DialogContent>
-                </Dialog>
+                    </SheetContent>
+                </Sheet>
             )}
 
             <ClientFormDialog

@@ -12,13 +12,13 @@ import { DentalClientFields } from '@/components/modules/dental/dental-client-fi
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import {
     Form,
     FormControl,
@@ -229,101 +229,53 @@ export function ClientFormDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>
                         {isEditing
                             ? `Edit ${labels.client}`
                             : fromSubmission
                               ? `Create ${labels.client} & Link Intake`
                               : `New ${labels.client}`}
-                    </DialogTitle>
-                    <DialogDescription>
+                    </SheetTitle>
+                    <SheetDescription>
                         {fromSubmission
                             ? 'Details were prefilled from the walk-in intake response and will link automatically on save.'
                             : 'Save contact information to manage service history and signed intake records.'}
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <Form {...form}>
                     <form
                         onSubmit={form.handleSubmit(onSubmit)}
                         noValidate
-                        className="flex flex-col gap-5"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        <FormField
-                            control={form.control}
-                            name="display_name"
-                            render={({ field }) => (
-                                <FormItem className="gap-1.5">
-                                    <FormLabel>
-                                        Full Name
-                                        <span
-                                            aria-hidden="true"
-                                            className="text-destructive"
-                                        >
-                                            *
-                                        </span>
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            type="text"
-                                            autoComplete="off"
-                                            autoCapitalize="words"
-                                            placeholder="Full name…"
-                                            className="h-10"
-                                            {...field}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4">
                             <FormField
                                 control={form.control}
-                                name="phone"
+                                name="display_name"
                                 render={({ field }) => (
                                     <FormItem className="gap-1.5">
-                                        <FormLabel>Mobile / Phone</FormLabel>
+                                        <FormLabel>
+                                            Full Name
+                                            <span
+                                                aria-hidden="true"
+                                                className="text-destructive"
+                                            >
+                                                *
+                                            </span>
+                                        </FormLabel>
                                         <FormControl>
                                             <Input
-                                                type="tel"
-                                                inputMode="tel"
-                                                spellCheck={false}
+                                                type="text"
                                                 autoComplete="off"
-                                                placeholder="+63 917 000 0000…"
-                                                className="h-10"
-                                                {...field}
-                                                onChange={(event) =>
-                                                    field.onChange(
-                                                        formatPhPhoneInput(
-                                                            event.target.value,
-                                                        ),
-                                                    )
-                                                }
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <FormField
-                                control={form.control}
-                                name="email"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>Email</FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="email"
-                                                inputMode="email"
-                                                spellCheck={false}
-                                                autoComplete="off"
-                                                placeholder="name@example.com…"
+                                                autoCapitalize="words"
+                                                placeholder="Full name…"
                                                 className="h-10"
                                                 {...field}
                                             />
@@ -332,135 +284,199 @@ export function ClientFormDialog({
                                     </FormItem>
                                 )}
                             />
-                        </div>
 
-                        <FormField
-                            control={form.control}
-                            name="important_alerts"
-                            render={({ field }) => (
-                                <FormItem className="gap-1.5">
-                                    <FormLabel>
-                                        Important Alerts (optional)
-                                    </FormLabel>
-                                    <FormControl>
-                                        <Textarea
-                                            rows={3}
-                                            maxLength={1000}
-                                            placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
-                                            {...field}
-                                            value={field.value ?? ''}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-
-                        {isDental && (
-                            <DentalClientFields
-                                key={`${client?.id ?? fromSubmission?.id ?? 'new'}-${open ? 'open' : 'closed'}`}
-                                metadata={metadata}
-                                verticalConfig={
-                                    organization?.verticalConfig ?? null
-                                }
-                                errors={serverErrors}
-                                defaultExpanded={Boolean(fromSubmission)}
-                                onChange={setMetadata}
-                            />
-                        )}
-
-                        {fromSubmission &&
-                            permissions.manageAppointments &&
-                            todaysUnlinkedAppointments.length > 0 && (
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <FormField
                                     control={form.control}
-                                    name="appointment_id"
+                                    name="phone"
                                     render={({ field }) => (
                                         <FormItem className="gap-1.5">
-                                            <Label
-                                                htmlFor="client-form-link-appointment"
-                                                className="text-xs text-muted-foreground"
-                                            >
-                                                Link to today&apos;s walk-in
-                                                appointment (optional)
-                                            </Label>
-                                            <Select
-                                                value={field.value || 'none'}
-                                                onValueChange={(value) => {
-                                                    const nextId =
-                                                        value === 'none'
-                                                            ? ''
-                                                            : value;
-                                                    field.onChange(nextId);
-                                                    if (nextId !== '') {
-                                                        form.setValue(
-                                                            'add_to_queue',
-                                                            false,
-                                                        );
+                                            <FormLabel>
+                                                Mobile / Phone
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="tel"
+                                                    inputMode="tel"
+                                                    spellCheck={false}
+                                                    autoComplete="off"
+                                                    placeholder="+63 917 000 0000…"
+                                                    className="h-10"
+                                                    {...field}
+                                                    onChange={(event) =>
+                                                        field.onChange(
+                                                            formatPhPhoneInput(
+                                                                event.target
+                                                                    .value,
+                                                            ),
+                                                        )
                                                     }
-                                                }}
-                                            >
-                                                <SelectTrigger
-                                                    id="client-form-link-appointment"
-                                                    className="h-9 text-xs"
-                                                >
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="none">
-                                                        Don&apos;t link an
-                                                        appointment
-                                                    </SelectItem>
-                                                    {todaysUnlinkedAppointments.map(
-                                                        (appt) => (
-                                                            <SelectItem
-                                                                key={appt.id}
-                                                                value={appt.id}
-                                                            >
-                                                                {
-                                                                    appt.clientName
-                                                                }{' '}
-                                                                (
-                                                                {
-                                                                    appt.startTimeLocal
-                                                                }
-                                                                )
-                                                            </SelectItem>
-                                                        ),
-                                                    )}
-                                                </SelectContent>
-                                            </Select>
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
                                         </FormItem>
                                     )}
                                 />
-                            )}
 
-                        {fromSubmission &&
-                            permissions.manageAppointments &&
-                            appointmentId === '' && (
                                 <FormField
                                     control={form.control}
-                                    name="add_to_queue"
+                                    name="email"
                                     render={({ field }) => (
-                                        <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-foreground">
-                                            <Checkbox
-                                                checked={field.value}
-                                                onCheckedChange={(checked) =>
-                                                    field.onChange(
-                                                        checked === true,
-                                                    )
-                                                }
-                                            />
-                                            <span>
-                                                Add to Today&apos;s Queue
-                                                (Walk-In)
-                                            </span>
-                                        </label>
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Email</FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="email"
+                                                    inputMode="email"
+                                                    spellCheck={false}
+                                                    autoComplete="off"
+                                                    placeholder="name@example.com…"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
                                     )}
+                                />
+                            </div>
+
+                            <FormField
+                                control={form.control}
+                                name="important_alerts"
+                                render={({ field }) => (
+                                    <FormItem className="gap-1.5">
+                                        <FormLabel>
+                                            Important Alerts (optional)
+                                        </FormLabel>
+                                        <FormControl>
+                                            <Textarea
+                                                rows={3}
+                                                maxLength={1000}
+                                                placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
+                                                {...field}
+                                                value={field.value ?? ''}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+
+                            {isDental && (
+                                <DentalClientFields
+                                    key={`${client?.id ?? fromSubmission?.id ?? 'new'}-${open ? 'open' : 'closed'}`}
+                                    metadata={metadata}
+                                    verticalConfig={
+                                        organization?.verticalConfig ?? null
+                                    }
+                                    errors={serverErrors}
+                                    defaultExpanded={Boolean(fromSubmission)}
+                                    onChange={setMetadata}
                                 />
                             )}
 
-                        <DialogFooter className="gap-2 pt-2">
+                            {fromSubmission &&
+                                permissions.manageAppointments &&
+                                todaysUnlinkedAppointments.length > 0 && (
+                                    <FormField
+                                        control={form.control}
+                                        name="appointment_id"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <Label
+                                                    htmlFor="client-form-link-appointment"
+                                                    className="text-xs text-muted-foreground"
+                                                >
+                                                    Link to today&apos;s walk-in
+                                                    appointment (optional)
+                                                </Label>
+                                                <Select
+                                                    value={
+                                                        field.value || 'none'
+                                                    }
+                                                    onValueChange={(value) => {
+                                                        const nextId =
+                                                            value === 'none'
+                                                                ? ''
+                                                                : value;
+                                                        field.onChange(nextId);
+                                                        if (nextId !== '') {
+                                                            form.setValue(
+                                                                'add_to_queue',
+                                                                false,
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    <SelectTrigger
+                                                        id="client-form-link-appointment"
+                                                        className="h-9 text-xs"
+                                                    >
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="none">
+                                                            Don&apos;t link an
+                                                            appointment
+                                                        </SelectItem>
+                                                        {todaysUnlinkedAppointments.map(
+                                                            (appt) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        appt.id
+                                                                    }
+                                                                    value={
+                                                                        appt.id
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        appt.clientName
+                                                                    }{' '}
+                                                                    (
+                                                                    {
+                                                                        appt.startTimeLocal
+                                                                    }
+                                                                    )
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                            </FormItem>
+                                        )}
+                                    />
+                                )}
+
+                            {fromSubmission &&
+                                permissions.manageAppointments &&
+                                appointmentId === '' && (
+                                    <FormField
+                                        control={form.control}
+                                        name="add_to_queue"
+                                        render={({ field }) => (
+                                            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-foreground">
+                                                <Checkbox
+                                                    checked={field.value}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        field.onChange(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                />
+                                                <span>
+                                                    Add to Today&apos;s Queue
+                                                    (Walk-In)
+                                                </span>
+                                            </label>
+                                        )}
+                                    />
+                                )}
+                        </div>
+
+                        <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -487,10 +503,10 @@ export function ClientFormDialog({
                                             : `Create ${labels.client}`}
                                 </span>
                             </Button>
-                        </DialogFooter>
+                        </SheetFooter>
                     </form>
                 </Form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

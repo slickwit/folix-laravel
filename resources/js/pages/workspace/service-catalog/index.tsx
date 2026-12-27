@@ -36,13 +36,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -875,53 +875,29 @@ export default function ServiceCatalogIndex({
                 </Card>
             </div>
 
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>
+            <Sheet open={dialogOpen} onOpenChange={setDialogOpen}>
+                <SheetContent
+                    side="right"
+                    className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+                >
+                    <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                        <SheetTitle>
                             {editingItem ? 'Edit Service' : 'Add Service'}
-                        </DialogTitle>
-                        <DialogDescription>
+                        </SheetTitle>
+                        <SheetDescription>
                             Configure standard pricing and duration for quick
                             selection when logging services or payments.
-                        </DialogDescription>
-                    </DialogHeader>
+                        </SheetDescription>
+                    </SheetHeader>
 
                     <form
                         onSubmit={handleSubmit}
-                        className="flex flex-col gap-4"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="catalog-name">
-                                Service name
-                                <span
-                                    aria-hidden="true"
-                                    className="text-destructive"
-                                >
-                                    *
-                                </span>
-                            </Label>
-                            <Input
-                                id="catalog-name"
-                                required
-                                autoCapitalize="words"
-                                value={data.name}
-                                onChange={(event) =>
-                                    setData('name', event.target.value)
-                                }
-                                placeholder={placeholders.name}
-                            />
-                            {errors.name && (
-                                <p className="text-xs text-destructive">
-                                    {errors.name}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                             <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-price">
-                                    Default price ({currency})
+                                <Label htmlFor="catalog-name">
+                                    Service name
                                     <span
                                         aria-hidden="true"
                                         className="text-destructive"
@@ -930,207 +906,241 @@ export default function ServiceCatalogIndex({
                                     </span>
                                 </Label>
                                 <Input
-                                    id="catalog-price"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
+                                    id="catalog-name"
                                     required
-                                    value={data.default_price}
+                                    autoCapitalize="words"
+                                    value={data.name}
                                     onChange={(event) =>
-                                        setData(
-                                            'default_price',
-                                            event.target.value,
-                                        )
+                                        setData('name', event.target.value)
                                     }
-                                    placeholder={placeholders.price}
+                                    placeholder={placeholders.name}
                                 />
-                                {errors.default_price && (
+                                {errors.name && (
                                     <p className="text-xs text-destructive">
-                                        {errors.default_price}
+                                        {errors.name}
                                     </p>
                                 )}
-                            </div>
-
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-duration">
-                                    Duration (minutes)
-                                </Label>
-                                <Input
-                                    id="catalog-duration"
-                                    type="number"
-                                    min="1"
-                                    max="1440"
-                                    value={data.default_duration_minutes}
-                                    onChange={(event) =>
-                                        setData(
-                                            'default_duration_minutes',
-                                            event.target.value,
-                                        )
-                                    }
-                                    placeholder={placeholders.duration}
-                                />
-                                {errors.default_duration_minutes && (
-                                    <p className="text-xs text-destructive">
-                                        {errors.default_duration_minutes}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="catalog-category-input">
-                                Category (optional)
-                            </Label>
-                            <Input
-                                id="catalog-category-input"
-                                autoCapitalize="words"
-                                value={data.category}
-                                onChange={(event) =>
-                                    setData('category', event.target.value)
-                                }
-                                placeholder={placeholders.category}
-                            />
-                            {errors.category && (
-                                <p className="text-xs text-destructive">
-                                    {errors.category}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="catalog-description">
-                                Description (optional)
-                            </Label>
-                            <textarea
-                                id="catalog-description"
-                                rows={2}
-                                value={data.description}
-                                onChange={(event) =>
-                                    setData('description', event.target.value)
-                                }
-                                placeholder="Brief notes about this service…"
-                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                            />
-                            {errors.description && (
-                                <p className="text-xs text-destructive">
-                                    {errors.description}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5">
-                            <div>
-                                <p className="text-sm font-medium text-foreground">
-                                    Default Service Record Fields (optional)
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    Auto-filled when selecting this service in
-                                    the visit composer.
-                                </p>
                             </div>
 
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="catalog-default-summary">
-                                        Default Summary
+                                    <Label htmlFor="catalog-price">
+                                        Default price ({currency})
+                                        <span
+                                            aria-hidden="true"
+                                            className="text-destructive"
+                                        >
+                                            *
+                                        </span>
                                     </Label>
                                     <Input
-                                        id="catalog-default-summary"
-                                        autoCapitalize="sentences"
-                                        maxLength={255}
-                                        value={data.default_summary}
+                                        id="catalog-price"
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        required
+                                        value={data.default_price}
                                         onChange={(event) =>
                                             setData(
-                                                'default_summary',
+                                                'default_price',
                                                 event.target.value,
                                             )
                                         }
-                                        placeholder={placeholders.summary}
+                                        placeholder={placeholders.price}
                                     />
-                                    {errors.default_summary && (
+                                    {errors.default_price && (
                                         <p className="text-xs text-destructive">
-                                            {errors.default_summary}
+                                            {errors.default_price}
                                         </p>
                                     )}
                                 </div>
 
                                 <div className="flex flex-col gap-1.5">
-                                    <Label htmlFor="catalog-default-followup-days">
-                                        Default Follow-Up (Days)
+                                    <Label htmlFor="catalog-duration">
+                                        Duration (minutes)
                                     </Label>
                                     <Input
-                                        id="catalog-default-followup-days"
+                                        id="catalog-duration"
                                         type="number"
                                         min="1"
-                                        max="730"
-                                        value={data.default_follow_up_days}
+                                        max="1440"
+                                        value={data.default_duration_minutes}
                                         onChange={(event) =>
                                             setData(
-                                                'default_follow_up_days',
+                                                'default_duration_minutes',
                                                 event.target.value,
                                             )
                                         }
-                                        placeholder={placeholders.followUpDays}
+                                        placeholder={placeholders.duration}
                                     />
-                                    {errors.default_follow_up_days && (
+                                    {errors.default_duration_minutes && (
                                         <p className="text-xs text-destructive">
-                                            {errors.default_follow_up_days}
+                                            {errors.default_duration_minutes}
                                         </p>
                                     )}
                                 </div>
                             </div>
 
                             <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-default-followup-note">
-                                    Default Follow-Up Note
+                                <Label htmlFor="catalog-category-input">
+                                    Category (optional)
                                 </Label>
                                 <Input
-                                    id="catalog-default-followup-note"
-                                    autoCapitalize="sentences"
-                                    maxLength={255}
-                                    value={data.default_follow_up_note}
+                                    id="catalog-category-input"
+                                    autoCapitalize="words"
+                                    value={data.category}
                                     onChange={(event) =>
-                                        setData(
-                                            'default_follow_up_note',
-                                            event.target.value,
-                                        )
+                                        setData('category', event.target.value)
                                     }
-                                    placeholder={placeholders.followUpNote}
+                                    placeholder={placeholders.category}
                                 />
-                                {errors.default_follow_up_note && (
+                                {errors.category && (
                                     <p className="text-xs text-destructive">
-                                        {errors.default_follow_up_note}
+                                        {errors.category}
                                     </p>
                                 )}
                             </div>
 
                             <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="catalog-default-detailed-notes">
-                                    Default Detailed Notes
+                                <Label htmlFor="catalog-description">
+                                    Description (optional)
                                 </Label>
                                 <textarea
-                                    id="catalog-default-detailed-notes"
-                                    rows={3}
-                                    maxLength={5000}
-                                    value={data.default_detailed_notes}
+                                    id="catalog-description"
+                                    rows={2}
+                                    value={data.description}
                                     onChange={(event) =>
                                         setData(
-                                            'default_detailed_notes',
+                                            'description',
                                             event.target.value,
                                         )
                                     }
-                                    placeholder={placeholders.detailedNotes}
+                                    placeholder="Brief notes about this service…"
                                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 />
-                                {errors.default_detailed_notes && (
+                                {errors.description && (
                                     <p className="text-xs text-destructive">
-                                        {errors.default_detailed_notes}
+                                        {errors.description}
                                     </p>
                                 )}
                             </div>
+
+                            <div className="space-y-3 rounded-xl border bg-muted/20 p-3.5">
+                                <div>
+                                    <p className="text-sm font-medium text-foreground">
+                                        Default Service Record Fields (optional)
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        Auto-filled when selecting this service
+                                        in the visit composer.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="catalog-default-summary">
+                                            Default Summary
+                                        </Label>
+                                        <Input
+                                            id="catalog-default-summary"
+                                            autoCapitalize="sentences"
+                                            maxLength={255}
+                                            value={data.default_summary}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'default_summary',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder={placeholders.summary}
+                                        />
+                                        {errors.default_summary && (
+                                            <p className="text-xs text-destructive">
+                                                {errors.default_summary}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="catalog-default-followup-days">
+                                            Default Follow-Up (Days)
+                                        </Label>
+                                        <Input
+                                            id="catalog-default-followup-days"
+                                            type="number"
+                                            min="1"
+                                            max="730"
+                                            value={data.default_follow_up_days}
+                                            onChange={(event) =>
+                                                setData(
+                                                    'default_follow_up_days',
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder={
+                                                placeholders.followUpDays
+                                            }
+                                        />
+                                        {errors.default_follow_up_days && (
+                                            <p className="text-xs text-destructive">
+                                                {errors.default_follow_up_days}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="catalog-default-followup-note">
+                                        Default Follow-Up Note
+                                    </Label>
+                                    <Input
+                                        id="catalog-default-followup-note"
+                                        autoCapitalize="sentences"
+                                        maxLength={255}
+                                        value={data.default_follow_up_note}
+                                        onChange={(event) =>
+                                            setData(
+                                                'default_follow_up_note',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={placeholders.followUpNote}
+                                    />
+                                    {errors.default_follow_up_note && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.default_follow_up_note}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="catalog-default-detailed-notes">
+                                        Default Detailed Notes
+                                    </Label>
+                                    <textarea
+                                        id="catalog-default-detailed-notes"
+                                        rows={3}
+                                        maxLength={5000}
+                                        value={data.default_detailed_notes}
+                                        onChange={(event) =>
+                                            setData(
+                                                'default_detailed_notes',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder={placeholders.detailedNotes}
+                                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    />
+                                    {errors.default_detailed_notes && (
+                                        <p className="text-xs text-destructive">
+                                            {errors.default_detailed_notes}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
                         </div>
 
-                        <DialogFooter>
+                        <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -1152,10 +1162,10 @@ export default function ServiceCatalogIndex({
                                         : 'Create Service'}
                                 </span>
                             </Button>
-                        </DialogFooter>
+                        </SheetFooter>
                     </form>
-                </DialogContent>
-            </Dialog>
+                </SheetContent>
+            </Sheet>
 
             <CsvImportDialog
                 open={importOpen}
