@@ -171,11 +171,12 @@ export default function ModuleSettingsPage({
                 <section className="space-y-3">
                     <div className="space-y-0.5">
                         <h2 className="text-sm font-semibold tracking-tight text-foreground">
-                            Included Features
+                            Optional Industry Modules (Included)
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                            Included in your base plan. Toggle on or off anytime
-                            without affecting existing historical records.
+                            Specialized features included in your plan — turn on
+                            only what fits your business. Toggle anytime without
+                            affecting existing historical records.
                         </p>
                     </div>
 

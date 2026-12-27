@@ -62,7 +62,7 @@ return [
             'icon' => 'package',
             'tier' => 'addon',
             'tier_badge' => 'Pro Add-On',
-            'availability' => 'coming_soon',
+            'availability' => 'available',
             'requires' => [],
         ],
 
@@ -88,7 +88,7 @@ return [
             'key' => 'desktop_terminal',
             'name' => 'Offline Desktop Terminal',
             'tagline' => 'Standalone Windows/macOS counter app with offline SQLite sync.',
-            'description' => 'Keep your front desk running even when clinic Wi-Fi drops, with local SQLite storage, silent 1-click ESC/POS thermal receipt printing, and cash drawer kick.',
+            'description' => 'Keep your front desk running even when your Wi-Fi drops, with local SQLite storage, silent 1-click ESC/POS thermal receipt printing, and cash drawer kick.',
             'industry_hint' => 'Best for High-Volume Front Desks',
             'highlights' => [
                 'Offline-first Windows & macOS counter app with SQLite sync',
