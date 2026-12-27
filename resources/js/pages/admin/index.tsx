@@ -1204,7 +1204,7 @@ export default function AdminIndex({
                                     control={subscriptionForm.control}
                                     name="trial_ends_at"
                                     render={({ field }) => (
-                                        <FormItem className="gap-1.5">
+                                        <FormItem className="min-w-0 gap-1.5">
                                             <div className="flex items-center justify-between">
                                                 <FormLabel>
                                                     Trial Ends (optional)
@@ -1260,7 +1260,7 @@ export default function AdminIndex({
                                     control={subscriptionForm.control}
                                     name="subscription_ends_at"
                                     render={({ field }) => (
-                                        <FormItem className="gap-1.5">
+                                        <FormItem className="min-w-0 gap-1.5">
                                             <div className="flex items-center justify-between">
                                                 <FormLabel>
                                                     Subscription Ends (optional)

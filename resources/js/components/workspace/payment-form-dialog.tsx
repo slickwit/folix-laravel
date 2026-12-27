@@ -730,7 +730,7 @@ export function PaymentFormDialog({
                                             control={form.control}
                                             name="paid_at"
                                             render={({ field }) => (
-                                                <FormItem className="gap-1.5">
+                                                <FormItem className="min-w-0 gap-1.5">
                                                     <FormLabel>
                                                         Received Date &amp; Time
                                                         <span

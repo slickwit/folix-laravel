@@ -2446,7 +2446,7 @@ export default function AppointmentsIndex({
                                         control={appointmentForm.control}
                                         name="scheduled_start_at"
                                         render={({ field }) => (
-                                            <FormItem className="gap-1.5">
+                                            <FormItem className="min-w-0 gap-1.5">
                                                 <FormLabel>Start</FormLabel>
                                                 <FormControl>
                                                     <Input
@@ -2488,7 +2488,7 @@ export default function AppointmentsIndex({
                                         control={appointmentForm.control}
                                         name="scheduled_end_at"
                                         render={({ field }) => (
-                                            <FormItem className="gap-1.5">
+                                            <FormItem className="min-w-0 gap-1.5">
                                                 <FormLabel>End</FormLabel>
                                                 <FormControl>
                                                     <Input

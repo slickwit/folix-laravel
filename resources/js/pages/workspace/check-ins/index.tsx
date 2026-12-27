@@ -456,7 +456,7 @@ export default function CheckInsIndex({
                                     setDateFromInput(next);
                                     visitWithFilters({ date_from: next });
                                 }}
-                                className="h-9 w-[150px]"
+                                className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                             />
 
                             <Input
@@ -469,7 +469,7 @@ export default function CheckInsIndex({
                                     setDateToInput(next);
                                     visitWithFilters({ date_to: next });
                                 }}
-                                className="h-9 w-[150px]"
+                                className="h-9 min-w-[136px] flex-1 sm:w-[150px] sm:flex-none"
                             />
                         </TableFilterBar>
 

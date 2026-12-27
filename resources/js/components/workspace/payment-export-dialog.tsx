@@ -79,7 +79,7 @@ export function PaymentExportDialog({
                         className="flex flex-col gap-4"
                     >
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
+                            <div className="flex min-w-0 flex-col gap-1.5">
                                 <Label htmlFor="export-date-from">From</Label>
                                 <Input
                                     id="export-date-from"
@@ -92,7 +92,7 @@ export function PaymentExportDialog({
                                 />
                             </div>
 
-                            <div className="flex flex-col gap-1.5">
+                            <div className="flex min-w-0 flex-col gap-1.5">
                                 <Label htmlFor="export-date-to">To</Label>
                                 <Input
                                     id="export-date-to"

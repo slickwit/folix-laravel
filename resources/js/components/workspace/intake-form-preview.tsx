@@ -223,7 +223,7 @@ export function IntakeFormPreview({
                                     return (
                                         <div
                                             key={field.key}
-                                            className={`flex flex-col gap-1.5 ${spanClass}`}
+                                            className={`flex min-w-0 flex-col gap-1.5 ${spanClass}`}
                                         >
                                             <span className="text-sm font-medium text-foreground">
                                                 {field.label ||
@@ -247,7 +247,7 @@ export function IntakeFormPreview({
                                                 <select
                                                     disabled
                                                     defaultValue=""
-                                                    className="min-h-11 w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-muted-foreground opacity-90"
+                                                    className="min-h-11 w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-muted-foreground opacity-90"
                                                 >
                                                     <option value="">
                                                         Select an option…
@@ -280,7 +280,7 @@ export function IntakeFormPreview({
                                                     placeholder={defaultPlaceholder(
                                                         field,
                                                     )}
-                                                    className="min-h-11 w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-muted-foreground opacity-90"
+                                                    className={`${field.type === 'date' ? 'flex h-11 appearance-none items-center' : 'min-h-11'} w-full min-w-0 max-w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm text-muted-foreground opacity-90`}
                                                 />
                                             )}
                                             {field.help_text && (

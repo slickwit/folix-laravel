@@ -167,7 +167,7 @@ export function ConfirmPaymentDialog({
                         </Alert>
                     )}
 
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex min-w-0 flex-col gap-1.5">
                         <Label htmlFor="confirm-paid-at">
                             Received Date &amp; Time
                         </Label>
@@ -489,7 +489,7 @@ export function ReplacePaymentDialog({
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="flex flex-col gap-1.5">
+                            <div className="flex min-w-0 flex-col gap-1.5">
                                 <Label htmlFor="replace-paid-at">
                                     Received Date &amp; Time
                                 </Label>

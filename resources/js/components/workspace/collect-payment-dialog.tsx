@@ -403,7 +403,7 @@ export function CollectPaymentDialog({
                             </div>
 
                             {status === 'confirmed' && (
-                                <div className="space-y-1.5">
+                                <div className="min-w-0 space-y-1.5">
                                     <Label htmlFor="collect-paid-at">
                                         Date Received
                                     </Label>

@@ -924,7 +924,7 @@ export default function Show({
                                             );
                                         }
 
-                                        const inputBaseClass = `w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
+                                        const inputBaseClass = `w-full min-w-0 max-w-full rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                                             fieldError
                                                 ? 'border-destructive'
                                                 : 'border-input hover:border-foreground/30'
@@ -933,7 +933,7 @@ export default function Show({
                                         return (
                                             <div
                                                 key={field.key}
-                                                className={`flex flex-col gap-1.5 ${spanClass}`}
+                                                className={`flex min-w-0 flex-col gap-1.5 ${spanClass}`}
                                             >
                                                 <label
                                                     htmlFor={fieldId}
@@ -1132,7 +1132,7 @@ export default function Show({
                                                                           .value,
                                                             )
                                                         }
-                                                        className={`min-h-12 ${inputBaseClass}`}
+                                                        className={`${field.type === 'date' ? 'flex h-12 appearance-none items-center' : 'min-h-12'} ${inputBaseClass}`}
                                                     />
                                                 )}
 

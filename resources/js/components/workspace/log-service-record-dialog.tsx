@@ -760,7 +760,7 @@ export function LogServiceRecordDialog({
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
+                            <div className="min-w-0 space-y-1.5">
                                 <Label htmlFor="quick-sr-occurred">
                                     Date &amp; Time Occurred
                                 </Label>
@@ -775,7 +775,7 @@ export function LogServiceRecordDialog({
                                     required
                                 />
                             </div>
-                            <div className="space-y-1.5">
+                            <div className="min-w-0 space-y-1.5">
                                 <Label htmlFor="quick-sr-followup">
                                     Next Follow-Up (optional)
                                 </Label>

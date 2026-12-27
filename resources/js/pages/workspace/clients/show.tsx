@@ -654,7 +654,7 @@ function ServiceRecordComposer({
                     )}
                 </div>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label
                         htmlFor={`sr-occurred-${existingRecord?.id ?? 'new'}`}
                     >
@@ -956,7 +956,7 @@ function ServiceRecordComposer({
             })()}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
                     <Label
                         htmlFor={`sr-followup-date-${existingRecord?.id ?? 'new'}`}
                     >
