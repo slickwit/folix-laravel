@@ -14,11 +14,13 @@ import {
     History,
     LayoutGrid,
     Loader2,
+    Package,
     Palette,
     QrCode,
     Search,
     Settings,
     Shield,
+    ShoppingBag,
     Tags,
     User,
     UserPlus,
@@ -30,6 +32,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { index as activityLogIndex } from '@/actions/App/Http/Controllers/Workspace/ActivityLogController';
 import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import { index as checkInsIndex } from '@/actions/App/Http/Controllers/Workspace/CheckInController';
+import { index as checkoutIndex } from '@/actions/App/Http/Controllers/Workspace/CounterCheckoutController';
 import {
     index as clientsIndex,
     search as searchClients,
@@ -38,6 +41,7 @@ import {
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
+import { index as inventoryIndex } from '@/actions/App/Http/Controllers/Workspace/InventoryController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as qrStudioIndex } from '@/actions/App/Http/Controllers/Workspace/QrCardController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
@@ -250,6 +254,35 @@ export function GlobalCommandPalette() {
                     organization && permissions.manageServiceRecords,
                 ),
                 onSelect: () => navigateTo(serviceRecordsIndex.url()),
+            },
+            {
+                id: 'page-inventory',
+                group: 'pages',
+                title: 'Inventory',
+                subtitle: 'Retail product catalog & stock ledger',
+                icon: Package,
+                allowed: Boolean(
+                    organization &&
+                    organization.enabledModules?.includes('retail_inventory') &&
+                    (permissions.manageServiceCatalog ||
+                        permissions.manageServiceRecords ||
+                        permissions.createPayments),
+                ),
+                onSelect: () => navigateTo(inventoryIndex.url()),
+            },
+            {
+                id: 'page-counter-checkout',
+                group: 'pages',
+                title: 'Counter Checkout',
+                subtitle: 'Unified cart, split payments & order slips',
+                icon: ShoppingBag,
+                allowed: Boolean(
+                    organization &&
+                    organization.enabledModules?.includes('counter_checkout') &&
+                    (permissions.createPayments ||
+                        permissions.manageServiceCatalog),
+                ),
+                onSelect: () => navigateTo(checkoutIndex.url()),
             },
             {
                 id: 'page-payments',
@@ -468,6 +501,16 @@ export function GlobalCommandPalette() {
                               : 'staff',
                       acceptsThirdPartyPayers:
                           organization.acceptsThirdPartyPayers !== false,
+                      retailInventoryActive: Boolean(
+                          organization.enabledModules?.includes(
+                              'retail_inventory',
+                          ),
+                      ),
+                      counterCheckoutActive: Boolean(
+                          organization.enabledModules?.includes(
+                              'counter_checkout',
+                          ),
+                      ),
                       labels,
                   }).map((tour) => ({
                       id: `action-walkthrough-${tour.id}`,

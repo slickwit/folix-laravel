@@ -66,6 +66,33 @@ export function AppSidebar() {
         return <AdminSidebar />;
     }
 
+    const retailItems = organization
+        ? [
+              ...(organization.enabledModules?.includes('counter_checkout') &&
+              (permissions.createPayments || permissions.manageServiceCatalog)
+                  ? [
+                        {
+                            title: 'Counter Checkout',
+                            href: checkoutIndex(),
+                            icon: ShoppingBag,
+                        },
+                    ]
+                  : []),
+              ...(organization.enabledModules?.includes('retail_inventory') &&
+              (permissions.manageServiceCatalog ||
+                  permissions.manageServiceRecords ||
+                  permissions.createPayments)
+                  ? [
+                        {
+                            title: 'Inventory',
+                            href: inventoryIndex(),
+                            icon: Package,
+                        },
+                    ]
+                  : []),
+          ]
+        : [];
+
     const navGroups: NavGroup[] = [
         {
             label: 'Overview',
@@ -133,39 +160,20 @@ export function AppSidebar() {
                                     },
                                 ]
                               : []),
-                          ...(organization.enabledModules?.includes(
-                              'retail_inventory',
-                          ) &&
-                          (permissions.manageServiceCatalog ||
-                              permissions.manageServiceRecords ||
-                              permissions.createPayments)
-                              ? [
-                                    {
-                                        title: 'Inventory',
-                                        href: inventoryIndex(),
-                                        icon: Package,
-                                    },
-                                ]
-                              : []),
-                          ...(organization.enabledModules?.includes(
-                              'counter_checkout',
-                          ) &&
-                          (permissions.createPayments ||
-                              permissions.manageServiceCatalog)
-                              ? [
-                                    {
-                                        title: 'Counter Checkout',
-                                        href: checkoutIndex(),
-                                        icon: ShoppingBag,
-                                    },
-                                ]
-                              : []),
                           {
                               title: 'QR Studio',
                               href: qrStudioIndex(),
                               icon: QrCode,
                           },
                       ],
+                  },
+              ]
+            : []),
+        ...(organization && retailItems.length > 0
+            ? [
+                  {
+                      label: 'Retail',
+                      items: retailItems,
                   },
               ]
             : []),
