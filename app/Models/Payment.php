@@ -45,6 +45,7 @@ class Payment extends Model
     protected $fillable = [
         'client_id',
         'service_record_id',
+        'counter_sale_id',
         'amount_minor',
         'currency',
         'method',
@@ -298,6 +299,14 @@ class Payment extends Model
     public function serviceRecord(): BelongsTo
     {
         return $this->belongsTo(ServiceRecord::class);
+    }
+
+    /**
+     * @return BelongsTo<CounterSale, $this>
+     */
+    public function counterSale(): BelongsTo
+    {
+        return $this->belongsTo(CounterSale::class, 'counter_sale_id');
     }
 
     /**
