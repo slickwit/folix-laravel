@@ -11,6 +11,7 @@ import {
     FileText,
     History,
     LayoutGrid,
+    Package,
     QrCode,
     Tags,
     Users,
@@ -24,6 +25,7 @@ import { index as clientsIndex } from '@/actions/App/Http/Controllers/Workspace/
 import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspace/FollowUpController';
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
+import { index as inventoryIndex } from '@/actions/App/Http/Controllers/Workspace/InventoryController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as qrStudioIndex } from '@/actions/App/Http/Controllers/Workspace/QrCardController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
@@ -126,6 +128,20 @@ export function AppSidebar() {
                                         title: labels.serviceRecords,
                                         href: serviceRecordsIndex(),
                                         icon: FileText,
+                                    },
+                                ]
+                              : []),
+                          ...(organization.enabledModules?.includes(
+                              'retail_inventory',
+                          ) &&
+                          (permissions.manageServiceCatalog ||
+                              permissions.manageServiceRecords ||
+                              permissions.createPayments)
+                              ? [
+                                    {
+                                        title: 'Inventory',
+                                        href: inventoryIndex(),
+                                        icon: Package,
                                     },
                                 ]
                               : []),

@@ -1,0 +1,583 @@
+import { Loader2 } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import {
+    store as storeProduct,
+    update as updateProduct,
+} from '@/actions/App/Http/Controllers/Workspace/InventoryController';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import {
+    formatCentavosInput,
+    type InventoryProductItem,
+} from '@/components/workspace/inventory-types';
+import { patchJson, postJson } from '@/lib/csrf-fetch';
+
+type ProductFormDialogProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    product: InventoryProductItem | null;
+    categories: string[];
+    currency: string;
+    onSaved: (product: InventoryProductItem) => void;
+};
+
+type FormFields = {
+    name: string;
+    category: string;
+    sku: string;
+    barcode: string;
+    selling_price: string;
+    cost_price: string;
+    unit: string;
+    low_stock_threshold: string;
+    opening_stock: string;
+    track_inventory: boolean;
+    is_active: boolean;
+    notes: string;
+};
+
+function buildInitialFields(product: InventoryProductItem | null): FormFields {
+    if (product) {
+        return {
+            name: product.name,
+            category: product.category ?? '',
+            sku: product.sku ?? '',
+            barcode: product.barcode ?? '',
+            selling_price: formatCentavosInput(product.sellingPriceCentavos),
+            cost_price: formatCentavosInput(product.costPriceCentavos),
+            unit: product.unit || 'pcs',
+            low_stock_threshold: String(product.lowStockThreshold ?? 5),
+            opening_stock: '0',
+            track_inventory: product.trackInventory,
+            is_active: product.isActive,
+            notes: product.notes ?? '',
+        };
+    }
+
+    return {
+        name: '',
+        category: '',
+        sku: '',
+        barcode: '',
+        selling_price: '',
+        cost_price: '',
+        unit: 'pcs',
+        low_stock_threshold: '5',
+        opening_stock: '0',
+        track_inventory: true,
+        is_active: true,
+        notes: '',
+    };
+}
+
+export function ProductFormDialog({
+    open,
+    onOpenChange,
+    product,
+    categories,
+    currency,
+    onSaved,
+}: ProductFormDialogProps) {
+    const isEditing = product !== null;
+    const [fields, setFields] = useState<FormFields>(() =>
+        buildInitialFields(product),
+    );
+    const [errors, setErrors] = useState<Record<string, string[]>>({});
+    const [formError, setFormError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (open) {
+            setFields(buildInitialFields(product));
+            setErrors({});
+            setFormError(null);
+        }
+    }, [open, product]);
+
+    const firstError = (key: string): string | null => errors[key]?.[0] ?? null;
+
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setSubmitting(true);
+        setErrors({});
+        setFormError(null);
+
+        const payload: Record<string, unknown> = {
+            name: fields.name.trim(),
+            category: fields.category.trim() || null,
+            sku: fields.sku.trim() || null,
+            barcode: fields.barcode.trim() || null,
+            selling_price: fields.selling_price.trim(),
+            cost_price:
+                fields.cost_price.trim() === ''
+                    ? null
+                    : fields.cost_price.trim(),
+            unit: fields.unit.trim() || 'pcs',
+            low_stock_threshold:
+                fields.low_stock_threshold.trim() === ''
+                    ? 5
+                    : Number.parseInt(fields.low_stock_threshold, 10),
+            track_inventory: fields.track_inventory,
+            is_active: fields.is_active,
+            notes: fields.notes.trim() || null,
+        };
+
+        if (!isEditing && fields.track_inventory) {
+            payload.opening_stock =
+                fields.opening_stock.trim() === ''
+                    ? 0
+                    : Number.parseInt(fields.opening_stock, 10);
+        }
+
+        const result = isEditing
+            ? await patchJson<{
+                  product: InventoryProductItem;
+                  message?: string;
+              }>(updateProduct.url(product.id), payload)
+            : await postJson<{
+                  product: InventoryProductItem;
+                  message?: string;
+              }>(storeProduct.url(), payload);
+
+        setSubmitting(false);
+
+        if (!result.ok || !result.data?.product) {
+            setErrors(result.errors);
+            if (Object.keys(result.errors).length === 0) {
+                setFormError(
+                    result.message ||
+                        'Could not save product. Please try again.',
+                );
+            }
+            return;
+        }
+
+        toast.success(
+            result.data.message ||
+                (isEditing ? 'Product updated.' : 'Product added.'),
+        );
+        onSaved(result.data.product);
+        onOpenChange(false);
+    };
+
+    const datalistId = 'inventory-product-categories';
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+                <DialogHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-10">
+                    <DialogTitle>
+                        {isEditing ? 'Edit Product' : 'Add Product'}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {isEditing
+                            ? 'Update catalog details and pricing. Stock quantities change only through Stock In or Adjust.'
+                            : 'Add a retail item to your catalog. Opening stock is recorded in the inventory ledger.'}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form
+                    onSubmit={handleSubmit}
+                    className="flex min-h-0 flex-1 flex-col"
+                    noValidate
+                >
+                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                        {formError && (
+                            <Alert variant="destructive">
+                                <AlertDescription>{formError}</AlertDescription>
+                            </Alert>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="min-w-0 space-y-1.5 sm:col-span-2">
+                                <Label htmlFor="product-name">
+                                    Product Name{' '}
+                                    <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="product-name"
+                                    value={fields.name}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            name: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="e.g. Whitening Toothpaste 100g"
+                                    maxLength={255}
+                                    autoFocus
+                                    required
+                                />
+                                {firstError('name') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('name')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-category">
+                                    Category
+                                </Label>
+                                <Input
+                                    id="product-category"
+                                    list={datalistId}
+                                    value={fields.category}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            category: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="e.g. Skincare, Aftercare"
+                                    maxLength={80}
+                                />
+                                <datalist id={datalistId}>
+                                    {categories.map((cat) => (
+                                        <option key={cat} value={cat} />
+                                    ))}
+                                </datalist>
+                                {firstError('category') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('category')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-unit">Unit</Label>
+                                <Input
+                                    id="product-unit"
+                                    value={fields.unit}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            unit: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="pcs, bottle, box, pack"
+                                    maxLength={16}
+                                />
+                                {firstError('unit') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('unit')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-sku">
+                                    SKU (optional)
+                                </Label>
+                                <Input
+                                    id="product-sku"
+                                    value={fields.sku}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            sku: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="e.g. CARE-001"
+                                    className="font-mono text-sm"
+                                    maxLength={64}
+                                />
+                                {firstError('sku') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('sku')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-barcode">
+                                    Barcode (optional)
+                                </Label>
+                                <Input
+                                    id="product-barcode"
+                                    value={fields.barcode}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            barcode: e.target.value,
+                                        }))
+                                    }
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                        }
+                                    }}
+                                    placeholder="Scan or type barcode"
+                                    className="font-mono text-sm"
+                                    maxLength={64}
+                                />
+                                {firstError('barcode') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('barcode')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-selling-price">
+                                    Selling Price ({currency}){' '}
+                                    <span className="text-destructive">*</span>
+                                </Label>
+                                <Input
+                                    id="product-selling-price"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max="9999999.99"
+                                    inputMode="decimal"
+                                    value={fields.selling_price}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            selling_price: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="0.00"
+                                    className="tabular-nums"
+                                    required
+                                />
+                                {firstError('selling_price') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('selling_price')}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 space-y-1.5">
+                                <Label htmlFor="product-cost-price">
+                                    Cost Price ({currency})
+                                </Label>
+                                <Input
+                                    id="product-cost-price"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max="9999999.99"
+                                    inputMode="decimal"
+                                    value={fields.cost_price}
+                                    onChange={(e) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            cost_price: e.target.value,
+                                        }))
+                                    }
+                                    placeholder="0.00"
+                                    className="tabular-nums"
+                                />
+                                {firstError('cost_price') && (
+                                    <p className="text-xs text-destructive">
+                                        {firstError('cost_price')}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="space-y-3 rounded-lg border border-border/80 bg-muted/25 p-3.5">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0 space-y-0.5">
+                                    <Label
+                                        htmlFor="product-track-inventory"
+                                        className="cursor-pointer text-sm font-medium"
+                                    >
+                                        Track Inventory
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground">
+                                        Keep a live stock balance and movement
+                                        ledger for this item.
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="product-track-inventory"
+                                    checked={fields.track_inventory}
+                                    onCheckedChange={(checked) =>
+                                        setFields((prev) => ({
+                                            ...prev,
+                                            track_inventory: checked,
+                                        }))
+                                    }
+                                />
+                            </div>
+
+                            {fields.track_inventory && (
+                                <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-2">
+                                    <div className="min-w-0 space-y-1.5">
+                                        <Label htmlFor="product-low-stock">
+                                            Low Stock Alert
+                                        </Label>
+                                        <Input
+                                            id="product-low-stock"
+                                            type="number"
+                                            min="0"
+                                            max="1000000"
+                                            step="1"
+                                            inputMode="numeric"
+                                            value={fields.low_stock_threshold}
+                                            onChange={(e) =>
+                                                setFields((prev) => ({
+                                                    ...prev,
+                                                    low_stock_threshold:
+                                                        e.target.value,
+                                                }))
+                                            }
+                                            className="tabular-nums"
+                                        />
+                                        {firstError('low_stock_threshold') && (
+                                            <p className="text-xs text-destructive">
+                                                {firstError(
+                                                    'low_stock_threshold',
+                                                )}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {!isEditing ? (
+                                        <div className="min-w-0 space-y-1.5">
+                                            <Label htmlFor="product-opening-stock">
+                                                Opening Stock
+                                            </Label>
+                                            <Input
+                                                id="product-opening-stock"
+                                                type="number"
+                                                min="0"
+                                                max="1000000"
+                                                step="1"
+                                                inputMode="numeric"
+                                                value={fields.opening_stock}
+                                                onChange={(e) =>
+                                                    setFields((prev) => ({
+                                                        ...prev,
+                                                        opening_stock:
+                                                            e.target.value,
+                                                    }))
+                                                }
+                                                className="tabular-nums"
+                                            />
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Recorded as an Initial Stock
+                                                ledger entry.
+                                            </p>
+                                            {firstError('opening_stock') && (
+                                                <p className="text-xs text-destructive">
+                                                    {firstError(
+                                                        'opening_stock',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col justify-center rounded-md border border-border/70 bg-card px-3 py-2 text-xs">
+                                            <span className="text-muted-foreground">
+                                                Current Stock on Hand
+                                            </span>
+                                            <span className="font-semibold text-foreground tabular-nums">
+                                                {product.stockOnHand}{' '}
+                                                {product.unit}
+                                            </span>
+                                            <span className="text-[11px] text-muted-foreground">
+                                                Use Stock In or Adjust to change
+                                                quantity.
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            {isEditing && (
+                                <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+                                    <div className="min-w-0 space-y-0.5">
+                                        <Label
+                                            htmlFor="product-is-active"
+                                            className="cursor-pointer text-sm font-medium"
+                                        >
+                                            Active
+                                        </Label>
+                                        <p className="text-xs text-muted-foreground">
+                                            Inactive items stay in history and
+                                            are hidden from the active list.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="product-is-active"
+                                        checked={fields.is_active}
+                                        onCheckedChange={(checked) =>
+                                            setFields((prev) => ({
+                                                ...prev,
+                                                is_active: checked,
+                                            }))
+                                        }
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="product-notes">
+                                Notes (optional)
+                            </Label>
+                            <Textarea
+                                id="product-notes"
+                                value={fields.notes}
+                                onChange={(e) =>
+                                    setFields((prev) => ({
+                                        ...prev,
+                                        notes: e.target.value,
+                                    }))
+                                }
+                                rows={2}
+                                maxLength={2000}
+                                placeholder="Supplier info, usage notes, or storage details"
+                            />
+                            {firstError('notes') && (
+                                <p className="text-xs text-destructive">
+                                    {firstError('notes')}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    <DialogFooter className="shrink-0 flex-row justify-end gap-2 border-t border-border/70 px-5 py-3.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => onOpenChange(false)}
+                            disabled={submitting}
+                            className="cursor-pointer"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={submitting}
+                            className="cursor-pointer gap-1.5"
+                        >
+                            {submitting && (
+                                <Loader2 className="size-4 animate-spin" />
+                            )}
+                            <span>
+                                {isEditing ? 'Save Changes' : 'Add Product'}
+                            </span>
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

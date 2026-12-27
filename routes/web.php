@@ -23,6 +23,7 @@ use App\Http\Controllers\Workspace\IntakeFormController;
 use App\Http\Controllers\Workspace\IntakeSubmissionClientLinkController;
 use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
+use App\Http\Controllers\Workspace\InventoryController;
 use App\Http\Controllers\Workspace\NotificationController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
@@ -239,6 +240,18 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::get('help', [HelpController::class, 'index'])->name('help.index');
             Route::get('help/guidelines/staff.pdf', [HelpController::class, 'staffPdf'])->name('help.pdf.staff');
             Route::get('help/guidelines/owner.pdf', [HelpController::class, 'ownerPdf'])->name('help.pdf.owner');
+
+            Route::middleware('module:retail_inventory')
+                ->prefix('inventory')
+                ->name('inventory.')
+                ->group(function () {
+                    Route::get('/', [InventoryController::class, 'index'])->name('index');
+                    Route::post('/', [InventoryController::class, 'store'])->name('store');
+                    Route::get('{product}/preview', [InventoryController::class, 'preview'])->name('preview');
+                    Route::patch('{product}', [InventoryController::class, 'update'])->name('update');
+                    Route::delete('{product}', [InventoryController::class, 'destroy'])->name('destroy');
+                    Route::post('{product}/movements', [InventoryController::class, 'recordMovement'])->name('movements.store');
+                });
 
             Route::get('qr-studio', [QrCardController::class, 'index'])->name('qr-studio.index');
             Route::get('qr-studio/intake-card', [QrCardController::class, 'intakeCard'])->name('qr-studio.intake-card');

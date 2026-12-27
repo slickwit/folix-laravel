@@ -30,20 +30,23 @@ function readCsrfHeader(): Record<string, string> {
     return {};
 }
 
-export async function postJson<T = Record<string, unknown>>(
+async function requestJson<T = Record<string, unknown>>(
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     url: string,
-    body: Record<string, unknown>,
+    body?: Record<string, unknown>,
 ): Promise<PostJsonResult<T>> {
     const response = await fetch(url, {
-        method: 'POST',
+        method,
         headers: {
             Accept: 'application/json',
-            'Content-Type': 'application/json',
+            ...(body !== undefined
+                ? { 'Content-Type': 'application/json' }
+                : {}),
             'X-Requested-With': 'XMLHttpRequest',
             ...readCsrfHeader(),
         },
         credentials: 'same-origin',
-        body: JSON.stringify(body),
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
 
     let parsed: Record<string, unknown> | null;
@@ -70,4 +73,24 @@ export async function postJson<T = Record<string, unknown>>(
         message,
         errors,
     };
+}
+
+export function postJson<T = Record<string, unknown>>(
+    url: string,
+    body: Record<string, unknown>,
+): Promise<PostJsonResult<T>> {
+    return requestJson<T>('POST', url, body);
+}
+
+export function patchJson<T = Record<string, unknown>>(
+    url: string,
+    body: Record<string, unknown>,
+): Promise<PostJsonResult<T>> {
+    return requestJson<T>('PATCH', url, body);
+}
+
+export function deleteJson<T = Record<string, unknown>>(
+    url: string,
+): Promise<PostJsonResult<T>> {
+    return requestJson<T>('DELETE', url);
 }
