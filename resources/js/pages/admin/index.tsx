@@ -39,6 +39,14 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
@@ -796,18 +804,21 @@ export default function AdminIndex({
                 </Card>
             </div>
 
-            {/* Provision Organization Dialog */}
-            <Dialog open={provisionOpen} onOpenChange={setProvisionOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Provision New Organization</DialogTitle>
-                        <DialogDescription>
+            {/* Provision Organization Sheet */}
+            <Sheet open={provisionOpen} onOpenChange={setProvisionOpen}>
+                <SheetContent
+                    side="right"
+                    className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+                >
+                    <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                        <SheetTitle>Provision New Organization</SheetTitle>
+                        <SheetDescription>
                             Create the workspace and owner account with a
                             temporary password emailed to them. Their free trial
                             starts when they click Start inside{' '}
                             <strong>/setup</strong>.
-                        </DialogDescription>
-                    </DialogHeader>
+                        </SheetDescription>
+                    </SheetHeader>
 
                     <Form {...provisionForm}>
                         <form
@@ -815,108 +826,110 @@ export default function AdminIndex({
                                 handleProvisionSubmit,
                             )}
                             noValidate
-                            className="space-y-4"
+                            className="flex min-h-0 flex-1 flex-col overflow-hidden"
                         >
-                            <FormField
-                                control={provisionForm.control}
-                                name="organization_name"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Organization Name
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                autoComplete="off"
-                                                placeholder="Smile Craft Dental Clinic"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
+                                <FormField
+                                    control={provisionForm.control}
+                                    name="organization_name"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Organization Name
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    autoComplete="off"
+                                                    placeholder="Smile Craft Dental Clinic"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                            <FormField
-                                control={provisionForm.control}
-                                name="owner_name"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Owner Name (optional)
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                autoComplete="off"
-                                                placeholder="Dr. Maria Santos"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                                <FormField
+                                    control={provisionForm.control}
+                                    name="owner_name"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Owner Name (optional)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    autoComplete="off"
+                                                    placeholder="Dr. Maria Santos"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                            <FormField
-                                control={provisionForm.control}
-                                name="owner_email"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Owner Email
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="email"
-                                                inputMode="email"
-                                                autoComplete="off"
-                                                placeholder="owner@clinic.com"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                                <FormField
+                                    control={provisionForm.control}
+                                    name="owner_email"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Owner Email
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="email"
+                                                    inputMode="email"
+                                                    autoComplete="off"
+                                                    placeholder="owner@clinic.com"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
 
-                            <FormField
-                                control={provisionForm.control}
-                                name="trial_duration_days"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Free Trial Length (days)
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="number"
-                                                min={7}
-                                                max={365}
-                                                className="h-10 tabular-nums"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                                <FormField
+                                    control={provisionForm.control}
+                                    name="trial_duration_days"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Free Trial Length (days)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    min={7}
+                                                    max={365}
+                                                    className="h-10 tabular-nums"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
 
-                            <DialogFooter className="gap-2 pt-2">
+                            <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -941,11 +954,11 @@ export default function AdminIndex({
                                             : 'Create & Send Credentials'}
                                     </span>
                                 </Button>
-                            </DialogFooter>
+                            </SheetFooter>
                         </form>
                     </Form>
-                </DialogContent>
-            </Dialog>
+                </SheetContent>
+            </Sheet>
 
             {/* One-Time Owner Credentials Dialog */}
             <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
@@ -1082,7 +1095,7 @@ export default function AdminIndex({
             </Dialog>
 
             {/* Manage Subscription Dialog */}
-            <Dialog
+            <Sheet
                 open={managingOrg !== null}
                 onOpenChange={(open) => {
                     if (!open && !processingSub) {
@@ -1090,14 +1103,17 @@ export default function AdminIndex({
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Manage Subscription</DialogTitle>
-                        <DialogDescription>
+                <SheetContent
+                    side="right"
+                    className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+                >
+                    <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                        <SheetTitle>Manage Subscription</SheetTitle>
+                        <SheetDescription>
                             Update plan tier, access status, or extend dates for{' '}
                             <strong>{managingOrg?.name}</strong>.
-                        </DialogDescription>
-                    </DialogHeader>
+                        </SheetDescription>
+                    </SheetHeader>
 
                     <Form {...subscriptionForm}>
                         <form
@@ -1105,36 +1121,136 @@ export default function AdminIndex({
                                 handleSubscriptionSubmit,
                             )}
                             noValidate
-                            className="space-y-4"
+                            className="flex min-h-0 flex-1 flex-col overflow-hidden"
                         >
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <FormField
+                                        control={subscriptionForm.control}
+                                        name="plan_tier"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <FormLabel>Plan Tier</FormLabel>
+                                                <Select
+                                                    value={field.value}
+                                                    onValueChange={
+                                                        field.onChange
+                                                    }
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger className="h-10 w-full">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="free_trial">
+                                                            Free Trial
+                                                        </SelectItem>
+                                                        <SelectItem value="standard">
+                                                            Standard
+                                                        </SelectItem>
+                                                        <SelectItem value="pilot">
+                                                            Pilot
+                                                        </SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+
+                                    <FormField
+                                        control={subscriptionForm.control}
+                                        name="subscription_status"
+                                        render={({ field }) => (
+                                            <FormItem className="gap-1.5">
+                                                <FormLabel>Status</FormLabel>
+                                                <Select
+                                                    value={field.value}
+                                                    onValueChange={
+                                                        field.onChange
+                                                    }
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger className="h-10 w-full">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="pending_trial">
+                                                            Pending Trial
+                                                        </SelectItem>
+                                                        <SelectItem value="trialing">
+                                                            Trialing
+                                                        </SelectItem>
+                                                        <SelectItem value="active">
+                                                            Active
+                                                        </SelectItem>
+                                                        <SelectItem value="expired">
+                                                            Expired
+                                                        </SelectItem>
+                                                        <SelectItem value="suspended">
+                                                            Suspended
+                                                        </SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </div>
+
                                 <FormField
                                     control={subscriptionForm.control}
-                                    name="plan_tier"
+                                    name="trial_ends_at"
                                     render={({ field }) => (
                                         <FormItem className="gap-1.5">
-                                            <FormLabel>Plan Tier</FormLabel>
-                                            <Select
-                                                value={field.value}
-                                                onValueChange={field.onChange}
-                                            >
-                                                <FormControl>
-                                                    <SelectTrigger className="h-10 w-full">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="free_trial">
-                                                        Free Trial
-                                                    </SelectItem>
-                                                    <SelectItem value="standard">
-                                                        Standard
-                                                    </SelectItem>
-                                                    <SelectItem value="pilot">
-                                                        Pilot
-                                                    </SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                            <div className="flex items-center justify-between">
+                                                <FormLabel>
+                                                    Trial Ends (optional)
+                                                </FormLabel>
+                                                <div className="flex gap-1">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-6 px-2 text-xs"
+                                                        onClick={() =>
+                                                            field.onChange(
+                                                                addDaysToDateString(
+                                                                    field.value,
+                                                                    14,
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        +14d
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-6 px-2 text-xs"
+                                                        onClick={() =>
+                                                            field.onChange(
+                                                                addDaysToDateString(
+                                                                    field.value,
+                                                                    30,
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        +30d
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                            <FormControl>
+                                                <Input
+                                                    type="date"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -1142,140 +1258,46 @@ export default function AdminIndex({
 
                                 <FormField
                                     control={subscriptionForm.control}
-                                    name="subscription_status"
+                                    name="subscription_ends_at"
                                     render={({ field }) => (
                                         <FormItem className="gap-1.5">
-                                            <FormLabel>Status</FormLabel>
-                                            <Select
-                                                value={field.value}
-                                                onValueChange={field.onChange}
-                                            >
-                                                <FormControl>
-                                                    <SelectTrigger className="h-10 w-full">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectItem value="pending_trial">
-                                                        Pending Trial
-                                                    </SelectItem>
-                                                    <SelectItem value="trialing">
-                                                        Trialing
-                                                    </SelectItem>
-                                                    <SelectItem value="active">
-                                                        Active
-                                                    </SelectItem>
-                                                    <SelectItem value="expired">
-                                                        Expired
-                                                    </SelectItem>
-                                                    <SelectItem value="suspended">
-                                                        Suspended
-                                                    </SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                            <div className="flex items-center justify-between">
+                                                <FormLabel>
+                                                    Subscription Ends (optional)
+                                                </FormLabel>
+                                                <div className="flex gap-1">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="ghost"
+                                                        className="h-6 px-2 text-xs"
+                                                        onClick={() =>
+                                                            field.onChange(
+                                                                addDaysToDateString(
+                                                                    field.value,
+                                                                    30,
+                                                                ),
+                                                            )
+                                                        }
+                                                    >
+                                                        +30d
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                            <FormControl>
+                                                <Input
+                                                    type="date"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}
                                 />
                             </div>
 
-                            <FormField
-                                control={subscriptionForm.control}
-                                name="trial_ends_at"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <div className="flex items-center justify-between">
-                                            <FormLabel>
-                                                Trial Ends (optional)
-                                            </FormLabel>
-                                            <div className="flex gap-1">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    className="h-6 px-2 text-xs"
-                                                    onClick={() =>
-                                                        field.onChange(
-                                                            addDaysToDateString(
-                                                                field.value,
-                                                                14,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    +14d
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    className="h-6 px-2 text-xs"
-                                                    onClick={() =>
-                                                        field.onChange(
-                                                            addDaysToDateString(
-                                                                field.value,
-                                                                30,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    +30d
-                                                </Button>
-                                            </div>
-                                        </div>
-                                        <FormControl>
-                                            <Input
-                                                type="date"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <FormField
-                                control={subscriptionForm.control}
-                                name="subscription_ends_at"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <div className="flex items-center justify-between">
-                                            <FormLabel>
-                                                Subscription Ends (optional)
-                                            </FormLabel>
-                                            <div className="flex gap-1">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="ghost"
-                                                    className="h-6 px-2 text-xs"
-                                                    onClick={() =>
-                                                        field.onChange(
-                                                            addDaysToDateString(
-                                                                field.value,
-                                                                30,
-                                                            ),
-                                                        )
-                                                    }
-                                                >
-                                                    +30d
-                                                </Button>
-                                            </div>
-                                        </div>
-                                        <FormControl>
-                                            <Input
-                                                type="date"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <DialogFooter className="gap-2 pt-2">
+                            <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -1293,11 +1315,11 @@ export default function AdminIndex({
                                     )}
                                     <span>Save Subscription</span>
                                 </Button>
-                            </DialogFooter>
+                            </SheetFooter>
                         </form>
                     </Form>
-                </DialogContent>
-            </Dialog>
+                </SheetContent>
+            </Sheet>
 
             {/* View As User (Impersonation) Dialog */}
             <Dialog
@@ -1422,7 +1444,7 @@ export default function AdminIndex({
             </Dialog>
 
             {/* Pro Module Entitlements Dialog */}
-            <Dialog
+            <Sheet
                 open={entitlementsOrg !== null}
                 onOpenChange={(open) => {
                     if (!open && !savingEntitlements) {
@@ -1430,17 +1452,20 @@ export default function AdminIndex({
                     }
                 }}
             >
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Pro Module Entitlements</DialogTitle>
-                        <DialogDescription>
+                <SheetContent
+                    side="right"
+                    className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+                >
+                    <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                        <SheetTitle>Pro Module Entitlements</SheetTitle>
+                        <SheetDescription>
                             Grant or revoke Pro Add-Ons for{' '}
                             <strong>{entitlementsOrg?.name}</strong>. Revoking a
                             module automatically disables it in that workspace.
-                        </DialogDescription>
-                    </DialogHeader>
+                        </SheetDescription>
+                    </SheetHeader>
 
-                    <div className="space-y-2.5">
+                    <div className="min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto px-5 py-4">
                         {addonModules.map((addon) => {
                             const checked = selectedAddons.includes(addon.key);
                             const isActive = (
@@ -1492,7 +1517,7 @@ export default function AdminIndex({
                         })}
                     </div>
 
-                    <DialogFooter className="gap-2 pt-2">
+                    <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -1514,9 +1539,9 @@ export default function AdminIndex({
                             )}
                             <span>Save Entitlements</span>
                         </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
         </>
     );
 }

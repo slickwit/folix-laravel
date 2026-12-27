@@ -13,13 +13,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 
 export type CsvPreviewRow = {
@@ -197,258 +197,272 @@ export function CsvImportDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                    <DialogDescription>{description}</DialogDescription>
-                </DialogHeader>
+        <Sheet open={open} onOpenChange={handleOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-2xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>{title}</SheetTitle>
+                    <SheetDescription>{description}</SheetDescription>
+                </SheetHeader>
 
-                {errorMessage && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="size-4" />
-                        <AlertDescription>{errorMessage}</AlertDescription>
-                    </Alert>
-                )}
+                <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4">
+                    {errorMessage && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="size-4" />
+                            <AlertDescription>{errorMessage}</AlertDescription>
+                        </Alert>
+                    )}
 
-                {!preview ? (
-                    <div className="space-y-4">
-                        <div
-                            onDragOver={(event) => {
-                                event.preventDefault();
-                                setIsDragging(true);
-                            }}
-                            onDragLeave={() => setIsDragging(false)}
-                            onDrop={(event) => {
-                                event.preventDefault();
-                                setIsDragging(false);
-                                handleFileChosen(event.dataTransfer.files);
-                            }}
-                            onClick={() => fileInputRef.current?.click()}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(event) => {
-                                if (
-                                    event.key === 'Enter' ||
-                                    event.key === ' '
-                                ) {
+                    {!preview ? (
+                        <div className="space-y-4">
+                            <div
+                                onDragOver={(event) => {
                                     event.preventDefault();
-                                    fileInputRef.current?.click();
-                                }
-                            }}
-                            className={cn(
-                                'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
-                                isDragging
-                                    ? 'border-primary bg-primary/5'
-                                    : 'border-border bg-muted/20 hover:border-primary/50 hover:bg-muted/40',
-                            )}
-                        >
-                            {isPreviewing ? (
-                                <Loader2
-                                    aria-hidden="true"
-                                    className="size-8 animate-spin text-primary"
-                                />
-                            ) : (
-                                <Upload
-                                    aria-hidden="true"
-                                    className="size-8 text-muted-foreground"
-                                />
-                            )}
-                            <div className="space-y-1">
-                                <p className="text-sm font-medium text-foreground">
-                                    {isPreviewing
-                                        ? 'Validating CSV file…'
-                                        : 'Drop a .csv file here, or click to browse'}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    Max 2 MB · Up to 1,000 rows per upload ·
-                                    UTF-8 supported
-                                </p>
-                            </div>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept=".csv,text/csv"
-                                className="sr-only"
-                                onChange={(event) =>
-                                    handleFileChosen(event.target.files)
-                                }
-                            />
-                        </div>
-
-                        <div className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/20 p-3.5 sm:flex-row sm:items-center">
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium text-foreground">
-                                    Expected columns
-                                </p>
-                                <div className="flex flex-wrap gap-1.5">
-                                    {expectedColumns.map((column) => (
-                                        <code
-                                            key={column}
-                                            className="rounded border bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground"
-                                        >
-                                            {column}
-                                        </code>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <Button
-                                asChild
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="shrink-0"
-                            >
-                                <a href={templateUrl} download>
-                                    <Download aria-hidden="true" />
-                                    <span>Download Sample CSV</span>
-                                </a>
-                            </Button>
-                        </div>
-
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                        </DialogFooter>
-                    </div>
-                ) : (
-                    <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Badge
-                                    variant="success"
-                                    className="tabular-nums"
-                                >
-                                    {preview.valid_count} Valid
-                                </Badge>
-                                <Badge
-                                    variant="warning"
-                                    className="tabular-nums"
-                                >
-                                    {preview.duplicate_count} Duplicates
-                                </Badge>
-                                <Badge
-                                    variant={
-                                        preview.error_count > 0
-                                            ? 'danger'
-                                            : 'outline'
+                                    setIsDragging(true);
+                                }}
+                                onDragLeave={() => setIsDragging(false)}
+                                onDrop={(event) => {
+                                    event.preventDefault();
+                                    setIsDragging(false);
+                                    handleFileChosen(event.dataTransfer.files);
+                                }}
+                                onClick={() => fileInputRef.current?.click()}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(event) => {
+                                    if (
+                                        event.key === 'Enter' ||
+                                        event.key === ' '
+                                    ) {
+                                        event.preventDefault();
+                                        fileInputRef.current?.click();
                                     }
-                                    className="tabular-nums"
+                                }}
+                                className={cn(
+                                    'flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors',
+                                    isDragging
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-border bg-muted/20 hover:border-primary/50 hover:bg-muted/40',
+                                )}
+                            >
+                                {isPreviewing ? (
+                                    <Loader2
+                                        aria-hidden="true"
+                                        className="size-8 animate-spin text-primary"
+                                    />
+                                ) : (
+                                    <Upload
+                                        aria-hidden="true"
+                                        className="size-8 text-muted-foreground"
+                                    />
+                                )}
+                                <div className="space-y-1">
+                                    <p className="text-sm font-medium text-foreground">
+                                        {isPreviewing
+                                            ? 'Validating CSV file…'
+                                            : 'Drop a .csv file here, or click to browse'}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        Max 2 MB · Up to 1,000 rows per upload ·
+                                        UTF-8 supported
+                                    </p>
+                                </div>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".csv,text/csv"
+                                    className="sr-only"
+                                    onChange={(event) =>
+                                        handleFileChosen(event.target.files)
+                                    }
+                                />
+                            </div>
+
+                            <div className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/20 p-3.5 sm:flex-row sm:items-center">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-medium text-foreground">
+                                        Expected columns
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {expectedColumns.map((column) => (
+                                            <code
+                                                key={column}
+                                                className="rounded border bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                                            >
+                                                {column}
+                                            </code>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <Button
+                                    asChild
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="shrink-0"
                                 >
-                                    {preview.error_count} Errors
-                                </Badge>
-                                {selectedFile && (
-                                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                        <FileSpreadsheet
-                                            aria-hidden="true"
-                                            className="size-3.5"
+                                    <a href={templateUrl} download>
+                                        <Download aria-hidden="true" />
+                                        <span>Download Sample CSV</span>
+                                    </a>
+                                </Button>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Badge
+                                        variant="success"
+                                        className="tabular-nums"
+                                    >
+                                        {preview.valid_count} Valid
+                                    </Badge>
+                                    <Badge
+                                        variant="warning"
+                                        className="tabular-nums"
+                                    >
+                                        {preview.duplicate_count} Duplicates
+                                    </Badge>
+                                    <Badge
+                                        variant={
+                                            preview.error_count > 0
+                                                ? 'danger'
+                                                : 'outline'
+                                        }
+                                        className="tabular-nums"
+                                    >
+                                        {preview.error_count} Errors
+                                    </Badge>
+                                    {selectedFile && (
+                                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                            <FileSpreadsheet
+                                                aria-hidden="true"
+                                                className="size-3.5"
+                                            />
+                                            {selectedFile.name}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {preview.duplicate_count > 0 && (
+                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                        <Checkbox
+                                            checked={skipDuplicates}
+                                            onCheckedChange={(checked) =>
+                                                setSkipDuplicates(
+                                                    checked === true,
+                                                )
+                                            }
                                         />
-                                        {selectedFile.name}
-                                    </span>
+                                        <span>Skip duplicate rows</span>
+                                    </label>
                                 )}
                             </div>
 
-                            {preview.duplicate_count > 0 && (
-                                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-                                    <Checkbox
-                                        checked={skipDuplicates}
-                                        onCheckedChange={(checked) =>
-                                            setSkipDuplicates(checked === true)
-                                        }
-                                    />
-                                    <span>Skip duplicate rows</span>
-                                </label>
+                            <div className="max-h-72 overflow-auto rounded-lg border">
+                                <table className="w-full text-left text-xs">
+                                    <thead className="sticky top-0 border-b bg-muted/80 font-medium text-muted-foreground backdrop-blur">
+                                        <tr>
+                                            <th className="px-3 py-2">Row</th>
+                                            <th className="px-3 py-2">
+                                                Status
+                                            </th>
+                                            {previewColumns.map((col) => (
+                                                <th
+                                                    key={col.key}
+                                                    className="px-3 py-2"
+                                                >
+                                                    {col.label}
+                                                </th>
+                                            ))}
+                                            <th className="px-3 py-2">Note</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                        {preview.rows.map((row) => (
+                                            <tr
+                                                key={row.row_number}
+                                                className={cn(
+                                                    row.status === 'error' &&
+                                                        'bg-destructive/5',
+                                                    row.status ===
+                                                        'duplicate' &&
+                                                        'bg-amber-500/5',
+                                                )}
+                                            >
+                                                <td className="px-3 py-2 text-muted-foreground tabular-nums">
+                                                    #{row.row_number}
+                                                </td>
+                                                <td className="px-3 py-2 whitespace-nowrap">
+                                                    {row.status === 'valid' ? (
+                                                        <Badge variant="success">
+                                                            Valid
+                                                        </Badge>
+                                                    ) : row.status ===
+                                                      'duplicate' ? (
+                                                        <Badge variant="warning">
+                                                            Duplicate
+                                                        </Badge>
+                                                    ) : (
+                                                        <Badge variant="danger">
+                                                            Error
+                                                        </Badge>
+                                                    )}
+                                                </td>
+                                                {previewColumns.map((col) => (
+                                                    <td
+                                                        key={col.key}
+                                                        className="max-w-[180px] truncate px-3 py-2 text-foreground"
+                                                    >
+                                                        {row.data[col.key] !==
+                                                            null &&
+                                                        row.data[col.key] !==
+                                                            undefined &&
+                                                        String(
+                                                            row.data[col.key],
+                                                        ) !== ''
+                                                            ? String(
+                                                                  row.data[
+                                                                      col.key
+                                                                  ],
+                                                              )
+                                                            : '—'}
+                                                    </td>
+                                                ))}
+                                                <td className="px-3 py-2 text-muted-foreground">
+                                                    {row.message ?? '—'}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            {preview.total_rows > preview.rows.length && (
+                                <p className="text-xs text-muted-foreground">
+                                    Showing the first {preview.rows.length} of{' '}
+                                    {preview.total_rows} rows.
+                                </p>
                             )}
                         </div>
+                    )}
+                </div>
 
-                        <div className="max-h-72 overflow-auto rounded-lg border">
-                            <table className="w-full text-left text-xs">
-                                <thead className="sticky top-0 border-b bg-muted/80 font-medium text-muted-foreground backdrop-blur">
-                                    <tr>
-                                        <th className="px-3 py-2">Row</th>
-                                        <th className="px-3 py-2">Status</th>
-                                        {previewColumns.map((col) => (
-                                            <th
-                                                key={col.key}
-                                                className="px-3 py-2"
-                                            >
-                                                {col.label}
-                                            </th>
-                                        ))}
-                                        <th className="px-3 py-2">Note</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                    {preview.rows.map((row) => (
-                                        <tr
-                                            key={row.row_number}
-                                            className={cn(
-                                                row.status === 'error' &&
-                                                    'bg-destructive/5',
-                                                row.status === 'duplicate' &&
-                                                    'bg-amber-500/5',
-                                            )}
-                                        >
-                                            <td className="px-3 py-2 text-muted-foreground tabular-nums">
-                                                #{row.row_number}
-                                            </td>
-                                            <td className="px-3 py-2 whitespace-nowrap">
-                                                {row.status === 'valid' ? (
-                                                    <Badge variant="success">
-                                                        Valid
-                                                    </Badge>
-                                                ) : row.status ===
-                                                  'duplicate' ? (
-                                                    <Badge variant="warning">
-                                                        Duplicate
-                                                    </Badge>
-                                                ) : (
-                                                    <Badge variant="danger">
-                                                        Error
-                                                    </Badge>
-                                                )}
-                                            </td>
-                                            {previewColumns.map((col) => (
-                                                <td
-                                                    key={col.key}
-                                                    className="max-w-[180px] truncate px-3 py-2 text-foreground"
-                                                >
-                                                    {row.data[col.key] !==
-                                                        null &&
-                                                    row.data[col.key] !==
-                                                        undefined &&
-                                                    String(
-                                                        row.data[col.key],
-                                                    ) !== ''
-                                                        ? String(
-                                                              row.data[col.key],
-                                                          )
-                                                        : '—'}
-                                                </td>
-                                            ))}
-                                            <td className="px-3 py-2 text-muted-foreground">
-                                                {row.message ?? '—'}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {preview.total_rows > preview.rows.length && (
-                            <p className="text-xs text-muted-foreground">
-                                Showing the first {preview.rows.length} of{' '}
-                                {preview.total_rows} rows.
-                            </p>
-                        )}
-
-                        <DialogFooter className="gap-2">
+                <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
+                    {!preview ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handleOpenChange(false)}
+                        >
+                            Cancel
+                        </Button>
+                    ) : (
+                        <>
                             <Button
                                 type="button"
                                 variant="outline"
@@ -476,10 +490,10 @@ export function CsvImportDialog({
                                         : `Import ${importableCount} ${entityLabel}`}
                                 </span>
                             </Button>
-                        </DialogFooter>
-                    </div>
-                )}
-            </DialogContent>
-        </Dialog>
+                        </>
+                    )}
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }

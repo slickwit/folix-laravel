@@ -20,13 +20,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import {
     Form,
     FormControl,
@@ -334,20 +334,23 @@ export function SendServiceRecordDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>Send Visit Summary</DialogTitle>
-                    <DialogDescription>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>Send Visit Summary</SheetTitle>
+                    <SheetDescription>
                         Share{' '}
                         <span className="font-medium text-foreground">
                             {target.title}
                         </span>{' '}
                         with {target.clientName}.
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
-                <div className="flex flex-col gap-3">
+                <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-5 py-4">
                     {alreadySent && (
                         <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
                             <AlertTriangle
@@ -532,7 +535,7 @@ export function SendServiceRecordDialog({
                                         </p>
                                     </div>
 
-                                    <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                                    <SheetFooter className="mt-0 flex-col-reverse gap-2 p-0 pt-2 sm:flex-row sm:items-center sm:justify-end">
                                         <Button
                                             type="button"
                                             variant="outline"
@@ -571,7 +574,7 @@ export function SendServiceRecordDialog({
                                                     : 'Send Summary Email'}
                                             </span>
                                         </Button>
-                                    </DialogFooter>
+                                    </SheetFooter>
                                     {!hasPhone && (
                                         <p className="text-right text-xs text-muted-foreground">
                                             Add a phone number on the{' '}
@@ -590,7 +593,7 @@ export function SendServiceRecordDialog({
                             <pre className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-3.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-foreground">
                                 {plainTextMessage}
                             </pre>
-                            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                            <SheetFooter className="mt-0 flex-col-reverse gap-2 p-0 pt-2 sm:flex-row sm:items-center sm:justify-end">
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -630,7 +633,7 @@ export function SendServiceRecordDialog({
                                               : 'Copy Message'}
                                     </span>
                                 </Button>
-                            </DialogFooter>
+                            </SheetFooter>
                             {!hasPhone && (
                                 <p className="text-right text-xs text-muted-foreground">
                                     Add a phone number on the{' '}
@@ -641,7 +644,7 @@ export function SendServiceRecordDialog({
                         </TabsContent>
                     </Tabs>
                 </div>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

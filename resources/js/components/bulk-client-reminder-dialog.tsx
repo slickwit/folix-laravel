@@ -15,13 +15,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -223,16 +223,19 @@ export function BulkClientReminderDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col overflow-hidden sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>{title}</SheetTitle>
                     {description && (
-                        <DialogDescription>{description}</DialogDescription>
+                        <SheetDescription>{description}</SheetDescription>
                     )}
-                </DialogHeader>
+                </SheetHeader>
 
-                <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+                <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto px-5 py-4">
                     {mixedBucketSummary && (
                         <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
                             <AlertTriangle
@@ -374,7 +377,7 @@ export function BulkClientReminderDialog({
                                     })}
                                 </div>
 
-                                <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                                <SheetFooter className="mt-0 flex-col-reverse gap-2 p-0 pt-2 sm:flex-row sm:items-center sm:justify-end">
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -410,7 +413,7 @@ export function BulkClientReminderDialog({
                                                 : 'Emails'}
                                         </span>
                                     </Button>
-                                </DialogFooter>
+                                </SheetFooter>
                             </TabsContent>
 
                             <TabsContent
@@ -566,7 +569,7 @@ export function BulkClientReminderDialog({
                                             </div>
                                         </div>
 
-                                        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                                        <SheetFooter className="mt-0 flex-col-reverse gap-2 p-0 pt-2 sm:flex-row sm:items-center sm:justify-end">
                                             <Button
                                                 type="button"
                                                 variant="outline"
@@ -594,14 +597,14 @@ export function BulkClientReminderDialog({
                                                         : 'Mark Sent'}
                                                 </span>
                                             </Button>
-                                        </DialogFooter>
+                                        </SheetFooter>
                                     </>
                                 )}
                             </TabsContent>
                         </Tabs>
                     )}
                 </div>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

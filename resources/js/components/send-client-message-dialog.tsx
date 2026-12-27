@@ -13,13 +13,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -138,21 +138,24 @@ export function SendClientMessageDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl">
-                <DialogHeader>
-                    <div className="flex flex-wrap items-center gap-2 pr-6">
-                        <DialogTitle>{title}</DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <SheetTitle>{title}</SheetTitle>
                         {badgeLabel && (
                             <Badge variant="outline">{badgeLabel}</Badge>
                         )}
                     </div>
                     {description && (
-                        <DialogDescription>{description}</DialogDescription>
+                        <SheetDescription>{description}</SheetDescription>
                     )}
-                </DialogHeader>
+                </SheetHeader>
 
-                <div className="space-y-4">
+                <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                     {/* Recipient summary */}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
                         <span className="font-semibold text-foreground">
@@ -241,7 +244,7 @@ export function SendClientMessageDialog({
                     {extraFields}
                 </div>
 
-                <DialogFooter className="flex-col gap-2 pt-2 sm:flex-row sm:flex-wrap sm:justify-between">
+                <SheetFooter className="shrink-0 flex-col gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:flex-wrap sm:justify-between">
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
                             type="button"
@@ -303,8 +306,8 @@ export function SendClientMessageDialog({
                         )}
                         <span>Send Email</span>
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </SheetFooter>
+            </SheetContent>
+        </Sheet>
     );
 }
