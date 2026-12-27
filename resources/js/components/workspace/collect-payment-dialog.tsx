@@ -6,13 +6,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -203,25 +203,28 @@ export function CollectPaymentDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-                <DialogHeader className="shrink-0 border-b border-dashed border-border/80 px-5 py-4 pr-10">
-                    <DialogTitle>Collect Payment</DialogTitle>
-                    <DialogDescription className="text-xs">
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>Collect Payment</SheetTitle>
+                    <SheetDescription className="text-xs">
                         Record a full or partial payment for{' '}
                         <span className="font-medium text-foreground">
                             {client.displayName}
                         </span>
                         .
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <form
                     onSubmit={(e) => void handleSubmit(e)}
                     noValidate
-                    className="flex min-h-0 flex-1 flex-col"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
                 >
-                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                         <div className="flex h-9 items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 text-sm font-medium text-foreground">
                             <Lock
                                 aria-hidden="true"
@@ -508,7 +511,7 @@ export function CollectPaymentDialog({
                         )}
                     </div>
 
-                    <DialogFooter className="shrink-0 border-t border-border/80 bg-card px-5 py-3.5">
+                    <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 bg-card px-5 py-3.5 sm:flex-row sm:justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -528,9 +531,9 @@ export function CollectPaymentDialog({
                                 {saving ? 'Recording…' : 'Save Payment'}
                             </span>
                         </Button>
-                    </DialogFooter>
+                    </SheetFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

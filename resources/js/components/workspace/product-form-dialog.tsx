@@ -14,13 +14,13 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -251,25 +251,28 @@ export function ProductFormDialog({
     const datalistId = 'inventory-product-categories';
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="flex max-h-[90vh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-                <DialogHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-10">
-                    <DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-xl"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>
                         {isEditing ? 'Edit Product' : 'Add Product'}
-                    </DialogTitle>
-                    <DialogDescription>
+                    </SheetTitle>
+                    <SheetDescription>
                         {isEditing
                             ? 'Update catalog details and pricing. Stock quantities change only through Stock In or Adjust.'
                             : 'Add a retail item to your catalog. Opening stock is recorded in the inventory ledger.'}
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <form
                     onSubmit={handleSubmit}
-                    className="flex min-h-0 flex-1 flex-col"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     noValidate
                 >
-                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+                    <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-5 py-4">
                         {formError && (
                             <Alert variant="destructive">
                                 <AlertDescription>{formError}</AlertDescription>
@@ -691,7 +694,7 @@ export function ProductFormDialog({
                         </div>
                     </div>
 
-                    <DialogFooter className="shrink-0 flex-row justify-end gap-2 border-t border-border/70 px-5 py-3.5">
+                    <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -713,9 +716,9 @@ export function ProductFormDialog({
                                 {isEditing ? 'Save Changes' : 'Add Product'}
                             </span>
                         </Button>
-                    </DialogFooter>
+                    </SheetFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

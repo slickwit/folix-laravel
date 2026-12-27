@@ -17,6 +17,14 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatMinorAmount } from '@/components/workspace/format-money';
@@ -392,34 +400,234 @@ export function ReplacePaymentDialog({
     const paymentError = (errors as Record<string, string | undefined>).payment;
 
     return (
-        <Dialog open={payment !== null} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
+        <Sheet open={payment !== null} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>
                         Void &amp; Replace Confirmed Payment
-                    </DialogTitle>
-                    <DialogDescription>
+                    </SheetTitle>
+                    <SheetDescription>
                         {payment
                             ? `The original ${formatMinorAmount(payment.amountMinor, payment.currency)} entry will be marked voided and linked to this confirmed replacement.`
                             : ''}
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <form
                     onSubmit={handleSubmit}
                     noValidate
-                    className="flex flex-col gap-4"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
                 >
-                    {paymentError && (
-                        <p role="alert" className="text-sm text-destructive">
-                            {paymentError}
-                        </p>
-                    )}
+                    <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4">
+                        {paymentError && (
+                            <p
+                                role="alert"
+                                className="text-sm text-destructive"
+                            >
+                                {paymentError}
+                            </p>
+                        )}
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-amount">
+                                    Corrected Amount (
+                                    {payment?.currency ?? 'PHP'})
+                                    <span
+                                        aria-hidden="true"
+                                        className="text-destructive"
+                                    >
+                                        *
+                                    </span>
+                                </Label>
+                                <Input
+                                    id="replace-amount"
+                                    name="amount"
+                                    type="number"
+                                    inputMode="decimal"
+                                    step="0.01"
+                                    min="0.01"
+                                    required
+                                    value={data.amount}
+                                    onChange={(event) =>
+                                        setData('amount', event.target.value)
+                                    }
+                                    className="h-10 tabular-nums"
+                                />
+                                {errors.amount && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.amount}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-method">
+                                    Payment Method
+                                </Label>
+                                <select
+                                    id="replace-method"
+                                    name="method"
+                                    value={data.method}
+                                    onChange={(event) =>
+                                        setData('method', event.target.value)
+                                    }
+                                    className={selectClass}
+                                >
+                                    {Object.entries(paymentMethods).map(
+                                        ([key, label]) => (
+                                            <option key={key} value={key}>
+                                                {label}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-paid-at">
+                                    Received Date &amp; Time
+                                </Label>
+                                <Input
+                                    id="replace-paid-at"
+                                    name="paid_at"
+                                    type="datetime-local"
+                                    required
+                                    value={data.paid_at}
+                                    onChange={(event) =>
+                                        setData('paid_at', event.target.value)
+                                    }
+                                    className="h-10"
+                                />
+                                {errors.paid_at && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.paid_at}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-payer-type">
+                                    Payer
+                                </Label>
+                                <select
+                                    id="replace-payer-type"
+                                    name="payer_type"
+                                    value={data.payer_type}
+                                    onChange={(event) => {
+                                        const nextType =
+                                            event.target.value === 'third_party'
+                                                ? 'third_party'
+                                                : 'client';
+                                        setData((previous) => ({
+                                            ...previous,
+                                            payer_type: nextType,
+                                            payer_name:
+                                                nextType === 'client'
+                                                    ? ''
+                                                    : previous.payer_name,
+                                        }));
+                                    }}
+                                    className={selectClass}
+                                >
+                                    <option value="client">
+                                        {labels.client}
+                                    </option>
+                                    <option value="third_party">
+                                        Third party
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {data.payer_type === 'third_party' && (
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-payer-name">
+                                    Third-Party Payer Name
+                                </Label>
+                                <Input
+                                    id="replace-payer-name"
+                                    name="payer_name"
+                                    type="text"
+                                    required
+                                    value={data.payer_name}
+                                    onChange={(event) =>
+                                        setData(
+                                            'payer_name',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className="h-10"
+                                />
+                                {errors.payer_name && (
+                                    <p className="text-xs text-destructive">
+                                        {errors.payer_name}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <Label htmlFor="replace-reference">
+                                    Reference (optional)
+                                </Label>
+                                <Input
+                                    id="replace-reference"
+                                    name="provider_reference"
+                                    type="text"
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    value={data.provider_reference}
+                                    onChange={(event) =>
+                                        setData(
+                                            'provider_reference',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className="h-10"
+                                />
+                            </div>
+
+                            {serviceRecords.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="replace-service-record">
+                                        Linked {labels.serviceRecord}
+                                    </Label>
+                                    <select
+                                        id="replace-service-record"
+                                        name="service_record_id"
+                                        value={data.service_record_id}
+                                        onChange={(event) =>
+                                            setData(
+                                                'service_record_id',
+                                                event.target.value,
+                                            )
+                                        }
+                                        className={selectClass}
+                                    >
+                                        <option value="">Unlinked</option>
+                                        {serviceRecords.map((record) => (
+                                            <option
+                                                key={record.id}
+                                                value={record.id}
+                                            >
+                                                {record.title}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+                        </div>
+
                         <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-amount">
-                                Corrected Amount ({payment?.currency ?? 'PHP'})
+                            <Label htmlFor="replace-reason">
+                                Reason for Correction
                                 <span
                                     aria-hidden="true"
                                     className="text-destructive"
@@ -427,210 +635,28 @@ export function ReplacePaymentDialog({
                                     *
                                 </span>
                             </Label>
-                            <Input
-                                id="replace-amount"
-                                name="amount"
-                                type="number"
-                                inputMode="decimal"
-                                step="0.01"
-                                min="0.01"
+                            <textarea
+                                id="replace-reason"
+                                name="reason"
+                                rows={2}
                                 required
-                                value={data.amount}
-                                onChange={(event) =>
-                                    setData('amount', event.target.value)
-                                }
-                                className="h-10 tabular-nums"
-                            />
-                            {errors.amount && (
-                                <p className="text-xs text-destructive">
-                                    {errors.amount}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-method">
-                                Payment Method
-                            </Label>
-                            <select
-                                id="replace-method"
-                                name="method"
-                                value={data.method}
-                                onChange={(event) =>
-                                    setData('method', event.target.value)
-                                }
-                                className={selectClass}
-                            >
-                                {Object.entries(paymentMethods).map(
-                                    ([key, label]) => (
-                                        <option key={key} value={key}>
-                                            {label}
-                                        </option>
-                                    ),
-                                )}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-paid-at">
-                                Received Date &amp; Time
-                            </Label>
-                            <Input
-                                id="replace-paid-at"
-                                name="paid_at"
-                                type="datetime-local"
-                                required
-                                value={data.paid_at}
-                                onChange={(event) =>
-                                    setData('paid_at', event.target.value)
-                                }
-                                className="h-10"
-                            />
-                            {errors.paid_at && (
-                                <p className="text-xs text-destructive">
-                                    {errors.paid_at}
-                                </p>
-                            )}
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-payer-type">Payer</Label>
-                            <select
-                                id="replace-payer-type"
-                                name="payer_type"
-                                value={data.payer_type}
-                                onChange={(event) => {
-                                    const nextType =
-                                        event.target.value === 'third_party'
-                                            ? 'third_party'
-                                            : 'client';
-                                    setData((previous) => ({
-                                        ...previous,
-                                        payer_type: nextType,
-                                        payer_name:
-                                            nextType === 'client'
-                                                ? ''
-                                                : previous.payer_name,
-                                    }));
-                                }}
-                                className={selectClass}
-                            >
-                                <option value="client">{labels.client}</option>
-                                <option value="third_party">Third party</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {data.payer_type === 'third_party' && (
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-payer-name">
-                                Third-Party Payer Name
-                            </Label>
-                            <Input
-                                id="replace-payer-name"
-                                name="payer_name"
-                                type="text"
-                                required
-                                value={data.payer_name}
-                                onChange={(event) =>
-                                    setData('payer_name', event.target.value)
-                                }
-                                className="h-10"
-                            />
-                            {errors.payer_name && (
-                                <p className="text-xs text-destructive">
-                                    {errors.payer_name}
-                                </p>
-                            )}
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="flex flex-col gap-1.5">
-                            <Label htmlFor="replace-reference">
-                                Reference (optional)
-                            </Label>
-                            <Input
-                                id="replace-reference"
-                                name="provider_reference"
-                                type="text"
                                 autoComplete="off"
-                                spellCheck={false}
-                                value={data.provider_reference}
+                                placeholder="Explain what was wrong in the original entry…"
+                                value={data.reason}
                                 onChange={(event) =>
-                                    setData(
-                                        'provider_reference',
-                                        event.target.value,
-                                    )
+                                    setData('reason', event.target.value)
                                 }
-                                className="h-10"
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                             />
+                            {errors.reason && (
+                                <p className="text-xs text-destructive">
+                                    {errors.reason}
+                                </p>
+                            )}
                         </div>
-
-                        {serviceRecords.length > 0 && (
-                            <div className="flex flex-col gap-1.5">
-                                <Label htmlFor="replace-service-record">
-                                    Linked {labels.serviceRecord}
-                                </Label>
-                                <select
-                                    id="replace-service-record"
-                                    name="service_record_id"
-                                    value={data.service_record_id}
-                                    onChange={(event) =>
-                                        setData(
-                                            'service_record_id',
-                                            event.target.value,
-                                        )
-                                    }
-                                    className={selectClass}
-                                >
-                                    <option value="">Unlinked</option>
-                                    {serviceRecords.map((record) => (
-                                        <option
-                                            key={record.id}
-                                            value={record.id}
-                                        >
-                                            {record.title}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="replace-reason">
-                            Reason for Correction
-                            <span
-                                aria-hidden="true"
-                                className="text-destructive"
-                            >
-                                *
-                            </span>
-                        </Label>
-                        <textarea
-                            id="replace-reason"
-                            name="reason"
-                            rows={2}
-                            required
-                            autoComplete="off"
-                            placeholder="Explain what was wrong in the original entry…"
-                            value={data.reason}
-                            onChange={(event) =>
-                                setData('reason', event.target.value)
-                            }
-                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        />
-                        {errors.reason && (
-                            <p className="text-xs text-destructive">
-                                {errors.reason}
-                            </p>
-                        )}
-                    </div>
-
-                    <DialogFooter className="gap-2 pt-1">
+                    <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                         <Button
                             type="button"
                             variant="outline"
@@ -652,9 +678,9 @@ export function ReplacePaymentDialog({
                                     : 'Void & Save Replacement'}
                             </span>
                         </Button>
-                    </DialogFooter>
+                    </SheetFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }

@@ -16,13 +16,13 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import {
     Form,
     FormControl,
@@ -350,351 +350,133 @@ export function PaymentFormDialog({
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="right"
+                className="flex h-full w-full flex-col gap-0 overflow-hidden border-l border-border/80 bg-card p-0 shadow-xl sm:max-w-lg"
+            >
+                <SheetHeader className="shrink-0 border-b border-border/70 px-5 py-4 pr-12 text-left">
+                    <SheetTitle>
                         {isEditing ? 'Edit Pending Payment' : 'Record Payment'}
-                    </DialogTitle>
-                    <DialogDescription>
+                    </SheetTitle>
+                    <SheetDescription>
                         {isEditing
                             ? `Update pending payment details for ${editingPayment.clientName ?? labels.client}${editingPayment.serviceRecordTitle ? ` (${editingPayment.serviceRecordTitle})` : ''}.`
                             : fixedClient
                               ? `Record a payment in ${currency} for ${fixedClient.displayName}.`
                               : `Log a confirmed or pending payment in ${currency}.`}
-                    </DialogDescription>
-                </DialogHeader>
+                    </SheetDescription>
+                </SheetHeader>
 
                 <Form {...form}>
                     <form
                         onSubmit={form.handleSubmit(onSubmit)}
                         noValidate
-                        className="flex flex-col gap-4"
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden"
                     >
-                        {!isEditing && !fixedClient && (
-                            <FormField
-                                control={form.control}
-                                name="client_id"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            {labels.client}
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <FormControl>
-                                            <ClientCombobox
-                                                id="payment-client-id"
-                                                value={field.value}
-                                                selectedLabel={
-                                                    selectedClientLabel
-                                                }
-                                                includeServiceRecords
-                                                currency={currency}
-                                                placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
-                                                onSelect={(
-                                                    chosen: ClientSearchResult | null,
-                                                ) => {
-                                                    setSelectedClientRecords(
-                                                        chosen?.serviceRecords ??
-                                                            [],
-                                                    );
-                                                    setSelectedClientLabel(
-                                                        chosen
-                                                            ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
-                                                            : '',
-                                                    );
-                                                    field.onChange(
-                                                        chosen?.id ?? '',
-                                                    );
-                                                    form.setValue(
-                                                        'service_record_id',
-                                                        '',
-                                                    );
-                                                }}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        )}
-
-                        {!isEditing && (
-                            <FormField
-                                control={form.control}
-                                name="service_record_id"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Linked {labels.serviceRecord}{' '}
-                                            (optional)
-                                        </FormLabel>
-                                        <Select
-                                            disabled={
-                                                availableServiceRecords.length ===
-                                                0
-                                            }
-                                            value={field.value || 'none'}
-                                            onValueChange={(value) => {
-                                                const nextId =
-                                                    value === 'none'
-                                                        ? ''
-                                                        : value;
-                                                const selected =
-                                                    availableServiceRecords.find(
-                                                        (record) =>
-                                                            record.id ===
-                                                            nextId,
-                                                    );
-
-                                                const suggested =
-                                                    selected?.suggestedAmountFormatted ??
-                                                    selected?.defaultPriceFormatted;
-
-                                                field.onChange(nextId);
-                                                const currentAmount =
-                                                    form.getValues('amount');
-                                                if (
-                                                    (!amountManuallyEdited ||
-                                                        currentAmount.trim() ===
-                                                            '') &&
-                                                    suggested
-                                                ) {
-                                                    form.setValue(
-                                                        'amount',
-                                                        suggested,
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger className="h-10 w-full">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="none">
-                                                    {availableServiceRecords.length ===
-                                                    0
-                                                        ? `No ${labels.serviceRecords.toLowerCase()} available`
-                                                        : 'Unlinked / general payment'}
-                                                </SelectItem>
-                                                {availableServiceRecords.map(
-                                                    (record) => (
-                                                        <SelectItem
-                                                            key={record.id}
-                                                            value={record.id}
-                                                        >
-                                                            {record.title}
-                                                        </SelectItem>
-                                                    ),
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        )}
-
-                        {guardrails.isAlreadyPaid && (
-                            <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                                <AlertTriangle className="size-4" />
-                                <AlertTitle>
-                                    This {labels.serviceRecord.toLowerCase()} is
-                                    already fully paid
-                                </AlertTitle>
-                                <AlertDescription className="space-y-2.5">
-                                    <p className="tabular-nums">
-                                        Billed:{' '}
-                                        <strong>
-                                            {formatMinorAmount(
-                                                guardrails.billedMinor,
-                                                currency,
-                                            )}
-                                        </strong>{' '}
-                                        · Confirmed Paid:{' '}
-                                        <strong>
-                                            {formatMinorAmount(
-                                                guardrails.confirmedMinor,
-                                                currency,
-                                            )}
-                                        </strong>
-                                    </p>
-                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-                                        <Checkbox
-                                            checked={confirmAlreadyPaid}
-                                            onCheckedChange={(checked) =>
-                                                setConfirmAlreadyPaid(
-                                                    checked === true,
-                                                )
-                                            }
-                                        />
-                                        <span>
-                                            Record additional payment anyway
-                                        </span>
-                                    </label>
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
-                        {guardrails.isOverpayment && (
-                            <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
-                                <AlertTriangle className="size-4" />
-                                <AlertTitle>
-                                    Payment exceeds billed total by{' '}
-                                    <span className="tabular-nums">
-                                        {formatMinorAmount(
-                                            guardrails.overageMinor,
-                                            currency,
-                                        )}
-                                    </span>
-                                </AlertTitle>
-                                <AlertDescription className="space-y-2.5">
-                                    <p className="tabular-nums">
-                                        Billed:{' '}
-                                        <strong>
-                                            {formatMinorAmount(
-                                                guardrails.billedMinor,
-                                                currency,
-                                            )}
-                                        </strong>{' '}
-                                        · Confirmed:{' '}
-                                        <strong>
-                                            {formatMinorAmount(
-                                                guardrails.confirmedMinor,
-                                                currency,
-                                            )}
-                                        </strong>{' '}
-                                        · Pending:{' '}
-                                        <strong>
-                                            {formatMinorAmount(
-                                                guardrails.pendingMinor,
-                                                currency,
-                                            )}
-                                        </strong>
-                                        {guardrails.pendingCausedOverpayment &&
-                                            ' (pending payments push total over billed)'}
-                                    </p>
-                                    <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
-                                        <Checkbox
-                                            checked={confirmOverpayment}
-                                            onCheckedChange={(checked) =>
-                                                setConfirmOverpayment(
-                                                    checked === true,
-                                                )
-                                            }
-                                        />
-                                        <span>
-                                            Confirm overpayment / extra fee
-                                        </span>
-                                    </label>
-                                </AlertDescription>
-                            </Alert>
-                        )}
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="amount"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Amount ({currency})
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="number"
-                                                inputMode="decimal"
-                                                step="0.01"
-                                                min="0.01"
-                                                autoComplete="off"
-                                                placeholder="0.00…"
-                                                className="h-10 tabular-nums"
-                                                {...field}
-                                                onChange={(event) => {
-                                                    setAmountManuallyEdited(
-                                                        true,
-                                                    );
-                                                    field.onChange(event);
-                                                }}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-
-                            <FormField
-                                control={form.control}
-                                name="method"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Payment Method
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <Select
-                                            value={field.value}
-                                            onValueChange={field.onChange}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger className="h-10 w-full">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {Object.entries(
-                                                    paymentMethods,
-                                                ).map(([key, label]) => (
-                                                    <SelectItem
-                                                        key={key}
-                                                        value={key}
-                                                    >
-                                                        {label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
-
-                        {!isEditing && (
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-4">
+                            {!isEditing && !fixedClient && (
                                 <FormField
                                     control={form.control}
-                                    name="status"
+                                    name="client_id"
                                     render={({ field }) => (
                                         <FormItem className="gap-1.5">
-                                            <FormLabel>Status</FormLabel>
+                                            <FormLabel>
+                                                {labels.client}
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <FormControl>
+                                                <ClientCombobox
+                                                    id="payment-client-id"
+                                                    value={field.value}
+                                                    selectedLabel={
+                                                        selectedClientLabel
+                                                    }
+                                                    includeServiceRecords
+                                                    currency={currency}
+                                                    placeholder={`Search ${labels.client.toLowerCase()} by name or phone…`}
+                                                    onSelect={(
+                                                        chosen: ClientSearchResult | null,
+                                                    ) => {
+                                                        setSelectedClientRecords(
+                                                            chosen?.serviceRecords ??
+                                                                [],
+                                                        );
+                                                        setSelectedClientLabel(
+                                                            chosen
+                                                                ? `${chosen.displayName}${chosen.phone ? ` (${chosen.phone})` : ''}`
+                                                                : '',
+                                                        );
+                                                        field.onChange(
+                                                            chosen?.id ?? '',
+                                                        );
+                                                        form.setValue(
+                                                            'service_record_id',
+                                                            '',
+                                                        );
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+
+                            {!isEditing && (
+                                <FormField
+                                    control={form.control}
+                                    name="service_record_id"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Linked {labels.serviceRecord}{' '}
+                                                (optional)
+                                            </FormLabel>
                                             <Select
-                                                value={field.value}
-                                                onValueChange={(value) =>
-                                                    field.onChange(
-                                                        value === 'pending'
-                                                            ? 'pending'
-                                                            : 'confirmed',
-                                                    )
+                                                disabled={
+                                                    availableServiceRecords.length ===
+                                                    0
                                                 }
+                                                value={field.value || 'none'}
+                                                onValueChange={(value) => {
+                                                    const nextId =
+                                                        value === 'none'
+                                                            ? ''
+                                                            : value;
+                                                    const selected =
+                                                        availableServiceRecords.find(
+                                                            (record) =>
+                                                                record.id ===
+                                                                nextId,
+                                                        );
+
+                                                    const suggested =
+                                                        selected?.suggestedAmountFormatted ??
+                                                        selected?.defaultPriceFormatted;
+
+                                                    field.onChange(nextId);
+                                                    const currentAmount =
+                                                        form.getValues(
+                                                            'amount',
+                                                        );
+                                                    if (
+                                                        (!amountManuallyEdited ||
+                                                            currentAmount.trim() ===
+                                                                '') &&
+                                                        suggested
+                                                    ) {
+                                                        form.setValue(
+                                                            'amount',
+                                                            suggested,
+                                                        );
+                                                    }
+                                                }}
                                             >
                                                 <FormControl>
                                                     <SelectTrigger className="h-10 w-full">
@@ -702,173 +484,403 @@ export function PaymentFormDialog({
                                                     </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
-                                                    <SelectItem value="confirmed">
-                                                        Confirmed (received)
+                                                    <SelectItem value="none">
+                                                        {availableServiceRecords.length ===
+                                                        0
+                                                            ? `No ${labels.serviceRecords.toLowerCase()} available`
+                                                            : 'Unlinked / general payment'}
                                                     </SelectItem>
-                                                    <SelectItem value="pending">
-                                                        Pending (awaiting
-                                                        confirmation)
-                                                    </SelectItem>
+                                                    {availableServiceRecords.map(
+                                                        (record) => (
+                                                            <SelectItem
+                                                                key={record.id}
+                                                                value={
+                                                                    record.id
+                                                                }
+                                                            >
+                                                                {record.title}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
                                                 </SelectContent>
                                             </Select>
                                             <FormMessage />
                                         </FormItem>
                                     )}
                                 />
+                            )}
 
-                                {watchedStatus === 'confirmed' && (
+                            {guardrails.isAlreadyPaid && (
+                                <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
+                                    <AlertTriangle className="size-4" />
+                                    <AlertTitle>
+                                        This{' '}
+                                        {labels.serviceRecord.toLowerCase()} is
+                                        already fully paid
+                                    </AlertTitle>
+                                    <AlertDescription className="space-y-2.5">
+                                        <p className="tabular-nums">
+                                            Billed:{' '}
+                                            <strong>
+                                                {formatMinorAmount(
+                                                    guardrails.billedMinor,
+                                                    currency,
+                                                )}
+                                            </strong>{' '}
+                                            · Confirmed Paid:{' '}
+                                            <strong>
+                                                {formatMinorAmount(
+                                                    guardrails.confirmedMinor,
+                                                    currency,
+                                                )}
+                                            </strong>
+                                        </p>
+                                        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                            <Checkbox
+                                                checked={confirmAlreadyPaid}
+                                                onCheckedChange={(checked) =>
+                                                    setConfirmAlreadyPaid(
+                                                        checked === true,
+                                                    )
+                                                }
+                                            />
+                                            <span>
+                                                Record additional payment anyway
+                                            </span>
+                                        </label>
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            {guardrails.isOverpayment && (
+                                <Alert className="border-amber-500/40 bg-status-warning text-status-warning-foreground">
+                                    <AlertTriangle className="size-4" />
+                                    <AlertTitle>
+                                        Payment exceeds billed total by{' '}
+                                        <span className="tabular-nums">
+                                            {formatMinorAmount(
+                                                guardrails.overageMinor,
+                                                currency,
+                                            )}
+                                        </span>
+                                    </AlertTitle>
+                                    <AlertDescription className="space-y-2.5">
+                                        <p className="tabular-nums">
+                                            Billed:{' '}
+                                            <strong>
+                                                {formatMinorAmount(
+                                                    guardrails.billedMinor,
+                                                    currency,
+                                                )}
+                                            </strong>{' '}
+                                            · Confirmed:{' '}
+                                            <strong>
+                                                {formatMinorAmount(
+                                                    guardrails.confirmedMinor,
+                                                    currency,
+                                                )}
+                                            </strong>{' '}
+                                            · Pending:{' '}
+                                            <strong>
+                                                {formatMinorAmount(
+                                                    guardrails.pendingMinor,
+                                                    currency,
+                                                )}
+                                            </strong>
+                                            {guardrails.pendingCausedOverpayment &&
+                                                ' (pending payments push total over billed)'}
+                                        </p>
+                                        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                                            <Checkbox
+                                                checked={confirmOverpayment}
+                                                onCheckedChange={(checked) =>
+                                                    setConfirmOverpayment(
+                                                        checked === true,
+                                                    )
+                                                }
+                                            />
+                                            <span>
+                                                Confirm overpayment / extra fee
+                                            </span>
+                                        </label>
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <FormField
+                                    control={form.control}
+                                    name="amount"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Amount ({currency})
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="number"
+                                                    inputMode="decimal"
+                                                    step="0.01"
+                                                    min="0.01"
+                                                    autoComplete="off"
+                                                    placeholder="0.00…"
+                                                    className="h-10 tabular-nums"
+                                                    {...field}
+                                                    onChange={(event) => {
+                                                        setAmountManuallyEdited(
+                                                            true,
+                                                        );
+                                                        field.onChange(event);
+                                                    }}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={form.control}
+                                    name="method"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Payment Method
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={field.onChange}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {Object.entries(
+                                                        paymentMethods,
+                                                    ).map(([key, label]) => (
+                                                        <SelectItem
+                                                            key={key}
+                                                            value={key}
+                                                        >
+                                                            {label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+
+                            {!isEditing && (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <FormField
                                         control={form.control}
-                                        name="paid_at"
+                                        name="status"
                                         render={({ field }) => (
                                             <FormItem className="gap-1.5">
-                                                <FormLabel>
-                                                    Received Date &amp; Time
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="text-destructive"
-                                                    >
-                                                        *
-                                                    </span>
-                                                </FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        type="datetime-local"
-                                                        className="h-10"
-                                                        {...field}
-                                                    />
-                                                </FormControl>
+                                                <FormLabel>Status</FormLabel>
+                                                <Select
+                                                    value={field.value}
+                                                    onValueChange={(value) =>
+                                                        field.onChange(
+                                                            value === 'pending'
+                                                                ? 'pending'
+                                                                : 'confirmed',
+                                                        )
+                                                    }
+                                                >
+                                                    <FormControl>
+                                                        <SelectTrigger className="h-10 w-full">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                    </FormControl>
+                                                    <SelectContent>
+                                                        <SelectItem value="confirmed">
+                                                            Confirmed (received)
+                                                        </SelectItem>
+                                                        <SelectItem value="pending">
+                                                            Pending (awaiting
+                                                            confirmation)
+                                                        </SelectItem>
+                                                    </SelectContent>
+                                                </Select>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
                                     />
-                                )}
-                            </div>
-                        )}
 
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
-                                control={form.control}
-                                name="payer_type"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>Payer</FormLabel>
-                                        <Select
-                                            value={field.value}
-                                            onValueChange={(value) => {
-                                                const nextType =
-                                                    value === 'third_party'
-                                                        ? 'third_party'
-                                                        : 'client';
-                                                field.onChange(nextType);
-                                                if (nextType === 'client') {
-                                                    form.setValue(
-                                                        'payer_name',
-                                                        '',
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger className="h-10 w-full">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="client">
-                                                    {labels.client}
-                                                </SelectItem>
-                                                {(organization?.acceptsThirdPartyPayers !==
-                                                    false ||
-                                                    isEditing ||
-                                                    watchedPayerType ===
-                                                        'third_party') && (
-                                                    <SelectItem value="third_party">
-                                                        Third party
+                                    {watchedStatus === 'confirmed' && (
+                                        <FormField
+                                            control={form.control}
+                                            name="paid_at"
+                                            render={({ field }) => (
+                                                <FormItem className="gap-1.5">
+                                                    <FormLabel>
+                                                        Received Date &amp; Time
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className="text-destructive"
+                                                        >
+                                                            *
+                                                        </span>
+                                                    </FormLabel>
+                                                    <FormControl>
+                                                        <Input
+                                                            type="datetime-local"
+                                                            className="h-10"
+                                                            {...field}
+                                                        />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )}
+                                        />
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <FormField
+                                    control={form.control}
+                                    name="payer_type"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>Payer</FormLabel>
+                                            <Select
+                                                value={field.value}
+                                                onValueChange={(value) => {
+                                                    const nextType =
+                                                        value === 'third_party'
+                                                            ? 'third_party'
+                                                            : 'client';
+                                                    field.onChange(nextType);
+                                                    if (nextType === 'client') {
+                                                        form.setValue(
+                                                            'payer_name',
+                                                            '',
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                <FormControl>
+                                                    <SelectTrigger className="h-10 w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    <SelectItem value="client">
+                                                        {labels.client}
                                                     </SelectItem>
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                    </FormItem>
-                                )}
-                            />
+                                                    {(organization?.acceptsThirdPartyPayers !==
+                                                        false ||
+                                                        isEditing ||
+                                                        watchedPayerType ===
+                                                            'third_party') && (
+                                                        <SelectItem value="third_party">
+                                                            Third party
+                                                        </SelectItem>
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        </FormItem>
+                                    )}
+                                />
 
-                            <FormField
-                                control={form.control}
-                                name="provider_reference"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Reference (optional)
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="text"
-                                                autoComplete="off"
-                                                spellCheck={false}
-                                                placeholder="Receipt or transfer ref…"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                    </FormItem>
-                                )}
-                            />
+                                <FormField
+                                    control={form.control}
+                                    name="provider_reference"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Reference (optional)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="text"
+                                                    autoComplete="off"
+                                                    spellCheck={false}
+                                                    placeholder="Receipt or transfer ref…"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )}
+                                />
+                            </div>
+
+                            {watchedPayerType === 'third_party' && (
+                                <FormField
+                                    control={form.control}
+                                    name="payer_name"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Third-Party Payer Name
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="text-destructive"
+                                                >
+                                                    *
+                                                </span>
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="text"
+                                                    autoComplete="off"
+                                                    autoCapitalize="words"
+                                                    placeholder="Insurer, sponsor, or company name…"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+
+                            {isEditing && (
+                                <FormField
+                                    control={form.control}
+                                    name="notes"
+                                    render={({ field }) => (
+                                        <FormItem className="gap-1.5">
+                                            <FormLabel>
+                                                Notes (optional)
+                                            </FormLabel>
+                                            <FormControl>
+                                                <Input
+                                                    type="text"
+                                                    autoComplete="off"
+                                                    placeholder="Optional correction note…"
+                                                    className="h-10"
+                                                    {...field}
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
                         </div>
 
-                        {watchedPayerType === 'third_party' && (
-                            <FormField
-                                control={form.control}
-                                name="payer_name"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>
-                                            Third-Party Payer Name
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-destructive"
-                                            >
-                                                *
-                                            </span>
-                                        </FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="text"
-                                                autoComplete="off"
-                                                autoCapitalize="words"
-                                                placeholder="Insurer, sponsor, or company name…"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        )}
-
-                        {isEditing && (
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                    <FormItem className="gap-1.5">
-                                        <FormLabel>Notes (optional)</FormLabel>
-                                        <FormControl>
-                                            <Input
-                                                type="text"
-                                                autoComplete="off"
-                                                placeholder="Optional correction note…"
-                                                className="h-10"
-                                                {...field}
-                                            />
-                                        </FormControl>
-                                    </FormItem>
-                                )}
-                            />
-                        )}
-
-                        <DialogFooter className="gap-2 pt-2">
+                        <SheetFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/70 px-5 py-3.5 sm:flex-row sm:justify-end">
                             <Button
                                 type="button"
                                 variant="outline"
@@ -895,10 +907,10 @@ export function PaymentFormDialog({
                                           : 'Save Payment'}
                                 </span>
                             </Button>
-                        </DialogFooter>
+                        </SheetFooter>
                     </form>
                 </Form>
-            </DialogContent>
-        </Dialog>
+            </SheetContent>
+        </Sheet>
     );
 }
