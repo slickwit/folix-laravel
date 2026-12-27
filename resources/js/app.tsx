@@ -16,7 +16,30 @@ type InertiaPageModule = {
     default: InertiaPageComponent;
 };
 
-const appName = import.meta.env.VITE_APP_NAME || 'Folix';
+function resolveAppName(): string {
+    const envName = import.meta.env.VITE_APP_NAME;
+    if (
+        typeof envName === 'string' &&
+        envName.trim() !== '' &&
+        !envName.includes('${')
+    ) {
+        return envName.trim();
+    }
+
+    if (typeof document !== 'undefined') {
+        const metaName = document
+            .querySelector('meta[name="application-name"]')
+            ?.getAttribute('content')
+            ?.trim();
+        if (metaName && !metaName.includes('${')) {
+            return metaName;
+        }
+    }
+
+    return 'Folix';
+}
+
+const appName = resolveAppName();
 const pages = import.meta.glob<InertiaPageModule>('./pages/**/*.tsx');
 
 async function resolvePage(name: string): Promise<InertiaPageComponent> {

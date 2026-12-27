@@ -3,13 +3,15 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="theme-color" content="#00a76f">
+        <meta name="theme-color" content="#0f172a">
+        <meta name="application-name" content="{{ config('app.name', 'Folix') }}">
+        <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-title" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:image" content="{{ asset('images/folix-logo.png') }}">
-        <link rel="manifest" href="/manifest.webmanifest">
+        <link rel="manifest" href="/site.webmanifest">
 
         {{-- Inline script to apply persisted UI preferences immediately (prevents FOUC) --}}
         <script>
@@ -75,7 +77,7 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ config('app.name', 'Folix') }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
