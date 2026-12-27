@@ -49,15 +49,12 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
-import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { NavGroup } from '@/types';
 
 export function AppSidebar() {
     const { auth } = usePage().props;
-    const { isCurrentOrParentUrl } = useCurrentUrl();
     const { organization, labels, permissions, sidebarCounts } =
         useWorkspaceOrganization();
 
@@ -227,6 +224,25 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(organization
+            ? [
+                  {
+                      label: 'Resources',
+                      items: [
+                          {
+                              title: 'Workflows',
+                              href: workflowsIndex(),
+                              icon: Compass,
+                          },
+                          {
+                              title: 'Help & Docs',
+                              href: helpIndex(),
+                              icon: BookOpen,
+                          },
+                      ],
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -252,42 +268,6 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter className="gap-1.5 px-3 py-3">
-                {organization && (
-                    <SidebarMenu className="mb-1">
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={isCurrentOrParentUrl(
-                                    workflowsIndex(),
-                                )}
-                                tooltip={{ children: 'Workflows' }}
-                                className={cn(
-                                    'relative h-9 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-primary/25 data-[active=true]:ring-inset data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary',
-                                )}
-                            >
-                                <Link href={workflowsIndex()} prefetch>
-                                    <Compass aria-hidden="true" />
-                                    <span>Workflows</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={isCurrentOrParentUrl(helpIndex())}
-                                tooltip={{ children: 'Help & Docs' }}
-                                className={cn(
-                                    'relative h-9 gap-3 rounded-lg px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-primary/25 data-[active=true]:ring-inset data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:left-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-primary',
-                                )}
-                            >
-                                <Link href={helpIndex()} prefetch>
-                                    <BookOpen aria-hidden="true" />
-                                    <span>Help &amp; Docs</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                )}
                 <NavUser />
                 <div className="border-t border-sidebar-border/60 pt-2">
                     <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
