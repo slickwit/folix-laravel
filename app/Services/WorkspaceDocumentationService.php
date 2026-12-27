@@ -93,7 +93,7 @@ final class WorkspaceDocumentationService
         ];
 
         if ($counterCheckoutActive) {
-            $paymentActions[] = 'When checking out retail products alongside an unpaid '.$recordLower.', use Operations → Counter Checkout to ring everything in one cart with split payments (Cash + GCash/Card) and automatic balance settlement.';
+            $paymentActions[] = 'When checking out retail products alongside an unpaid '.$recordLower.', use Retail → Counter Checkout to ring everything in one cart with split payments (Cash + GCash/Card) and automatic balance settlement.';
         }
 
         if ($acceptsPayers) {
@@ -154,7 +154,7 @@ final class WorkspaceDocumentationService
                 'step' => 5,
                 'title' => 'Record Payment (Full, Partial, or Pending)',
                 'page' => $counterCheckoutActive
-                    ? "Operations → Counter Checkout / {$client} Quick-View Drawer / Payment Ledger"
+                    ? "Retail → Counter Checkout / {$client} Quick-View Drawer / Payment Ledger"
                     : "Operations → {$client} Quick-View Drawer / Finance → Payment Ledger",
                 'audience' => 'Owner & Staff',
                 'summary' => 'Log payments safely with built-in overpayment and already-paid guardrails.',
@@ -408,7 +408,7 @@ final class WorkspaceDocumentationService
         if ($retailInventoryActive) {
             $pages[] = [
                 'name' => 'Retail Inventory & Stock Ledger',
-                'path' => 'Operations → Inventory',
+                'path' => 'Retail → Inventory',
                 'access' => 'View & Stock-In: Owner & Staff · Cost/Margin & Pricing: Owner only',
                 'summary' => 'Manage sellable retail products with optional photos, SKU/barcode lookup, low-stock alerts, and an append-only stock ledger.',
                 'highlights' => [
@@ -423,7 +423,7 @@ final class WorkspaceDocumentationService
         if ($counterCheckoutActive) {
             $pages[] = [
                 'name' => 'Counter Checkout & Order Slips',
-                'path' => 'Operations → Counter Checkout',
+                'path' => 'Retail → Counter Checkout',
                 'access' => 'Checkout & Reprint: Owner & Staff · Void Slip: Owner only',
                 'summary' => 'Ring up retail products and settle unpaid '.$recordsLower.' in one unified counter cart with split payments and light-mode slips.',
                 'highlights' => [
@@ -599,13 +599,30 @@ final class WorkspaceDocumentationService
             ],
         ];
 
+        $tourCount = 7 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
+        $tourNames = [
+            'Receive a '.$client,
+            'Record & Manage Payments',
+            'Create & Print Desk QR Cards',
+            'Set Up Service Catalog & Auto-Fill',
+            'Daily & Monthly Close-Out',
+            'Workspace Setup, Forms & Team',
+            'Reminders & Retention',
+        ];
+        if ($retailInventoryActive) {
+            $tourNames[] = 'Manage Retail Inventory & Stock';
+        }
+        if ($counterCheckoutActive) {
+            $tourNames[] = 'Run Counter Checkout & Order Slips';
+        }
+
         $pages[] = [
             'name' => 'Guided Workflows',
             'path' => 'Resources → Workflows',
             'access' => 'Owner & Staff',
-            'summary' => 'Role-filtered interactive step-by-step walkthroughs (7 tours) across real workspace screens so owners and new staff learn quickly.',
+            'summary' => "Role-filtered interactive step-by-step walkthroughs ({$tourCount} tours) across real workspace screens so owners and new staff learn quickly.",
             'highlights' => [
-                'Covers all 7 role-filtered tours: Receive a '.$client.', Record & Manage Payments, Create & Print Desk QR Cards, Set Up Service Catalog & Auto-Fill, Daily & Monthly Close-Out, Workspace Setup, Forms & Team, and Reminders & Retention.',
+                "Covers all {$tourCount} role-filtered tours: ".implode(', ', $tourNames).'.',
                 'Uses temporary read-only Tour Sample rows (Maria Santos) and a read-only Sample '.$client.' Preview—never modifies real records and disappears immediately when closed.',
             ],
         ];
@@ -842,13 +859,15 @@ final class WorkspaceDocumentationService
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
     ): array {
+        $tourCount = 7 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
+
         $owner = [
             'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), slogan visibility toggles, business address, and contact email.',
             'Review Settings → Modules & Add-Ons to turn optional included modules (Dental FDI Charting, HMO & Third-Party Payers) or entitled Pro Add-Ons on or off as your business evolves.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
             'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',
-            'Use Resources → Workflows to train new front-desk staff in minutes with 7 role-filtered walkthroughs and safe read-only sample rows.',
+            "Use Resources → Workflows to train new front-desk staff in minutes with {$tourCount} role-filtered walkthroughs and safe read-only sample rows.",
             'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
             'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
                 .($acceptsPayers ? " in {$receivables}" : '')
@@ -863,7 +882,7 @@ final class WorkspaceDocumentationService
             'Watch for the amber No Intake Form badge before starting a session and collect consent before checkout.',
             'After the visit: open the '.$clientLower.'\'s Quick-View Drawer and click + Log '.$record.' (in place), double-check auto-filled fields and follow-up date, and record payment.',
             $counterCheckoutActive
-                ? 'For retail items + unpaid '.$recordLower.' balances, use Operations → Counter Checkout, issue your supplementary Order Slip ("'.CounterCheckoutService::EOPT_NOTICE.'"), and remind the '.$clientLower.' to keep your official BIR invoice.'
+                ? 'For retail items + unpaid '.$recordLower.' balances, use Retail → Counter Checkout, issue your supplementary Order Slip ("'.CounterCheckoutService::EOPT_NOTICE.'"), and remind the '.$clientLower.' to keep your official BIR invoice.'
                 : 'Share the visit summary via Email or Copy Message (Messenger / Viber) with Detailed Notes kept OFF unless instructed.',
             'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule), verify all cash/GCash payments are confirmed, and sign out on shared front-desk PCs (leave Remember Me unchecked).',
         ];
