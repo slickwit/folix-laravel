@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowUpRight,
@@ -31,9 +31,10 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CollectPaymentDialog } from '@/components/workspace/collect-payment-dialog';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
-import { PaymentFormDialog } from '@/components/workspace/payment-form-dialog';
+import { LogServiceRecordDialog } from '@/components/workspace/log-service-record-dialog';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { isTourSampleId } from '@/lib/workflow-sample-data';
@@ -207,8 +208,15 @@ export function ClientQuickViewSheet({
     );
     const [reloadKey, setReloadKey] = useState(0);
 
-    // Sibling PaymentFormDialog state (rendered outside Sheet to avoid nested Radix focus-trap deadlocks)
+    // Sibling in-place modals (temporarily closes Sheet to prevent nested Radix focus-trap deadlocks)
+    const [logServiceOpen, setLogServiceOpen] = useState(false);
+    const [logServiceClient, setLogServiceClient] = useState<{
+        id: string;
+        displayName: string;
+        phone?: string | null;
+    } | null>(null);
     const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+    const [paymentInitialRecordId, setPaymentInitialRecordId] = useState('');
     const [paymentClient, setPaymentClient] = useState<{
         id: string;
         displayName: string;
@@ -216,6 +224,7 @@ export function ClientQuickViewSheet({
         currency: string;
         defaultPaidAtLocal: string;
     } | null>(null);
+    const [reopenAfterModal, setReopenAfterModal] = useState(false);
 
     const handleCopy = async (field: 'phone' | 'email', value: string) => {
         try {
@@ -291,7 +300,22 @@ export function ClientQuickViewSheet({
         return () => controller.abort();
     }, [open, clientId, reloadKey, loadPreview]);
 
-    const handleOpenCollectPayment = () => {
+    const handleOpenLogService = () => {
+        if (!data) {
+            return;
+        }
+
+        setLogServiceClient({
+            id: data.client.id,
+            displayName: data.client.full_name,
+            phone: data.client.phone,
+        });
+        setReopenAfterModal(true);
+        onOpenChange(false);
+        setLogServiceOpen(true);
+    };
+
+    const handleOpenCollectPayment = (serviceRecordId = '') => {
         if (!data) {
             return;
         }
@@ -303,8 +327,17 @@ export function ClientQuickViewSheet({
             currency: data.currency,
             defaultPaidAtLocal: data.default_paid_at_local,
         });
+        setPaymentInitialRecordId(serviceRecordId);
+        setReopenAfterModal(true);
         onOpenChange(false);
         setPaymentDialogOpen(true);
+    };
+
+    const handleInPlaceSaved = () => {
+        setReloadKey((k) => k + 1);
+        router.reload({
+            preserveUrl: true,
+        });
     };
 
     const hasUnpaidBalance =
@@ -686,15 +719,37 @@ export function ClientQuickViewSheet({
                                                                         data.currency,
                                                                     )}
                                                                 </span>
-                                                                <Badge
-                                                                    variant={
-                                                                        badge.variant
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        badge.label
-                                                                    }
-                                                                </Badge>
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <Badge
+                                                                        variant={
+                                                                            badge.variant
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            badge.label
+                                                                        }
+                                                                    </Badge>
+                                                                    {!data
+                                                                        .client
+                                                                        .is_archived &&
+                                                                        permissions.createPayments &&
+                                                                        (record.payment_status ===
+                                                                            'unpaid' ||
+                                                                            record.payment_status ===
+                                                                                'partial') && (
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    handleOpenCollectPayment(
+                                                                                        record.id,
+                                                                                    )
+                                                                                }
+                                                                                className="cursor-pointer rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-primary transition-colors hover:bg-primary/10"
+                                                                            >
+                                                                                Collect
+                                                                            </button>
+                                                                        )}
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     );
@@ -819,21 +874,14 @@ export function ClientQuickViewSheet({
                             <SheetFooter className="shrink-0 flex-row flex-wrap gap-2 border-t border-border/80 bg-card px-5 py-3.5">
                                 {permissions.manageServiceRecords && (
                                     <Button
-                                        asChild
+                                        type="button"
                                         size="sm"
                                         variant="outline"
                                         className="flex-1"
+                                        onClick={handleOpenLogService}
                                     >
-                                        <Link
-                                            href={data.log_service_url}
-                                            prefetch
-                                            onClick={() => onOpenChange(false)}
-                                        >
-                                            <Plus aria-hidden="true" />
-                                            <span>
-                                                Log {labels.serviceRecord}
-                                            </span>
-                                        </Link>
+                                        <Plus aria-hidden="true" />
+                                        <span>Log {labels.serviceRecord}</span>
                                     </Button>
                                 )}
                                 {permissions.createPayments && (
@@ -841,7 +889,9 @@ export function ClientQuickViewSheet({
                                         type="button"
                                         size="sm"
                                         className="flex-1"
-                                        onClick={handleOpenCollectPayment}
+                                        onClick={() =>
+                                            handleOpenCollectPayment('')
+                                        }
                                     >
                                         <Plus aria-hidden="true" />
                                         <span>Collect Payment</span>
@@ -852,22 +902,47 @@ export function ClientQuickViewSheet({
                 </SheetContent>
             </Sheet>
 
+            {logServiceClient && (
+                <LogServiceRecordDialog
+                    open={logServiceOpen}
+                    onOpenChange={(nextOpen) => {
+                        setLogServiceOpen(nextOpen);
+                        if (!nextOpen) {
+                            setLogServiceClient(null);
+                            if (reopenAfterModal) {
+                                setReopenAfterModal(false);
+                                onOpenChange(true);
+                            }
+                        }
+                    }}
+                    fixedClient={logServiceClient}
+                    onSaved={handleInPlaceSaved}
+                />
+            )}
+
             {paymentClient && (
-                <PaymentFormDialog
+                <CollectPaymentDialog
                     open={paymentDialogOpen}
                     onOpenChange={(nextOpen) => {
                         setPaymentDialogOpen(nextOpen);
                         if (!nextOpen) {
                             setPaymentClient(null);
+                            setPaymentInitialRecordId('');
+                            if (reopenAfterModal) {
+                                setReopenAfterModal(false);
+                                onOpenChange(true);
+                            }
                         }
                     }}
-                    currency={paymentClient.currency}
-                    defaultPaidAtLocal={paymentClient.defaultPaidAtLocal}
-                    fixedClient={{
+                    client={{
                         id: paymentClient.id,
                         displayName: paymentClient.displayName,
-                        serviceRecords: paymentClient.serviceRecords,
                     }}
+                    serviceRecords={paymentClient.serviceRecords}
+                    initialServiceRecordId={paymentInitialRecordId}
+                    currency={paymentClient.currency}
+                    defaultPaidAtLocal={paymentClient.defaultPaidAtLocal}
+                    onSaved={handleInPlaceSaved}
                 />
             )}
         </>
