@@ -4,6 +4,11 @@ import { search as searchClients } from '@/actions/App/Http/Controllers/Workspac
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import {
     formatPhPhoneDisplay,
@@ -51,7 +56,6 @@ export function ClientCombobox({
     const [loading, setLoading] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
     const [chosenLabel, setChosenLabel] = useState(selectedLabel);
-    const containerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -63,21 +67,6 @@ export function ClientCombobox({
             setChosenLabel(selectedLabel);
         }
     }, [value, selectedLabel]);
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (
-                containerRef.current &&
-                !containerRef.current.contains(event.target as Node)
-            ) {
-                setOpen(false);
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () =>
-            document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
 
     useEffect(() => {
         if (!open) {
@@ -177,30 +166,28 @@ export function ClientCombobox({
             : (emptyOptionLabel ?? placeholder);
 
     return (
-        <div ref={containerRef} className="relative">
+        <Popover open={open} onOpenChange={setOpen}>
             <div className="flex items-center gap-1.5">
-                <Button
-                    id={id}
-                    type="button"
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={open}
-                    disabled={disabled}
-                    onClick={() => {
-                        setOpen((prev) => !prev);
-                        window.setTimeout(() => inputRef.current?.focus(), 0);
-                    }}
-                    className={cn(
-                        'h-10 w-full justify-between px-3 font-normal',
-                        value === '' && 'text-muted-foreground',
-                    )}
-                >
-                    <span className="truncate">{triggerText}</span>
-                    <ChevronsUpDown
-                        aria-hidden="true"
-                        className="ml-2 size-4 shrink-0 opacity-50"
-                    />
-                </Button>
+                <PopoverTrigger asChild>
+                    <Button
+                        id={id}
+                        type="button"
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={open}
+                        disabled={disabled}
+                        className={cn(
+                            'h-10 w-full justify-between px-3 font-normal',
+                            value === '' && 'text-muted-foreground',
+                        )}
+                    >
+                        <span className="truncate">{triggerText}</span>
+                        <ChevronsUpDown
+                            aria-hidden="true"
+                            className="ml-2 size-4 shrink-0 opacity-50"
+                        />
+                    </Button>
+                </PopoverTrigger>
 
                 {clearable && value !== '' && (
                     <Button
@@ -216,123 +203,132 @@ export function ClientCombobox({
                 )}
             </div>
 
-            {open && (
-                <div className="absolute right-0 left-0 z-50 mt-1.5 min-w-[260px] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-xl ring-1 ring-black/10 dark:ring-white/10">
-                    <div className="relative mb-2">
-                        <Search
+            <PopoverContent
+                align="start"
+                sideOffset={6}
+                collisionPadding={8}
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    inputRef.current?.focus();
+                }}
+                onWheel={(event) => event.stopPropagation()}
+                onTouchMove={(event) => event.stopPropagation()}
+                className="z-[60] w-(--radix-popover-trigger-width) min-w-[260px] rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-xl ring-1 ring-black/10 dark:ring-white/10"
+            >
+                <div className="relative mb-2">
+                    <Search
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                        ref={inputRef}
+                        type="search"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder={placeholder}
+                        className="h-8 pr-8 pl-8 text-xs"
+                    />
+                    {loading && (
+                        <Loader2
                             aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                            className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground"
                         />
-                        <Input
-                            ref={inputRef}
-                            type="search"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder={placeholder}
-                            className="h-8 pr-8 pl-8 text-xs"
-                        />
-                        {loading && (
-                            <Loader2
-                                aria-hidden="true"
-                                className="pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground"
-                            />
-                        )}
-                    </div>
-
-                    <ul
-                        role="listbox"
-                        className="flex h-52 flex-col gap-1 overflow-y-auto pr-1 text-sm"
-                    >
-                        {clearable && emptyOptionLabel && (
-                            <li>
-                                <button
-                                    type="button"
-                                    onClick={() => handleChoose(null)}
-                                    className={cn(
-                                        'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-muted',
-                                        value === '' &&
-                                            'bg-accent font-medium text-accent-foreground',
-                                    )}
-                                >
-                                    <span>{emptyOptionLabel}</span>
-                                    {value === '' && (
-                                        <Check
-                                            aria-hidden="true"
-                                            className="size-3.5 text-primary"
-                                        />
-                                    )}
-                                </button>
-                            </li>
-                        )}
-
-                        {results.length === 0 ? (
-                            <li className="flex h-36 items-center justify-center text-center text-xs text-muted-foreground">
-                                {loading
-                                    ? 'Searching…'
-                                    : 'No matching records found.'}
-                            </li>
-                        ) : (
-                            results.map((client, index) => {
-                                const isSelected = client.id === value;
-                                const isHighlighted = index === activeIndex;
-
-                                return (
-                                    <li key={client.id}>
-                                        <button
-                                            type="button"
-                                            role="option"
-                                            aria-selected={isSelected}
-                                            onClick={() => handleChoose(client)}
-                                            className={cn(
-                                                'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted',
-                                                isSelected &&
-                                                    'bg-accent text-accent-foreground',
-                                                isHighlighted &&
-                                                    !isSelected &&
-                                                    'bg-muted',
-                                            )}
-                                        >
-                                            <div className="min-w-0 flex-1">
-                                                <p className="truncate font-medium text-foreground">
-                                                    {client.displayName}
-                                                </p>
-                                                {client.phone && (
-                                                    <p className="text-[11px] text-muted-foreground tabular-nums">
-                                                        {formatPhPhoneDisplay(
-                                                            client.phone,
-                                                        )}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            <div className="flex shrink-0 items-center gap-1.5">
-                                                {client.balanceDueMinor > 0 && (
-                                                    <Badge
-                                                        variant="warning"
-                                                        className="text-[10px] tabular-nums"
-                                                    >
-                                                        {formatMinorAmount(
-                                                            client.balanceDueMinor,
-                                                            currency,
-                                                        )}
-                                                    </Badge>
-                                                )}
-                                                {isSelected && (
-                                                    <Check
-                                                        aria-hidden="true"
-                                                        className="size-3.5 text-primary"
-                                                    />
-                                                )}
-                                            </div>
-                                        </button>
-                                    </li>
-                                );
-                            })
-                        )}
-                    </ul>
+                    )}
                 </div>
-            )}
-        </div>
+
+                <ul
+                    role="listbox"
+                    className="flex max-h-56 flex-col gap-1 overflow-y-auto pr-1 text-sm"
+                >
+                    {clearable && emptyOptionLabel && (
+                        <li>
+                            <button
+                                type="button"
+                                onClick={() => handleChoose(null)}
+                                className={cn(
+                                    'flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-muted',
+                                    value === '' &&
+                                        'bg-accent font-medium text-accent-foreground',
+                                )}
+                            >
+                                <span>{emptyOptionLabel}</span>
+                                {value === '' && (
+                                    <Check
+                                        aria-hidden="true"
+                                        className="size-3.5 text-primary"
+                                    />
+                                )}
+                            </button>
+                        </li>
+                    )}
+
+                    {results.length === 0 ? (
+                        <li className="flex h-36 items-center justify-center text-center text-xs text-muted-foreground">
+                            {loading
+                                ? 'Searching…'
+                                : 'No matching records found.'}
+                        </li>
+                    ) : (
+                        results.map((client, index) => {
+                            const isSelected = client.id === value;
+                            const isHighlighted = index === activeIndex;
+
+                            return (
+                                <li key={client.id}>
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        onClick={() => handleChoose(client)}
+                                        className={cn(
+                                            'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-muted',
+                                            isSelected &&
+                                                'bg-accent text-accent-foreground',
+                                            isHighlighted &&
+                                                !isSelected &&
+                                                'bg-muted',
+                                        )}
+                                    >
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate font-medium text-foreground">
+                                                {client.displayName}
+                                            </p>
+                                            {client.phone && (
+                                                <p className="text-[11px] text-muted-foreground tabular-nums">
+                                                    {formatPhPhoneDisplay(
+                                                        client.phone,
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            {client.balanceDueMinor > 0 && (
+                                                <Badge
+                                                    variant="warning"
+                                                    className="text-[10px] tabular-nums"
+                                                >
+                                                    {formatMinorAmount(
+                                                        client.balanceDueMinor,
+                                                        currency,
+                                                    )}
+                                                </Badge>
+                                            )}
+                                            {isSelected && (
+                                                <Check
+                                                    aria-hidden="true"
+                                                    className="size-3.5 text-primary"
+                                                />
+                                            )}
+                                        </div>
+                                    </button>
+                                </li>
+                            );
+                        })
+                    )}
+                </ul>
+            </PopoverContent>
+        </Popover>
     );
 }

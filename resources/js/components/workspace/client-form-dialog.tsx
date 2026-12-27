@@ -64,7 +64,8 @@ const clientFormSchema = z.object({
         ),
     important_alerts: z
         .string()
-        .max(1000, 'Alert must not exceed 1,000 characters.'),
+        .max(1000, 'Alert must not exceed 1,000 characters.')
+        .optional(),
     link_submission_id: z.string(),
     add_to_queue: z.boolean(),
     appointment_id: z.string(),
@@ -163,11 +164,12 @@ export function ClientFormDialog({
 
             setMetadata(fromSubmission.suggestedClient.metadata);
             form.reset({
-                display_name: fromSubmission.suggestedClient.displayName,
+                display_name: fromSubmission.suggestedClient.displayName ?? '',
                 phone: formatPhPhoneDisplay(
                     fromSubmission.suggestedClient.phone,
                 ),
-                email: fromSubmission.suggestedClient.email,
+                email: fromSubmission.suggestedClient.email ?? '',
+                important_alerts: '',
                 link_submission_id: fromSubmission.id,
                 add_to_queue: false,
                 appointment_id: matchedAppt?.id ?? '',
@@ -202,6 +204,7 @@ export function ClientFormDialog({
 
         const payload = {
             ...values,
+            important_alerts: values.important_alerts ?? '',
             metadata,
         };
 
@@ -343,6 +346,7 @@ export function ClientFormDialog({
                                             maxLength={1000}
                                             placeholder="Allergies, medical precautions, handling notes, or skin sensitivities — e.g. Allergic to Lidocaine, sensitive scalp, muzzle needed for nail trim"
                                             {...field}
+                                            value={field.value ?? ''}
                                         />
                                     </FormControl>
                                     <FormMessage />
