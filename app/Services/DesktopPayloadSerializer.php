@@ -227,7 +227,7 @@ final class DesktopPayloadSerializer
     /**
      * @return array<string, mixed>
      */
-    public function product(Product $product): array
+    public function product(Product $product, bool $includeCost = false): array
     {
         return [
             'id' => $product->id,
@@ -236,7 +236,7 @@ final class DesktopPayloadSerializer
             'barcode' => $product->barcode,
             'category' => $product->category,
             'unit' => $product->unit,
-            'cost_price_centavos' => (int) $product->cost_price_centavos,
+            'cost_price_centavos' => $includeCost ? (int) $product->cost_price_centavos : null,
             'selling_price_centavos' => (int) $product->selling_price_centavos,
             'track_inventory' => (bool) $product->track_inventory,
             'stock_on_hand' => (int) $product->stock_on_hand,
@@ -252,7 +252,7 @@ final class DesktopPayloadSerializer
     /**
      * @return array<string, mixed>
      */
-    public function inventoryMovement(InventoryMovement $movement): array
+    public function inventoryMovement(InventoryMovement $movement, bool $includeCost = false): array
     {
         return [
             'id' => $movement->id,
@@ -262,7 +262,7 @@ final class DesktopPayloadSerializer
             'type' => $movement->type,
             'quantity_delta' => (int) $movement->quantity_delta,
             'balance_after' => (int) $movement->balance_after,
-            'unit_cost_centavos' => $movement->unit_cost_centavos !== null ? (int) $movement->unit_cost_centavos : null,
+            'unit_cost_centavos' => $includeCost && $movement->unit_cost_centavos !== null ? (int) $movement->unit_cost_centavos : null,
             'reference_type' => $movement->reference_type,
             'reference_id' => $movement->reference_id,
             'notes' => $movement->notes,
@@ -276,7 +276,7 @@ final class DesktopPayloadSerializer
      *
      * @return array<string, mixed>
      */
-    public function counterSale(CounterSale $sale): array
+    public function counterSale(CounterSale $sale, bool $includeCost = false): array
     {
         $sale->loadMissing(['items', 'payments']);
 
@@ -316,7 +316,7 @@ final class DesktopPayloadSerializer
                     'unit_snapshot' => $item->unit_snapshot,
                     'quantity' => (int) $item->quantity,
                     'unit_price_centavos' => (int) $item->unit_price_centavos,
-                    'unit_cost_centavos' => (int) $item->unit_cost_centavos,
+                    'unit_cost_centavos' => $includeCost ? (int) $item->unit_cost_centavos : 0,
                     'line_total_centavos' => (int) $item->line_total_centavos,
                 ])
                 ->values()

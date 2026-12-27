@@ -23,22 +23,23 @@ final class DesktopBootstrapService
     /**
      * @return array<string, mixed>
      */
-    public function build(Organization $organization, ?CarbonImmutable $since): array
+    public function build(Organization $organization, ?CarbonImmutable $since, ?User $actor = null): array
     {
         $serverTime = CarbonImmutable::now('UTC');
         $isDelta = $since !== null;
+        $includeCost = $actor instanceof User && $actor->can('manage', [Product::class, $organization]);
 
         if (! $isDelta) {
-            return $this->buildInitial($organization, $serverTime);
+            return $this->buildInitial($organization, $serverTime, $includeCost);
         }
 
-        return $this->buildDelta($organization, $serverTime, $since);
+        return $this->buildDelta($organization, $serverTime, $since, $includeCost);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function buildInitial(Organization $organization, CarbonImmutable $serverTime): array
+    private function buildInitial(Organization $organization, CarbonImmutable $serverTime, bool $includeCost): array
     {
         $windowStart = $serverTime->subDays(30);
         $windowEnd = $serverTime->addDays(60);
@@ -128,11 +129,11 @@ final class DesktopBootstrapService
                 ->values()
                 ->all(),
             'products' => $products
-                ->map(fn (Product $product): array => $this->serializer->product($product))
+                ->map(fn (Product $product): array => $this->serializer->product($product, $includeCost))
                 ->values()
                 ->all(),
             'counter_sales' => $counterSales
-                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale))
+                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale, $includeCost))
                 ->values()
                 ->all(),
             'deleted_ids' => [
@@ -155,6 +156,7 @@ final class DesktopBootstrapService
         Organization $organization,
         CarbonImmutable $serverTime,
         CarbonImmutable $since,
+        bool $includeCost,
     ): array {
         $orgUpdated = $organization->updated_at !== null && $organization->updated_at->utc()->gt($since);
 
@@ -281,11 +283,11 @@ final class DesktopBootstrapService
                 ->values()
                 ->all(),
             'products' => $activeProducts
-                ->map(fn (Product $product): array => $this->serializer->product($product))
+                ->map(fn (Product $product): array => $this->serializer->product($product, $includeCost))
                 ->values()
                 ->all(),
             'counter_sales' => $counterSales
-                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale))
+                ->map(fn (CounterSale $sale): array => $this->serializer->counterSale($sale, $includeCost))
                 ->values()
                 ->all(),
             'deleted_ids' => [

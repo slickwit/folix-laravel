@@ -285,4 +285,168 @@ class DesktopRetailSyncTest extends TestCase
             $this->assertSame(Payment::STATUS_VOIDED, Payment::query()->where('counter_sale_id', $saleId)->firstOrFail()->status);
         });
     }
+
+    public function test_desktop_sync_masks_cost_fields_for_non_manager_staff_only(): void
+    {
+        [$organization, $owner, $staff] = $this->createOrgWithMembers();
+        $this->enableRetailModules($organization, $owner);
+
+        $deviceId = (string) Str::uuid();
+        $ownerToken = $this->loginDesktop($owner, $deviceId);
+        $staffToken = $this->loginDesktop($staff, (string) Str::uuid());
+
+        $beforeDelta = CarbonImmutable::now('UTC')->subSecond()->toIso8601String();
+
+        $product = app(OrganizationContext::class)->run($organization->id, fn (): Product => Product::query()->create([
+            'name' => 'Clinic Serum',
+            'sku' => 'CS-01',
+            'unit' => 'bottle',
+            'cost_price_centavos' => 35000,
+            'selling_price_centavos' => 95000,
+            'track_inventory' => true,
+            'low_stock_threshold' => 2,
+            'is_active' => true,
+        ]));
+
+        // Owner syncs movement & counter sale -> receives real cost values
+        $this->withToken($ownerToken)
+            ->postJson('/api/v1/desktop/sync', [
+                'device_id' => $deviceId,
+                'operations' => [[
+                    'idempotency_key' => 'cost-owner-mov-1',
+                    'entity_type' => 'inventory_movement',
+                    'entity_id' => (string) Str::ulid(),
+                    'action' => 'create',
+                    'payload' => [
+                        'product_id' => $product->id,
+                        'type' => InventoryMovement::TYPE_STOCK_IN,
+                        'quantity_delta' => 5,
+                        'unit_cost_centavos' => 32000,
+                    ],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'applied')
+            ->assertJsonPath('results.0.record.movement.unit_cost_centavos', 32000)
+            ->assertJsonPath('results.0.record.product.cost_price_centavos', 35000);
+
+        $this->app->make('auth')->forgetGuards();
+        $ownerSaleRes = $this->withToken($ownerToken)
+            ->postJson('/api/v1/desktop/sync', [
+                'device_id' => $deviceId,
+                'operations' => [[
+                    'idempotency_key' => 'cost-owner-sale-1',
+                    'entity_type' => 'counter_sale',
+                    'entity_id' => (string) Str::ulid(),
+                    'action' => 'create',
+                    'payload' => [
+                        'items' => [
+                            ['item_type' => 'product', 'product_id' => $product->id, 'quantity' => 1],
+                        ],
+                        'payments' => [
+                            ['method' => 'cash', 'amount_centavos' => 95000],
+                        ],
+                    ],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'applied')
+            ->assertJsonPath('results.0.record.counter_sale.items.0.unit_cost_centavos', 35000);
+
+        $ownerSaleId = (string) $ownerSaleRes->json('results.0.server_id');
+
+        // Owner bootstrap (initial & delta) -> sees real cost fields
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($ownerToken)
+            ->getJson('/api/v1/desktop/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('products.0.cost_price_centavos', 35000)
+            ->assertJsonPath('counter_sales.0.items.0.unit_cost_centavos', 35000);
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($ownerToken)
+            ->getJson('/api/v1/desktop/bootstrap?since='.urlencode($beforeDelta))
+            ->assertOk()
+            ->assertJsonPath('products.0.cost_price_centavos', 35000)
+            ->assertJsonPath('counter_sales.0.items.0.unit_cost_centavos', 35000);
+
+        // Staff bootstrap (initial & delta) -> cost fields strictly masked
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($staffToken)
+            ->getJson('/api/v1/desktop/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('products.0.cost_price_centavos', null)
+            ->assertJsonPath('counter_sales.0.items.0.unit_cost_centavos', 0);
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($staffToken)
+            ->getJson('/api/v1/desktop/bootstrap?since='.urlencode($beforeDelta))
+            ->assertOk()
+            ->assertJsonPath('products.0.cost_price_centavos', null)
+            ->assertJsonPath('counter_sales.0.items.0.unit_cost_centavos', 0);
+
+        // Staff sync (movement & counter sale) -> cost fields strictly masked
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($staffToken)
+            ->postJson('/api/v1/desktop/sync', [
+                'device_id' => $deviceId,
+                'operations' => [[
+                    'idempotency_key' => 'cost-staff-mov-1',
+                    'entity_type' => 'inventory_movement',
+                    'entity_id' => (string) Str::ulid(),
+                    'action' => 'create',
+                    'payload' => [
+                        'product_id' => $product->id,
+                        'type' => InventoryMovement::TYPE_STOCK_IN,
+                        'quantity_delta' => 2,
+                        'unit_cost_centavos' => 33000,
+                    ],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'applied')
+            ->assertJsonPath('results.0.record.movement.unit_cost_centavos', null)
+            ->assertJsonPath('results.0.record.product.cost_price_centavos', null);
+
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($staffToken)
+            ->postJson('/api/v1/desktop/sync', [
+                'device_id' => $deviceId,
+                'operations' => [[
+                    'idempotency_key' => 'cost-staff-sale-1',
+                    'entity_type' => 'counter_sale',
+                    'entity_id' => (string) Str::ulid(),
+                    'action' => 'create',
+                    'payload' => [
+                        'items' => [
+                            ['item_type' => 'product', 'product_id' => $product->id, 'quantity' => 1],
+                        ],
+                        'payments' => [
+                            ['method' => 'cash', 'amount_centavos' => 95000],
+                        ],
+                    ],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'applied')
+            ->assertJsonPath('results.0.record.counter_sale.items.0.unit_cost_centavos', 0);
+
+        // Owner void -> receives real cost on both counter_sale.items and restocked_products
+        $this->app->make('auth')->forgetGuards();
+        $this->withToken($ownerToken)
+            ->postJson('/api/v1/desktop/sync', [
+                'device_id' => $deviceId,
+                'operations' => [[
+                    'idempotency_key' => 'cost-owner-void-1',
+                    'entity_type' => 'counter_sale',
+                    'entity_id' => $ownerSaleId,
+                    'action' => 'void',
+                    'payload' => ['reason' => 'Audit check'],
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('results.0.status', 'applied')
+            ->assertJsonPath('results.0.record.counter_sale.items.0.unit_cost_centavos', 35000)
+            ->assertJsonPath('results.0.record.restocked_products.0.cost_price_centavos', 35000);
+    }
 }

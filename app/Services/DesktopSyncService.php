@@ -911,9 +911,11 @@ final class DesktopSyncService
             return $this->rejected('validation_error', $this->firstValidationError($exception));
         }
 
+        $includeCost = $actor->can('manage', [Product::class, $organization]);
+
         return $this->applied($movement->id, [
-            'movement' => $this->serializer->inventoryMovement($movement),
-            'product' => $this->serializer->product($product->refresh()),
+            'movement' => $this->serializer->inventoryMovement($movement, $includeCost),
+            'product' => $this->serializer->product($product->refresh(), $includeCost),
         ]);
     }
 
@@ -984,8 +986,10 @@ final class DesktopSyncService
             ->values()
             ->all();
 
+        $includeCost = $actor->can('manage', [Product::class, $organization]);
+
         return $this->applied($sale->id, [
-            'counter_sale' => $this->serializer->counterSale($sale),
+            'counter_sale' => $this->serializer->counterSale($sale, $includeCost),
             'linked_payments' => $linkedPayments,
             'stock_warnings' => $stockWarnings,
         ]);
@@ -1017,8 +1021,10 @@ final class DesktopSyncService
             return $this->rejected('not_found', 'Counter slip not found in this organization.');
         }
 
+        $includeCost = $actor->can('manage', [Product::class, $organization]);
+
         if ($sale->status === CounterSale::STATUS_VOIDED) {
-            $restocked = $this->serializeRestockedProducts($sale);
+            $restocked = $this->serializeRestockedProducts($sale, $includeCost);
             $linkedPayments = $sale->linkedPayments()
                 ->get()
                 ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
@@ -1026,7 +1032,7 @@ final class DesktopSyncService
                 ->all();
 
             return $this->applied($sale->id, [
-                'counter_sale' => $this->serializer->counterSale($sale),
+                'counter_sale' => $this->serializer->counterSale($sale, $includeCost),
                 'restocked_products' => $restocked,
                 'linked_payments' => $linkedPayments,
             ]);
@@ -1043,7 +1049,7 @@ final class DesktopSyncService
             return $this->rejected('validation_error', $this->firstValidationError($exception));
         }
 
-        $restocked = $this->serializeRestockedProducts($voided);
+        $restocked = $this->serializeRestockedProducts($voided, $includeCost);
         $linkedPayments = $voided->linkedPayments()
             ->get()
             ->map(fn (Payment $payment): array => $this->serializer->payment($payment, $organization))
@@ -1051,7 +1057,7 @@ final class DesktopSyncService
             ->all();
 
         return $this->applied($voided->id, [
-            'counter_sale' => $this->serializer->counterSale($voided),
+            'counter_sale' => $this->serializer->counterSale($voided, $includeCost),
             'restocked_products' => $restocked,
             'linked_payments' => $linkedPayments,
         ]);
@@ -1060,7 +1066,7 @@ final class DesktopSyncService
     /**
      * @return list<array<string, mixed>>
      */
-    private function serializeRestockedProducts(CounterSale $sale): array
+    private function serializeRestockedProducts(CounterSale $sale, bool $includeCost = false): array
     {
         $productIds = [];
         foreach ($sale->items as $item) {
@@ -1077,7 +1083,7 @@ final class DesktopSyncService
         return array_values(Product::withTrashed()
             ->whereIn('id', $productIds)
             ->get()
-            ->map(fn (Product $product): array => $this->serializer->product($product))
+            ->map(fn (Product $product): array => $this->serializer->product($product, $includeCost))
             ->values()
             ->all());
     }
