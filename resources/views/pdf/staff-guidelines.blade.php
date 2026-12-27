@@ -64,6 +64,21 @@
             margin-bottom: 10px;
             font-size: 8.5pt;
         }
+        thead { display: table-header-group; }
+        tr { page-break-inside: avoid; }
+        .notice {
+            border: 1px solid #fcd34d;
+            background: #fffbeb;
+            color: #78350f;
+            border-radius: 6px;
+            padding: 8px 11px;
+            margin-bottom: 12px;
+            font-size: 8.5pt;
+            page-break-inside: avoid;
+        }
+        .notice strong {
+            color: #78350f;
+        }
         th, td {
             border: 1px solid #d1d5db;
             padding: 5px 7px;
@@ -110,6 +125,13 @@
         <p class="brand">Folix &mdash; Staff Guidelines &amp; Front-Desk Quick Reference</p>
         <p class="subtitle">{{ $docs['organization_name'] }} &middot; Timezone: {{ $docs['timezone'] }}</p>
         <p class="meta">Version {{ $docs['docs_version'] }} &middot; Last updated {{ $docs['last_updated'] }}</p>
+    </div>
+
+    <div class="notice">
+        <strong>BIR EOPT Supplementary Document Notice:</strong>
+        Folix payment receipts and Counter Checkout printouts are supplementary Order / Acknowledgment Slips only &mdash;
+        <strong>{{ $docs['eopt_notice'] ?? 'THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.' }}</strong>
+        Continue issuing official BIR Sales or Service Invoices alongside Folix records.
     </div>
 
     <h2>1. Front-Desk Quick Checklist</h2>
