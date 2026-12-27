@@ -146,6 +146,7 @@ type ClientShowProps = {
     defaultOccurredAtLocal: string;
     defaultPaidAtLocal: string;
     prefillAppointment?: PrefillAppointment | null;
+    initialAction?: 'log_service' | null;
     is_tour_preview?: boolean;
 };
 
@@ -1603,6 +1604,7 @@ export default function ClientShow({
     defaultOccurredAtLocal,
     defaultPaidAtLocal,
     prefillAppointment = null,
+    initialAction = null,
     publicIntakeUrl = null,
     publicIntakeQrSvg = null,
     publicIntakeFormName = null,
@@ -1645,8 +1647,25 @@ export default function ClientShow({
         );
     };
     const [loggingNewRecord, setLoggingNewRecord] = useState(
-        Boolean(prefillAppointment),
+        Boolean(prefillAppointment) ||
+            (initialAction === 'log_service' &&
+                !isTourPreview &&
+                !client.isArchived),
     );
+
+    useEffect(() => {
+        if (initialAction === 'log_service' && typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('action')) {
+                url.searchParams.delete('action');
+                window.history.replaceState(
+                    window.history.state,
+                    '',
+                    url.toString(),
+                );
+            }
+        }
+    }, [initialAction]);
     const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
     const [isArchiving, setIsArchiving] = useState(false);
     const [activeSubmission, setActiveSubmission] =

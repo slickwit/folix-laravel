@@ -37,6 +37,10 @@ import {
     type SendSummaryTarget,
 } from '@/components/send-service-record-dialog';
 import { EmptyState } from '@/components/workspace/empty-state';
+import {
+    ClientQuickViewSheet,
+    shouldInterceptClientPreviewClick,
+} from '@/components/workspace/client-quick-view-sheet';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
@@ -159,6 +163,9 @@ export default function ServiceRecordsIndex({
     const [dateToInput, setDateToInput] = useState(filters.date_to);
     const [providerInput, setProviderInput] = useState(
         filters.provider || 'all',
+    );
+    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
+        null,
     );
 
     useEffect(() => {
@@ -739,6 +746,20 @@ export default function ServiceRecordsIndex({
                                                                     record.clientId,
                                                                 )}
                                                                 prefetch
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    if (
+                                                                        shouldInterceptClientPreviewClick(
+                                                                            event,
+                                                                            record.clientId,
+                                                                        )
+                                                                    ) {
+                                                                        setQuickViewClientId(
+                                                                            record.clientId,
+                                                                        );
+                                                                    }
+                                                                }}
                                                                 className="font-medium text-foreground underline-offset-4 hover:underline"
                                                             >
                                                                 {
@@ -1058,6 +1079,16 @@ export default function ServiceRecordsIndex({
                     }
                 }}
                 target={sendSummaryTarget}
+            />
+
+            <ClientQuickViewSheet
+                clientId={quickViewClientId}
+                open={quickViewClientId !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQuickViewClientId(null);
+                    }
+                }}
             />
         </>
     );

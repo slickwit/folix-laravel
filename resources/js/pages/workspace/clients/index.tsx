@@ -38,6 +38,10 @@ import {
     template as clientsImportTemplate,
 } from '@/actions/App/Http/Controllers/Workspace/ClientImportController';
 import { CsvImportDialog } from '@/components/csv-import-dialog';
+import {
+    ClientQuickViewSheet,
+    shouldInterceptClientPreviewClick,
+} from '@/components/workspace/client-quick-view-sheet';
 import { DentalClientSummary } from '@/components/modules/dental/dental-client-summary';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { Badge } from '@/components/ui/badge';
@@ -119,6 +123,9 @@ export default function ClientsIndex({
     const [copiedLink, setCopiedLink] = useState(false);
     const [qrOpen, setQrOpen] = useState(false);
     const [isFetching, setIsFetching] = useState(false);
+    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
+        null,
+    );
 
     const { isDense } = useTableDensity();
     const clientIds = clients.data.map((c) => c.id);
@@ -695,6 +702,18 @@ export default function ClientsIndex({
                                         <Link
                                             href={showClient.url(client.id)}
                                             prefetch
+                                            onClick={(event) => {
+                                                if (
+                                                    shouldInterceptClientPreviewClick(
+                                                        event,
+                                                        client.id,
+                                                    )
+                                                ) {
+                                                    setQuickViewClientId(
+                                                        client.id,
+                                                    );
+                                                }
+                                            }}
                                             className="flex min-w-0 flex-1 flex-col gap-1 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         >
                                             <div className="flex flex-wrap items-center gap-2">
@@ -802,7 +821,8 @@ export default function ClientsIndex({
                                             asChild
                                             variant="outline"
                                             size="icon"
-                                            aria-label={`Open ${client.displayName}`}
+                                            title="Open Full Profile"
+                                            aria-label={`Open full profile for ${client.displayName}`}
                                         >
                                             <Link
                                                 href={showClient.url(client.id)}
@@ -925,6 +945,16 @@ export default function ClientsIndex({
                     { key: 'phone', label: 'Phone' },
                     { key: 'email', label: 'Email' },
                 ]}
+            />
+
+            <ClientQuickViewSheet
+                clientId={quickViewClientId}
+                open={quickViewClientId !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQuickViewClientId(null);
+                    }
+                }}
             />
         </>
     );

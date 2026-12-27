@@ -52,6 +52,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { EmptyState } from '@/components/workspace/empty-state';
+import {
+    ClientQuickViewSheet,
+    shouldInterceptClientPreviewClick,
+} from '@/components/workspace/client-quick-view-sheet';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
 import { formatMinorAmount } from '@/components/workspace/format-money';
 import {
@@ -179,6 +183,9 @@ export default function PaymentsIndex({
         warnings: ClientMessageWarning[];
     } | null>(null);
     const [sendingReceipt, setSendingReceipt] = useState(false);
+    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
+        null,
+    );
 
     const openSendReceipt = (payment: PaymentItem) => {
         const msg = buildPaymentReceiptMessage(payment, organization);
@@ -1109,6 +1116,20 @@ export default function PaymentsIndex({
                                                                     payment.clientId,
                                                                 )}
                                                                 prefetch
+                                                                onClick={(
+                                                                    event,
+                                                                ) => {
+                                                                    if (
+                                                                        shouldInterceptClientPreviewClick(
+                                                                            event,
+                                                                            payment.clientId,
+                                                                        )
+                                                                    ) {
+                                                                        setQuickViewClientId(
+                                                                            payment.clientId,
+                                                                        );
+                                                                    }
+                                                                }}
                                                                 className="font-medium text-foreground underline-offset-4 hover:underline"
                                                             >
                                                                 {payment.clientName ??
@@ -1466,6 +1487,16 @@ export default function PaymentsIndex({
                 onOpenChange={(nextOpen) => {
                     if (!nextOpen) {
                         setVoidingPayment(null);
+                    }
+                }}
+            />
+
+            <ClientQuickViewSheet
+                clientId={quickViewClientId}
+                open={quickViewClientId !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQuickViewClientId(null);
                     }
                 }}
             />

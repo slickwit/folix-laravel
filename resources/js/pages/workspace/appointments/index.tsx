@@ -43,6 +43,10 @@ import {
 import { ClientAlertBanner } from '@/components/client-alert-banner';
 import { ClientCombobox } from '@/components/client-combobox';
 import {
+    ClientQuickViewSheet,
+    shouldInterceptClientPreviewClick,
+} from '@/components/workspace/client-quick-view-sheet';
+import {
     SendClientMessageDialog,
     type ClientMessageWarning,
 } from '@/components/send-client-message-dialog';
@@ -312,6 +316,9 @@ export default function AppointmentsIndex({
         BulkReminderItem[]
     >([]);
     const [bulkEmailSubmitting, setBulkEmailSubmitting] = useState(false);
+    const [quickViewClientId, setQuickViewClientId] = useState<string | null>(
+        null,
+    );
 
     const openBulkReminderDialog = () => {
         const nowMs = new Date().getTime();
@@ -1459,6 +1466,20 @@ export default function AppointmentsIndex({
                                                                             item.clientId,
                                                                         )}
                                                                         prefetch
+                                                                        onClick={(
+                                                                            event,
+                                                                        ) => {
+                                                                            if (
+                                                                                shouldInterceptClientPreviewClick(
+                                                                                    event,
+                                                                                    item.clientId,
+                                                                                )
+                                                                            ) {
+                                                                                setQuickViewClientId(
+                                                                                    item.clientId,
+                                                                                );
+                                                                            }
+                                                                        }}
                                                                         className="truncate font-medium text-foreground underline-offset-4 hover:underline"
                                                                     >
                                                                         {
@@ -2863,6 +2884,16 @@ export default function AppointmentsIndex({
                         );
                     })
                 }
+            />
+
+            <ClientQuickViewSheet
+                clientId={quickViewClientId}
+                open={quickViewClientId !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setQuickViewClientId(null);
+                    }
+                }}
             />
         </>
     );
