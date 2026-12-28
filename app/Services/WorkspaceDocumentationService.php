@@ -12,7 +12,7 @@ final class WorkspaceDocumentationService
 {
     public const DOCS_VERSION = 'v5.0.0';
 
-    public const LAST_UPDATED = 'December 27, 2026';
+    public const LAST_UPDATED = 'December 28, 2026';
 
     public function __construct(
         private readonly ModuleAccessService $modules,
@@ -29,6 +29,7 @@ final class WorkspaceDocumentationService
         $acceptsPayers = (bool) $organization->accepts_third_party_payers;
         $retailInventoryActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY);
         $counterCheckoutActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT);
+        $communicationLogActive = $this->modules->isActive($organization, ModuleAccessService::MODULE_COMMUNICATION_LOG);
         $client = $labels['client'];
         $clients = $labels['clients'];
         $clientLower = strtolower($client);
@@ -43,11 +44,11 @@ final class WorkspaceDocumentationService
         $orgLabel = $labels['organization'];
 
         $workflow = $this->workflowSteps($client, $clientLower, $record, $records, $recordLower, $receivables, $providerLower, $acceptsPayers, $counterCheckoutActive);
-        $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
-        $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $forOwner);
-        $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
-        $faqs = $this->faqs($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $forOwner);
-        $checklists = $this->checklists($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive);
+        $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive);
+        $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive, $forOwner);
+        $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive);
+        $faqs = $this->faqs($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive, $forOwner);
+        $checklists = $this->checklists($clientLower, $clientsLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive);
 
         return [
             'docs_version' => self::DOCS_VERSION,
@@ -57,6 +58,7 @@ final class WorkspaceDocumentationService
             'accepts_third_party_payers' => $acceptsPayers,
             'retail_inventory_active' => $retailInventoryActive,
             'counter_checkout_active' => $counterCheckoutActive,
+            'communication_log_active' => $communicationLogActive,
             'eopt_notice' => CounterCheckoutService::EOPT_NOTICE,
             'eopt_summary' => CounterCheckoutService::EOPT_SUB_NOTICE,
             'labels' => $labels,
@@ -188,6 +190,7 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
+        bool $communicationLogActive,
     ): array {
         $groups = [
             [
@@ -287,6 +290,19 @@ final class WorkspaceDocumentationService
             ];
         }
 
+        if ($communicationLogActive) {
+            $groups[] = [
+                'module' => 'Sent Mail & Messages',
+                'items' => [
+                    ['label' => 'Sent', 'variant' => 'success', 'meaning' => 'Outgoing email was handed off to the mail transport (or SMS/Copy outreach was recorded).', 'next_action' => 'Inspect the Desktop / Mobile preview or plain-text copy anytime.'],
+                    ['label' => 'Failed', 'variant' => 'danger', 'meaning' => 'Queued email failed to deliver (for example, a transport timeout or rejected address).', 'next_action' => 'Review the error details and resend or re-trigger from the originating screen once resolved.'],
+                    ['label' => 'Redacted', 'variant' => 'warning', 'meaning' => 'Contains a sensitive password or one-time link (such as a team invite); secret values are stripped before storage.', 'next_action' => 'Resend is locked for security. Trigger a fresh invite or reset link from the original workflow if needed.'],
+                    ['label' => 'SMS / Copy', 'variant' => 'info', 'meaning' => 'Client outreach launched via your device SMS app or copied for Messenger / Viber.', 'next_action' => 'Logged for history; email Resend is only available for email records.'],
+                    ['label' => 'Pruned', 'variant' => 'outline', 'meaning' => 'Message body was cleared after 90 days under retention policy while delivery metadata remains intact.', 'next_action' => 'Audit timestamps and recipients remain available; resending is disabled.'],
+                ],
+            ];
+        }
+
         return $groups;
     }
 
@@ -308,6 +324,7 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
+        bool $communicationLogActive,
         bool $forOwner,
     ): array {
         $pages = [
@@ -415,7 +432,7 @@ final class WorkspaceDocumentationService
                     'Upload optional private product photos (JPG, PNG, or WebP) displayed across Inventory cards, detail drawer, and Counter Checkout.',
                     'Stock quantities are strictly ledger-driven (Stock In, Adjustment, Damage / Shrinkage, Sale, and Void Restock) — stock can never be silently overwritten.',
                     'Plug-and-play USB HID barcode scanners work directly in search and stock lookup fields.',
-                    'Click any product row to open the Product History drawer, review every stock movement, and monitor Low Stock thresholds. Cost price and profit margins remain visible to Owners only.',
+                    'Click any product row to open the Product History drawer, review every stock movement, and monitor Low Stock thresholds. Cost price and profit margins remain Owner-only everywhere, including server-side masking on the Offline Desktop Terminal.',
                 ],
             ];
         }
@@ -510,11 +527,26 @@ final class WorkspaceDocumentationService
             'access' => 'Owner only',
             'summary' => 'Enable optional industry modules included with your workspace and manage entitled Pro Add-Ons.',
             'highlights' => [
-                'Optional Industry Modules (Included): toggle Dental FDI Charting & Clinical Fields and HMO & Third-Party Payer Receivables anytime with zero data loss.',
-                'Pro Add-Ons: activate entitled modules such as Retail Inventory & Stock Ledger, Counter Checkout & Order Slips, and Offline Desktop Terminal.',
+                'Optional Modules (Included): toggle Dental FDI Charting & Clinical Fields, HMO & Third-Party Payer Receivables, and Sent Mail & Messages anytime with zero data loss.',
+                'Pro Add-Ons: activate entitled modules such as Retail Inventory & Stock Ledger, Counter Checkout & Order Slips, and Offline Desktop Terminal. When active, Retail appears directly below Overview in the sidebar.',
                 'Module dependency: Counter Checkout requires Retail Inventory to be active. Turning off Retail Inventory automatically disables Counter Checkout while keeping all past slips and ledger history safe.',
             ],
         ];
+
+        if ($communicationLogActive) {
+            $pages[] = [
+                'name' => 'Sent Mail & Messages',
+                'path' => 'Administration → Sent Mail',
+                'access' => 'Owner: All workspace categories · Staff: Client-facing categories only',
+                'summary' => 'Searchable 3-pane read-only outbox for inspecting reminders, follow-ups, visit summaries, acknowledgment receipts, and delivery failures.',
+                'highlights' => [
+                    'Filter by All Sent, Failed (with live count badge), or category, and search by recipient, subject, or excerpt. Staff see Reminders, Follow-Ups, Billing & Receipts, and General only; Team & Onboarding emails remain Owner-only.',
+                    'Preview rendered HTML emails in a sandboxed light-mode frame with Desktop (600px) and Mobile (375px) toggles, or switch to Plain Text & Info to inspect full delivery metadata.',
+                    'Safely resend eligible non-sensitive emails with confirmation and full lineage tracking. Passwords and one-time links are automatically redacted before storage and blocked from resending.',
+                    'Email bodies are automatically pruned after 90 days to protect privacy while retaining timestamps, recipients, and status metadata for auditing.',
+                ],
+            ];
+        }
 
         $pages[] = [
             'name' => 'Client Messaging (Email, SMS & Messenger)',
@@ -634,6 +666,7 @@ final class WorkspaceDocumentationService
             'summary' => 'Consistent speed controls available across every paginated directory and ledger.',
             'highlights' => [
                 'Debounced search (300ms) updates tables automatically with active filter chips and Clear all.',
+                'Multi-field forms, CSV imports, and messaging composers open in responsive slide-over drawers so editing stays comfortable on both desktop and mobile phones.',
                 'Footer controls: Dense row switch (saved in your browser) and Rows per page (10, 25, 50, or 100).',
                 'Print menu: Print current page, selected rows (floating selection bar), or all filtered rows.',
                 'Press Ctrl + K (Windows/Linux) or Cmd + K (macOS) from any screen to search '.$clientsLower.', jump pages, or trigger quick actions.',
@@ -653,6 +686,7 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
+        bool $communicationLogActive,
     ): array {
         $rows = [
             ['capability' => 'Dashboard, Quick Search (Ctrl/Cmd+K), Notification Bell & Inbox', 'owner' => 'Full Access', 'staff' => 'Full Access'],
@@ -683,6 +717,11 @@ final class WorkspaceDocumentationService
             $rows[] = ['capability' => 'Counter Checkout (void completed Order Slips & restock)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
         }
 
+        if ($communicationLogActive) {
+            $rows[] = ['capability' => 'Sent Mail & Messages (reminders, follow-ups, billing & safe resend)', 'owner' => 'Full Access', 'staff' => 'Allowed'];
+            $rows[] = ['capability' => 'Sent Mail & Messages (team invites, onboarding & system emails)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
+        }
+
         $rows[] = ['capability' => 'Service Catalog (view active items)', 'owner' => 'Allowed', 'staff' => 'Allowed (Read-only)'];
         $rows[] = ['capability' => 'Service Catalog (create, edit, CSV import, archive/restore)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
         $rows[] = ['capability' => 'Financial Reports (view, print/PDF, CSV export)', 'owner' => 'Allowed', 'staff' => 'Owner Only'];
@@ -711,6 +750,7 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
+        bool $communicationLogActive,
         bool $forOwner,
     ): array {
         $faqs = [
@@ -822,6 +862,14 @@ final class WorkspaceDocumentationService
             ];
         }
 
+        if ($communicationLogActive) {
+            $faqs[] = [
+                'question' => 'Why is Resend disabled on some emails in Sent Mail?',
+                'answer' => 'Resend is intentionally disabled for three cases: sensitive emails containing passwords or one-time links (which are redacted before storage), non-email SMS or Messenger copy records, and messages whose bodies were pruned after 90 days. Trigger a fresh email from the originating workflow if needed.',
+                'audience' => 'both',
+            ];
+        }
+
         if ($acceptsPayers) {
             $faqs[] = [
                 'question' => 'How do we turn '.$receivables.' / third-party payers on or off?',
@@ -858,12 +906,13 @@ final class WorkspaceDocumentationService
         bool $acceptsPayers,
         bool $retailInventoryActive,
         bool $counterCheckoutActive,
+        bool $communicationLogActive,
     ): array {
         $tourCount = 7 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
 
         $owner = [
             'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), slogan visibility toggles, business address, and contact email.',
-            'Review Settings → Modules & Add-Ons to turn optional included modules (Dental FDI Charting, HMO & Third-Party Payers) or entitled Pro Add-Ons on or off as your business evolves.',
+            'Review Settings → Modules & Add-Ons to turn optional included modules (Dental FDI Charting, HMO & Third-Party Payers, Sent Mail & Messages) or entitled Pro Add-Ons on or off as your business evolves.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
             'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',
@@ -872,6 +921,7 @@ final class WorkspaceDocumentationService
             'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
                 .($acceptsPayers ? " in {$receivables}" : '')
                 .($retailInventoryActive ? ', review Low Stock alerts and inventory margins' : '')
+                .($communicationLogActive ? ', check Sent Mail for any Failed deliveries' : '')
                 .', print/save PDF, and spot-check the Activity Log.',
         ];
 

@@ -233,4 +233,38 @@ class HelpDocumentationTest extends TestCase
             ->get('/workspace/help/guidelines/owner.pdf')
             ->assertForbidden();
     }
+
+    public function test_documentation_includes_sent_mail_when_communication_log_module_is_active(): void
+    {
+        [$orgOff] = $this->createOrgWithOwnerAndStaff([
+            'name' => 'Standard Workspace',
+            'enabled_modules' => [],
+        ]);
+        [$orgOn, $owner, $staff] = $this->createOrgWithOwnerAndStaff([
+            'name' => 'Outbox Enabled Workspace',
+            'enabled_modules' => ['communication_log'],
+        ]);
+
+        $service = app(WorkspaceDocumentationService::class);
+        $docsOff = $service->buildForOrganization($orgOff, forOwner: true);
+        $docsOn = $service->buildForOrganization($orgOn, forOwner: true);
+
+        $this->assertFalse($docsOff['communication_log_active']);
+        $this->assertNotContains('Sent Mail & Messages', array_column($docsOff['pages'], 'name'));
+
+        $this->assertTrue($docsOn['communication_log_active']);
+        $this->assertContains('Sent Mail & Messages', array_column($docsOn['pages'], 'name'));
+        $this->assertContains('Sent Mail & Messages', array_column($docsOn['status_groups'], 'module'));
+        $this->assertContains('Why is Resend disabled on some emails in Sent Mail?', array_column($docsOn['faqs'], 'question'));
+
+        $encoded = (string) json_encode($docsOn, JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('Administration → Sent Mail', $encoded);
+        $this->assertStringContainsString('90 days', $encoded);
+        $this->assertStringContainsString('slide-over drawers', $encoded);
+        $this->assertStringNotContainsString('403', $encoded);
+        $this->assertStringNotContainsString('/workspace/', $encoded);
+
+        $this->actingAs($owner)->get('/workspace/help/guidelines/owner.pdf')->assertOk();
+        $this->actingAs($staff)->get('/workspace/help/guidelines/staff.pdf')->assertOk();
+    }
 }
