@@ -104,6 +104,14 @@ export function AppSidebar() {
                 },
             ],
         },
+        ...(organization && retailItems.length > 0
+            ? [
+                  {
+                      label: 'Retail',
+                      items: retailItems,
+                  },
+              ]
+            : []),
         ...(organization
             ? [
                   {
@@ -166,14 +174,6 @@ export function AppSidebar() {
                               icon: QrCode,
                           },
                       ],
-                  },
-              ]
-            : []),
-        ...(organization && retailItems.length > 0
-            ? [
-                  {
-                      label: 'Retail',
-                      items: retailItems,
                   },
               ]
             : []),
