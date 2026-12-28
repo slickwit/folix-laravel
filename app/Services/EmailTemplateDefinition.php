@@ -25,6 +25,8 @@ final readonly class EmailTemplateDefinition
         public string $defaultFooterMarkdown,
         public ?string $sampleActionUrl = null,
         public ?string $replyToPreview = null,
+        public bool $supportsOrgLogo = false,
+        public string $defaultLogoMode = 'folix',
     ) {}
 
     /**
@@ -38,8 +40,9 @@ final readonly class EmailTemplateDefinition
      *     hasCta: bool,
      *     allowedVariables: array<string, string>,
      *     sampleVariables: array<string, string>,
-     *     defaults: array{subject: string, greeting: string, body_markdown: string, cta_label: string, footer_markdown: string},
-     *     replyToPreview: string|null
+     *     defaults: array{subject: string, greeting: string, body_markdown: string, cta_label: string, footer_markdown: string, logo_mode: string},
+     *     replyToPreview: string|null,
+     *     supportsOrgLogo: bool
      * }
      */
     public function toArray(): array
@@ -60,8 +63,10 @@ final readonly class EmailTemplateDefinition
                 'body_markdown' => $this->defaultBodyMarkdown,
                 'cta_label' => $this->defaultCtaLabel ?? '',
                 'footer_markdown' => $this->defaultFooterMarkdown,
+                'logo_mode' => $this->defaultLogoMode,
             ],
             'replyToPreview' => $this->replyToPreview,
+            'supportsOrgLogo' => $this->supportsOrgLogo,
         ];
     }
 }

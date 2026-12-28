@@ -63,13 +63,20 @@ final class WorkspaceTestNotification extends WorkspaceNotification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return app(EmailTemplateService::class)->buildMailMessage(
+        $templates = app(EmailTemplateService::class);
+        $orgLogoUrl = $templates->resolve('system.workspace_test_notification')['logo_mode'] === EmailTemplateService::LOGO_MODE_ORGANIZATION
+            ? $templates->organizationEmailLogoUrlById($this->organizationId)
+            : null;
+
+        return $templates->buildMailMessage(
             key: 'system.workspace_test_notification',
             variables: [
                 'organization_name' => $this->organizationName,
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
             actionUrl: route('settings.notifications.edit'),
+            organizationLogoUrl: $orgLogoUrl,
+            organizationName: $this->organizationName,
         );
     }
 }

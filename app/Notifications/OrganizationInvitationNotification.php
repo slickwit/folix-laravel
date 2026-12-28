@@ -45,7 +45,12 @@ class OrganizationInvitationNotification extends Notification implements ShouldQ
         $inviterName = $this->inviter !== null ? $this->inviter->name : 'An administrator';
         $expiresAt = $this->invitation->expires_at->timezone($this->organization->timezone)->format('M j, Y g:i A');
 
-        return app(EmailTemplateService::class)->buildMailMessage(
+        $templates = app(EmailTemplateService::class);
+        $orgLogoUrl = $templates->resolve('team.organization_invitation')['logo_mode'] === EmailTemplateService::LOGO_MODE_ORGANIZATION
+            ? $templates->organizationEmailLogoUrl($this->organization)
+            : null;
+
+        return $templates->buildMailMessage(
             key: 'team.organization_invitation',
             variables: [
                 'organization_name' => $this->organization->name,
@@ -55,6 +60,8 @@ class OrganizationInvitationNotification extends Notification implements ShouldQ
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
             actionUrl: $inviteUrl,
+            organizationLogoUrl: $orgLogoUrl,
+            organizationName: $this->organization->name,
         );
     }
 }

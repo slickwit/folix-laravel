@@ -87,7 +87,12 @@ final class MonthlyReportReadyNotification extends WorkspaceNotification
             'date_to' => $this->dateTo,
         ]);
 
-        return app(EmailTemplateService::class)->buildMailMessage(
+        $templates = app(EmailTemplateService::class);
+        $orgLogoUrl = $templates->resolve('alerts.monthly_report_ready')['logo_mode'] === EmailTemplateService::LOGO_MODE_ORGANIZATION
+            ? $templates->organizationEmailLogoUrlById($this->organizationId)
+            : null;
+
+        return $templates->buildMailMessage(
             key: 'alerts.monthly_report_ready',
             variables: [
                 'organization_name' => $this->organizationName,
@@ -100,6 +105,8 @@ final class MonthlyReportReadyNotification extends WorkspaceNotification
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
             actionUrl: $url,
+            organizationLogoUrl: $orgLogoUrl,
+            organizationName: $this->organizationName,
         );
     }
 }

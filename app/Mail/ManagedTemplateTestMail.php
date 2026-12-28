@@ -31,6 +31,9 @@ class ManagedTemplateTestMail extends Mailable implements ShouldQueue, ShouldQue
         public ?string $actionUrl = null,
         public ?string $replyToAddress = null,
         public ?string $replyToName = null,
+        public ?string $headerLogoUrl = null,
+        public ?string $headerLogoAlt = null,
+        public ?string $headerBrandName = null,
     ) {}
 
     public function envelope(): Envelope
@@ -66,6 +69,9 @@ class ManagedTemplateTestMail extends Mailable implements ShouldQueue, ShouldQue
                 'ctaLabel' => $this->ctaLabel,
                 'footerMarkdown' => $this->footerMarkdown,
                 'actionUrl' => $this->actionUrl,
+                'headerLogoUrl' => $this->headerLogoUrl,
+                'headerLogoAlt' => $this->headerLogoAlt,
+                'headerBrandName' => $this->headerBrandName,
             ],
         );
     }

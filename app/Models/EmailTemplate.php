@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $body_markdown
  * @property string|null $cta_label
  * @property string|null $footer_markdown
+ * @property string $logo_mode
  * @property bool $is_enabled
  * @property int|null $updated_by_user_id
  * @property CarbonImmutable|null $created_at
@@ -32,6 +33,7 @@ class EmailTemplate extends Model
         'body_markdown',
         'cta_label',
         'footer_markdown',
+        'logo_mode',
         'is_enabled',
         'updated_by_user_id',
     ];

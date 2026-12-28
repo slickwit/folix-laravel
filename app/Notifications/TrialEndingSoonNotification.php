@@ -77,7 +77,12 @@ final class TrialEndingSoonNotification extends WorkspaceNotification
     {
         $dayWord = $this->daysRemaining === 1 ? 'day' : 'days';
 
-        return app(EmailTemplateService::class)->buildMailMessage(
+        $templates = app(EmailTemplateService::class);
+        $orgLogoUrl = $templates->resolve('alerts.trial_ending_soon')['logo_mode'] === EmailTemplateService::LOGO_MODE_ORGANIZATION
+            ? $templates->organizationEmailLogoUrlById($this->organizationId)
+            : null;
+
+        return $templates->buildMailMessage(
             key: 'alerts.trial_ending_soon',
             variables: [
                 'organization_name' => $this->organizationName,
@@ -87,6 +92,8 @@ final class TrialEndingSoonNotification extends WorkspaceNotification
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
             actionUrl: route('organization.edit'),
+            organizationLogoUrl: $orgLogoUrl,
+            organizationName: $this->organizationName,
         );
     }
 }

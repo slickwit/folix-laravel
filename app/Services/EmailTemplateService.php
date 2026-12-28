@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\EmailTemplate;
+use App\Models\Organization;
 use App\Models\User;
 use App\Support\AuditLog;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,7 +15,31 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class EmailTemplateService
 {
+    public const LOGO_MODE_FOLIX = 'folix';
+
+    public const LOGO_MODE_FOLIX_ICON = 'folix_icon';
+
+    public const LOGO_MODE_ORGANIZATION = 'organization';
+
+    public const LOGO_MODE_NONE = 'none';
+
+    /**
+     * @var list<string>
+     */
+    public const LOGO_MODES = [
+        self::LOGO_MODE_FOLIX,
+        self::LOGO_MODE_FOLIX_ICON,
+        self::LOGO_MODE_ORGANIZATION,
+        self::LOGO_MODE_NONE,
+    ];
+
     private const CACHE_TTL_SECONDS = 600;
+
+    private ?string $folixWordmarkDataUri = null;
+
+    private ?string $folixIconDataUri = null;
+
+    private ?string $previewFontFaceStyle = null;
 
     /**
      * @var array<string, EmailTemplateDefinition>|null
@@ -164,6 +189,7 @@ final class EmailTemplateService
                 defaultCtaLabel: 'Sign In & Set Up Workspace',
                 defaultFooterMarkdown: "If you were not expecting this email, you can safely ignore it.\n\nThanks,\n{{ app_name }}",
                 sampleActionUrl: "{$appUrl}/login",
+                supportsOrgLogo: true,
             ),
             new EmailTemplateDefinition(
                 key: 'team.organization_invitation',
@@ -193,6 +219,7 @@ final class EmailTemplateService
                 defaultCtaLabel: 'Accept Invitation',
                 defaultFooterMarkdown: 'This single-use link expires on {{ expires_at }}.',
                 sampleActionUrl: "{$appUrl}/invites/sample-invite-token",
+                supportsOrgLogo: true,
             ),
             new EmailTemplateDefinition(
                 key: 'auth.reset_password',
@@ -275,6 +302,7 @@ final class EmailTemplateService
                 defaultFooterMarkdown: 'Reach out to your {{ app_name }} administrator whenever you are ready to activate your plan.',
                 sampleActionUrl: "{$appUrl}/settings/organization",
                 replyToPreview: $replyTo !== '' ? $replyTo : null,
+                supportsOrgLogo: true,
             ),
             new EmailTemplateDefinition(
                 key: 'alerts.monthly_report_ready',
@@ -310,6 +338,7 @@ final class EmailTemplateService
                 defaultCtaLabel: 'Open Monthly Report',
                 defaultFooterMarkdown: 'You can adjust your alert preferences anytime in Settings → Notifications.',
                 sampleActionUrl: "{$appUrl}/workspace/reports",
+                supportsOrgLogo: true,
             ),
             new EmailTemplateDefinition(
                 key: 'alerts.aged_pending_receivables',
@@ -341,6 +370,7 @@ final class EmailTemplateService
                 defaultCtaLabel: 'Review {{ receivables_label }}',
                 defaultFooterMarkdown: 'You can manage email alerts anytime in Settings → Notifications.',
                 sampleActionUrl: "{$appUrl}/workspace/receivables",
+                supportsOrgLogo: true,
             ),
             new EmailTemplateDefinition(
                 key: 'system.workspace_test_notification',
@@ -364,6 +394,7 @@ final class EmailTemplateService
                 defaultCtaLabel: 'Notification Preferences',
                 defaultFooterMarkdown: "You can adjust which alerts you receive at any time in Settings → Notifications.\n\nVisit {$marketingUrl} for product updates.",
                 sampleActionUrl: "{$appUrl}/settings/notifications",
+                supportsOrgLogo: true,
             ),
         ];
 
@@ -426,6 +457,7 @@ final class EmailTemplateService
      *     body_markdown: string,
      *     cta_label: string,
      *     footer_markdown: string,
+     *     logo_mode: string,
      *     is_enabled: bool,
      *     is_customized: bool,
      *     updated_at: string|null,
@@ -445,12 +477,15 @@ final class EmailTemplateService
                 'body_markdown' => $definition->defaultBodyMarkdown,
                 'cta_label' => $definition->defaultCtaLabel ?? '',
                 'footer_markdown' => $definition->defaultFooterMarkdown,
+                'logo_mode' => $definition->defaultLogoMode,
                 'is_enabled' => true,
                 'is_customized' => false,
                 'updated_at' => null,
                 'updated_by' => null,
             ];
         }
+
+        $logoMode = $this->normalizeLogoMode($overrideData['logo_mode'], $definition);
 
         return [
             'definition' => $definition,
@@ -459,6 +494,7 @@ final class EmailTemplateService
             'body_markdown' => $overrideData['body_markdown'],
             'cta_label' => $definition->hasCta ? $overrideData['cta_label'] : '',
             'footer_markdown' => $overrideData['footer_markdown'],
+            'logo_mode' => $logoMode,
             'is_enabled' => $definition->isRequired ? true : $overrideData['is_enabled'],
             'is_customized' => true,
             'updated_at' => $overrideData['updated_at'],
@@ -527,6 +563,231 @@ final class EmailTemplateService
     }
 
     /**
+     * Preserve intentional single line breaks (e.g., "Warmly,\nKenneth\nFolix")
+     * using CommonMark hard-break trailing spaces outside block structures.
+     */
+    public function preserveLineBreaks(string $markdown): string
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $markdown);
+        $lines = explode("\n", $normalized);
+        $count = count($lines);
+
+        for ($i = 0; $i < $count - 1; $i++) {
+            $current = $lines[$i];
+            $next = $lines[$i + 1];
+
+            if (trim($current) === '' || trim($next) === '') {
+                continue;
+            }
+
+            if ($this->isMarkdownBlockLine($current) || $this->isMarkdownBlockLine($next)) {
+                continue;
+            }
+
+            if (! str_ends_with($current, '  ')) {
+                $lines[$i] = rtrim($current).'  ';
+            }
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function isMarkdownBlockLine(string $line): bool
+    {
+        $trimmed = ltrim($line);
+
+        return preg_match('/^(#{1,6}\s|[-*+]\s|\d+\.\s|>\s?|```|---|[*]{3,}|_{3,})/', $trimmed) === 1;
+    }
+
+    /**
+     * Return a raster (non-SVG) header logo URL suitable for email clients.
+     */
+    public function organizationEmailLogoUrl(?Organization $organization): ?string
+    {
+        if (! $organization instanceof Organization) {
+            return null;
+        }
+
+        $organization->loadMissing('media');
+        $media = $organization->getFirstMedia(Organization::MEDIA_COLLECTION_LOGO);
+
+        if ($media === null || in_array($media->mime_type, Organization::SVG_MIMES, true)) {
+            return null;
+        }
+
+        return $organization->logoHeaderUrl();
+    }
+
+    public function organizationEmailLogoUrlById(?string $organizationId): ?string
+    {
+        if ($organizationId === null || trim($organizationId) === '') {
+            return null;
+        }
+
+        $organization = Organization::query()->with('media')->find($organizationId);
+
+        return $this->organizationEmailLogoUrl($organization);
+    }
+
+    /**
+     * @return array{headerLogoUrl: string|null, headerLogoAlt: string, headerBrandName: string}
+     */
+    public function resolveHeaderBranding(
+        EmailTemplateDefinition $definition,
+        string $logoMode,
+        ?string $organizationLogoUrl = null,
+        ?string $organizationName = null,
+        bool $inlineFolixLogoForPreview = false,
+    ): array {
+        $appName = (string) config('app.name', 'Folix');
+        $normalizedMode = $this->normalizeLogoMode($logoMode, $definition);
+
+        if ($normalizedMode === self::LOGO_MODE_NONE) {
+            $brandName = $definition->supportsOrgLogo && is_string($organizationName) && trim($organizationName) !== ''
+                ? trim($organizationName)
+                : $appName;
+
+            return [
+                'headerLogoUrl' => null,
+                'headerLogoAlt' => $brandName,
+                'headerBrandName' => $brandName,
+            ];
+        }
+
+        if ($normalizedMode === self::LOGO_MODE_FOLIX_ICON) {
+            $iconUrl = $inlineFolixLogoForPreview
+                ? $this->folixIconPreviewDataUri()
+                : asset('brand/folix-icon.png');
+
+            return [
+                'headerLogoUrl' => $iconUrl,
+                'headerLogoAlt' => $appName,
+                'headerBrandName' => $appName,
+            ];
+        }
+
+        if ($normalizedMode === self::LOGO_MODE_ORGANIZATION && $definition->supportsOrgLogo) {
+            if (is_string($organizationLogoUrl) && trim($organizationLogoUrl) !== '') {
+                $alt = is_string($organizationName) && trim($organizationName) !== ''
+                    ? trim($organizationName)
+                    : $appName;
+
+                return [
+                    'headerLogoUrl' => trim($organizationLogoUrl),
+                    'headerLogoAlt' => $alt,
+                    'headerBrandName' => $alt,
+                ];
+            }
+        }
+
+        $folixUrl = $inlineFolixLogoForPreview
+            ? $this->folixWordmarkPreviewDataUri()
+            : asset('brand/folix-wordmark.png');
+
+        return [
+            'headerLogoUrl' => $folixUrl,
+            'headerLogoAlt' => $appName,
+            'headerBrandName' => $appName,
+        ];
+    }
+
+    private function normalizeLogoMode(?string $logoMode, EmailTemplateDefinition $definition): string
+    {
+        if (! is_string($logoMode) || ! in_array($logoMode, self::LOGO_MODES, true)) {
+            return $definition->defaultLogoMode;
+        }
+
+        if ($logoMode === self::LOGO_MODE_ORGANIZATION && ! $definition->supportsOrgLogo) {
+            return self::LOGO_MODE_FOLIX;
+        }
+
+        return $logoMode;
+    }
+
+    private function folixWordmarkPreviewDataUri(): string
+    {
+        if ($this->folixWordmarkDataUri !== null) {
+            return $this->folixWordmarkDataUri;
+        }
+
+        $path = public_path('brand/folix-wordmark.png');
+        if (! is_file($path)) {
+            return asset('brand/folix-wordmark.png');
+        }
+
+        $bytes = file_get_contents($path);
+        if (! is_string($bytes) || $bytes === '') {
+            return asset('brand/folix-wordmark.png');
+        }
+
+        $this->folixWordmarkDataUri = 'data:image/png;base64,'.base64_encode($bytes);
+
+        return $this->folixWordmarkDataUri;
+    }
+
+    private function folixIconPreviewDataUri(): string
+    {
+        if ($this->folixIconDataUri !== null) {
+            return $this->folixIconDataUri;
+        }
+
+        $path = public_path('brand/folix-icon.png');
+        if (! is_file($path)) {
+            return asset('brand/folix-icon.png');
+        }
+
+        $bytes = file_get_contents($path);
+        if (! is_string($bytes) || $bytes === '') {
+            return asset('brand/folix-icon.png');
+        }
+
+        $this->folixIconDataUri = 'data:image/png;base64,'.base64_encode($bytes);
+
+        return $this->folixIconDataUri;
+    }
+
+    private function previewFontFaceStyleTag(): string
+    {
+        if ($this->previewFontFaceStyle !== null) {
+            return $this->previewFontFaceStyle;
+        }
+
+        $rules = [];
+        foreach ([400, 500, 600] as $weight) {
+            $path = public_path("brand/fonts/instrument-sans-{$weight}.woff2");
+            if (! is_file($path)) {
+                continue;
+            }
+            $bytes = file_get_contents($path);
+            if (! is_string($bytes) || $bytes === '') {
+                continue;
+            }
+            $dataUri = 'data:font/woff2;base64,'.base64_encode($bytes);
+            $rules[] = "@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:{$weight};font-display:swap;src:url('{$dataUri}') format('woff2');}";
+        }
+
+        $this->previewFontFaceStyle = $rules !== []
+            ? '<style id="folix-email-fonts">'.implode('', $rules).'</style>'
+            : '';
+
+        return $this->previewFontFaceStyle;
+    }
+
+    private function sampleBusinessLogoDataUri(string $businessName): string
+    {
+        $label = htmlspecialchars($businessName !== '' ? $businessName : 'Sample Business', ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $svg = <<<SVG
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="44" viewBox="0 0 220 44">
+  <rect x="2" y="4" width="36" height="36" rx="10" fill="#00a76f"/>
+  <path d="M13 22l5 5 10-10" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48" y="28" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="700" fill="#18181b">{$label}</text>
+</svg>
+SVG;
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    /**
      * Replace only whitelisted {{ variable }} tokens with caller-provided strings.
      *
      * @param  array<string, string|int|float|null>  $variables
@@ -555,15 +816,16 @@ final class EmailTemplateService
 
     /**
      * @param  array<string, string|int|float|null>  $variables
-     * @param  array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null}|null  $overrideDraft
+     * @param  array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null}|null  $overrideDraft
      * @return array{
      *     subject: string,
      *     greeting: string,
      *     body_markdown: string,
      *     cta_label: string,
      *     footer_markdown: string,
+     *     logo_mode: string,
      *     action_url: string|null,
-     *     view_data: array{greeting: string, bodyMarkdown: string, ctaLabel: string, footerMarkdown: string, actionUrl: string|null}
+     *     view_data: array{greeting: string, bodyMarkdown: string, ctaLabel: string, footerMarkdown: string, actionUrl: string|null, headerLogoUrl: string|null, headerLogoAlt: string, headerBrandName: string}
      * }
      */
     public function render(
@@ -571,6 +833,9 @@ final class EmailTemplateService
         array $variables,
         ?string $actionUrl = null,
         ?array $overrideDraft = null,
+        ?string $organizationLogoUrl = null,
+        ?string $organizationName = null,
+        bool $inlineFolixLogoForPreview = false,
     ): array {
         $resolved = $this->resolve($key);
         $definition = $resolved['definition'];
@@ -591,15 +856,26 @@ final class EmailTemplateService
         $rawFooter = $overrideDraft !== null && array_key_exists('footer_markdown', $overrideDraft)
             ? (string) ($overrideDraft['footer_markdown'] ?? '')
             : $resolved['footer_markdown'];
+        $rawLogoMode = $overrideDraft !== null && array_key_exists('logo_mode', $overrideDraft)
+            ? $overrideDraft['logo_mode']
+            : $resolved['logo_mode'];
 
+        $logoMode = $this->normalizeLogoMode($rawLogoMode, $definition);
         $subject = trim(preg_replace('/\s+/', ' ', $this->interpolate($rawSubject, $variables, $allowedKeys)) ?? '');
         $greeting = trim($this->interpolate($rawGreeting, $variables, $allowedKeys));
-        $bodyMarkdown = $this->sanitizeMarkdown(trim($this->interpolate($rawBody, $variables, $allowedKeys)));
+        $bodyMarkdown = $this->preserveLineBreaks($this->sanitizeMarkdown(trim($this->interpolate($rawBody, $variables, $allowedKeys))));
         $ctaLabel = $definition->hasCta
             ? trim($this->interpolate($rawCtaLabel, $variables, $allowedKeys))
             : '';
-        $footerMarkdown = $this->sanitizeMarkdown(trim($this->interpolate($rawFooter, $variables, $allowedKeys)));
+        $footerMarkdown = $this->preserveLineBreaks($this->sanitizeMarkdown(trim($this->interpolate($rawFooter, $variables, $allowedKeys))));
         $resolvedActionUrl = $definition->hasCta ? $actionUrl : null;
+        $branding = $this->resolveHeaderBranding(
+            definition: $definition,
+            logoMode: $logoMode,
+            organizationLogoUrl: $organizationLogoUrl,
+            organizationName: $organizationName,
+            inlineFolixLogoForPreview: $inlineFolixLogoForPreview,
+        );
 
         return [
             'subject' => $subject !== '' ? $subject : $definition->defaultSubject,
@@ -607,6 +883,7 @@ final class EmailTemplateService
             'body_markdown' => $bodyMarkdown,
             'cta_label' => $ctaLabel,
             'footer_markdown' => $footerMarkdown,
+            'logo_mode' => $logoMode,
             'action_url' => $resolvedActionUrl,
             'view_data' => [
                 'greeting' => $greeting,
@@ -614,16 +891,22 @@ final class EmailTemplateService
                 'ctaLabel' => $ctaLabel,
                 'footerMarkdown' => $footerMarkdown,
                 'actionUrl' => $resolvedActionUrl,
+                'headerLogoUrl' => $branding['headerLogoUrl'],
+                'headerLogoAlt' => $branding['headerLogoAlt'],
+                'headerBrandName' => $branding['headerBrandName'],
             ],
         ];
     }
 
     /**
-     * @param  array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null}|null  $overrideDraft
-     * @return array{subject: string, html: string, unknown_variables: list<string>}
+     * @param  array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null}|null  $overrideDraft
+     * @return array{subject: string, html: string, unknown_variables: list<string>, logo_mode: string, logo_fallback_active: bool}
      */
-    public function renderHtmlPreview(string $key, ?array $overrideDraft = null): array
-    {
+    public function renderHtmlPreview(
+        string $key,
+        ?array $overrideDraft = null,
+        bool $simulateBusinessLogo = true,
+    ): array {
         $definition = $this->requireDefinition($key);
         $resolved = $this->resolve($key);
 
@@ -643,35 +926,73 @@ final class EmailTemplateService
             'footer_markdown' => $overrideDraft !== null && array_key_exists('footer_markdown', $overrideDraft)
                 ? (string) ($overrideDraft['footer_markdown'] ?? '')
                 : $resolved['footer_markdown'],
+            'logo_mode' => $overrideDraft !== null && array_key_exists('logo_mode', $overrideDraft)
+                ? $overrideDraft['logo_mode']
+                : $resolved['logo_mode'],
         ];
+
+        $logoMode = $this->normalizeLogoMode($fieldsToInspect['logo_mode'], $definition);
+        $sampleOrgName = $definition->sampleVariables['organization_name']
+            ?? $definition->sampleVariables['business_name']
+            ?? (string) config('app.name', 'Folix');
+        $simulatedLogoUrl = ($logoMode === self::LOGO_MODE_ORGANIZATION && $definition->supportsOrgLogo && $simulateBusinessLogo)
+            ? $this->sampleBusinessLogoDataUri($sampleOrgName)
+            : null;
 
         $rendered = $this->render(
             key: $key,
             variables: $definition->sampleVariables,
             actionUrl: $definition->sampleActionUrl,
             overrideDraft: $fieldsToInspect,
+            organizationLogoUrl: $simulatedLogoUrl,
+            organizationName: $sampleOrgName,
+            inlineFolixLogoForPreview: true,
         );
 
         $html = app(Markdown::class)
             ->render('emails.managed-markdown', $rendered['view_data'])
             ->toHtml();
 
+        // Swap self-hosted font URLs for base64 data URIs inside the sandboxed preview iframe only.
+        $previewFonts = $this->previewFontFaceStyleTag();
+        if ($previewFonts !== '') {
+            $replaced = preg_replace('/<style\s+id="folix-email-fonts">.*?<\/style>/s', $previewFonts, $html);
+            if (is_string($replaced)) {
+                $html = $replaced;
+            }
+        }
+
+        // Inject sleek scrollbar styling strictly in the live preview iframe (never in sent emails).
+        $scrollbarStyle = '<style>html,body{scrollbar-width:thin;scrollbar-color:rgba(100,116,139,0.45) transparent;}::-webkit-scrollbar{width:6px;height:6px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background-color:rgba(100,116,139,0.45);border-radius:9999px;}::-webkit-scrollbar-thumb:hover{background-color:rgba(71,85,105,0.65);}</style>';
+        $html = str_contains($html, '</head>')
+            ? str_replace('</head>', $scrollbarStyle.'</head>', $html)
+            : $scrollbarStyle.$html;
+
         return [
             'subject' => $rendered['subject'],
             'html' => $html,
             'unknown_variables' => $this->detectUnknownVariables($key, $fieldsToInspect),
+            'logo_mode' => $rendered['logo_mode'],
+            'logo_fallback_active' => $logoMode === self::LOGO_MODE_ORGANIZATION && $definition->supportsOrgLogo && ! $simulateBusinessLogo,
         ];
     }
 
     /**
      * @param  array<string, string|int|float|null>  $variables
      */
-    public function buildMailMessage(string $key, array $variables, ?string $actionUrl = null): MailMessage
-    {
+    public function buildMailMessage(
+        string $key,
+        array $variables,
+        ?string $actionUrl = null,
+        ?string $organizationLogoUrl = null,
+        ?string $organizationName = null,
+    ): MailMessage {
         $rendered = $this->render(
             key: $key,
             variables: $variables,
             actionUrl: $actionUrl,
+            organizationLogoUrl: $organizationLogoUrl,
+            organizationName: $organizationName,
         );
 
         return (new MailMessage)
@@ -680,7 +1001,7 @@ final class EmailTemplateService
     }
 
     /**
-     * @param  array{subject: string, greeting?: string|null, body_markdown: string, cta_label?: string|null, footer_markdown?: string|null, is_enabled: bool}  $data
+     * @param  array{subject: string, greeting?: string|null, body_markdown: string, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null, is_enabled: bool}  $data
      */
     public function save(string $key, array $data, User $actor): EmailTemplate
     {
@@ -695,6 +1016,7 @@ final class EmailTemplateService
         $footerMarkdown = isset($data['footer_markdown']) && trim($data['footer_markdown']) !== ''
             ? trim($data['footer_markdown'])
             : null;
+        $logoMode = $this->normalizeLogoMode($data['logo_mode'] ?? null, $definition);
         $isEnabled = $definition->isRequired ? true : (bool) $data['is_enabled'];
 
         $template = EmailTemplate::query()->updateOrCreate(
@@ -705,6 +1027,7 @@ final class EmailTemplateService
                 'body_markdown' => trim($data['body_markdown']),
                 'cta_label' => $ctaLabel,
                 'footer_markdown' => $footerMarkdown,
+                'logo_mode' => $logoMode,
                 'is_enabled' => $isEnabled,
                 'updated_by_user_id' => $actor->id,
             ],
@@ -719,6 +1042,7 @@ final class EmailTemplateService
             $template,
             [
                 'template_key' => $key,
+                'logo_mode' => $logoMode,
                 'is_enabled' => $isEnabled,
             ],
             causer: $actor,
@@ -765,6 +1089,7 @@ final class EmailTemplateService
      *     body_markdown: string,
      *     cta_label: string,
      *     footer_markdown: string,
+     *     logo_mode: string,
      *     is_enabled: bool,
      *     updated_at: string|null,
      *     updated_by: array{id: int, name: string, email: string}|null
@@ -772,7 +1097,7 @@ final class EmailTemplateService
      */
     private function cachedOverride(string $key): ?array
     {
-        /** @var array{subject: string, greeting: string, body_markdown: string, cta_label: string, footer_markdown: string, is_enabled: bool, updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}|null $cached */
+        /** @var array{subject: string, greeting: string, body_markdown: string, cta_label: string, footer_markdown: string, logo_mode: string, is_enabled: bool, updated_at: string|null, updated_by: array{id: int, name: string, email: string}|null}|null $cached */
         $cached = Cache::remember(
             $this->cacheKey($key),
             self::CACHE_TTL_SECONDS,
@@ -798,6 +1123,9 @@ final class EmailTemplateService
                     'body_markdown' => $record->body_markdown,
                     'cta_label' => $record->cta_label ?? '',
                     'footer_markdown' => $record->footer_markdown ?? '',
+                    'logo_mode' => $record->logo_mode !== ''
+                        ? $record->logo_mode
+                        : self::LOGO_MODE_FOLIX,
                     'is_enabled' => (bool) $record->is_enabled,
                     'updated_at' => $record->updated_at?->toIso8601String(),
                     'updated_by' => $updatedBy instanceof User ? [
@@ -829,6 +1157,9 @@ final class EmailTemplateService
         $base['footer_markdown'] = $override instanceof EmailTemplate
             ? ($override->footer_markdown ?? '')
             : $definition->defaultFooterMarkdown;
+        $base['logo_mode'] = $override instanceof EmailTemplate
+            ? $this->normalizeLogoMode($override->logo_mode, $definition)
+            : $definition->defaultLogoMode;
         $base['is_enabled'] = $definition->isRequired
             ? true
             : ($override instanceof EmailTemplate ? (bool) $override->is_enabled : true);

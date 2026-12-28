@@ -78,7 +78,12 @@ final class AgedPendingReceivablesNotification extends WorkspaceNotification
     {
         $claimWord = $this->claimCount === 1 ? 'claim' : 'claims';
 
-        return app(EmailTemplateService::class)->buildMailMessage(
+        $templates = app(EmailTemplateService::class);
+        $orgLogoUrl = $templates->resolve('alerts.aged_pending_receivables')['logo_mode'] === EmailTemplateService::LOGO_MODE_ORGANIZATION
+            ? $templates->organizationEmailLogoUrlById($this->organizationId)
+            : null;
+
+        return $templates->buildMailMessage(
             key: 'alerts.aged_pending_receivables',
             variables: [
                 'organization_name' => $this->organizationName,
@@ -89,6 +94,8 @@ final class AgedPendingReceivablesNotification extends WorkspaceNotification
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
             actionUrl: route('workspace.receivables.index'),
+            organizationLogoUrl: $orgLogoUrl,
+            organizationName: $this->organizationName,
         );
     }
 }

@@ -1,4 +1,4 @@
-<x-mail::message>
+<x-mail::message :headerLogoUrl="$headerLogoUrl ?? null" :headerLogoAlt="$headerLogoAlt ?? config('app.name')" :headerBrandName="$headerBrandName ?? config('app.name')">
 @if ($greeting !== '')
 # {{ $greeting }}
 
