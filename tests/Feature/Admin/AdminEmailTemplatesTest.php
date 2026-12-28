@@ -296,4 +296,121 @@ class AdminEmailTemplatesTest extends TestCase
                 && str_contains($rendered, 'Activate Workspace');
         });
     }
+
+    public function test_footer_single_line_breaks_render_as_br_in_preview_and_sent_mail(): void
+    {
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true], 200),
+        ]);
+        Mail::fake();
+
+        $admin = $this->createSuperAdmin();
+
+        $previewResponse = $this->actingAs($admin)
+            ->postJson('/admin/email-templates/trial.activation/preview', [
+                'subject' => 'Activate your Folix workspace — {{ business_name }}',
+                'greeting' => 'Hi {{ name }},',
+                'body_markdown' => 'Line one\nLine two',
+                'cta_label' => 'Activate Workspace',
+                'footer_markdown' => "Warmly,\nKenneth\nFolix",
+                'logo_mode' => 'folix',
+            ])
+            ->assertOk();
+
+        $previewHtml = (string) $previewResponse->json('html');
+        $this->assertMatchesRegularExpression('/Warmly,<br\s*\/?>\s*Kenneth<br\s*\/?>\s*Folix/', $previewHtml);
+        $this->assertStringContainsString('data:image/png;base64,', $previewHtml);
+
+        $this->postJson('/api/v1/public/trial-requests', [
+            'name' => 'Linebreak User',
+            'email' => 'lines@example.com',
+            'business_name' => 'Linebreak Studio',
+            'turnstile_token' => 'valid-token',
+        ])->assertCreated();
+
+        Mail::assertQueued(TrialActivationMail::class, function (TrialActivationMail $mail): bool {
+            $rendered = $mail->render();
+
+            return preg_match('/Warmly,<br\s*\/?>\s*Kenneth<br\s*\/?>\s*Folix/', $rendered) === 1
+                && str_contains($rendered, 'brand/folix-wordmark.png');
+        });
+    }
+
+    public function test_header_logo_modes_and_conditional_business_logo_fallback(): void
+    {
+        $admin = $this->createSuperAdmin();
+
+        // Platform-level triggers reject organization logo mode.
+        $this->actingAs($admin)
+            ->from('/admin/email-templates')
+            ->put('/admin/email-templates/trial.activation', [
+                'subject' => 'Activate your Folix workspace — {{ business_name }}',
+                'greeting' => 'Hi {{ name }},',
+                'body_markdown' => 'Body copy',
+                'cta_label' => 'Activate Workspace',
+                'footer_markdown' => '',
+                'logo_mode' => 'organization',
+                'is_enabled' => true,
+            ])
+            ->assertSessionHasErrors(['logo_mode']);
+
+        // Text-only mode omits header <img>.
+        $nonePreview = $this->actingAs($admin)
+            ->postJson('/admin/email-templates/trial.activation/preview', [
+                'logo_mode' => 'none',
+            ])
+            ->assertOk();
+        $this->assertStringNotContainsString('<img', (string) $nonePreview->json('html'));
+
+        // Folix Icon Only mode renders the standalone mark and uses self-hosted Instrument Sans with no external font <link>.
+        $iconPreview = $this->actingAs($admin)
+            ->postJson('/admin/email-templates/trial.activation/preview', [
+                'logo_mode' => 'folix_icon',
+            ])
+            ->assertOk()
+            ->assertJsonPath('logo_mode', 'folix_icon');
+        $iconHtml = (string) $iconPreview->json('html');
+        $this->assertStringContainsString('data:image/png;base64,', $iconHtml);
+        $this->assertStringContainsString('Instrument Sans', $iconHtml);
+        $this->assertStringNotContainsString('<link', strtolower($iconHtml));
+        $this->assertStringNotContainsString('fonts.googleapis.com', strtolower($iconHtml));
+
+        $service = app(EmailTemplateService::class);
+        $platformDef = $service->requireDefinition('trial.activation');
+        $iconBranding = $service->resolveHeaderBranding($platformDef, 'folix_icon');
+        $this->assertStringContainsString('brand/folix-icon.png', (string) $iconBranding['headerLogoUrl']);
+
+        // Org-scoped trigger supports business logo preview with and without fallback.
+        $withLogo = $this->actingAs($admin)
+            ->postJson('/admin/email-templates/team.organization_invitation/preview', [
+                'logo_mode' => 'organization',
+                'simulate_business_logo' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('logo_fallback_active', false);
+        $this->assertStringContainsString('data:image/svg+xml;base64,', (string) $withLogo->json('html'));
+
+        $fallbackPreview = $this->actingAs($admin)
+            ->postJson('/admin/email-templates/team.organization_invitation/preview', [
+                'logo_mode' => 'organization',
+                'simulate_business_logo' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('logo_fallback_active', true);
+        $this->assertStringContainsString('data:image/png;base64,', (string) $fallbackPreview->json('html'));
+
+        // Service-level conditional resolution: real org without logo falls back cleanly to Folix wordmark.
+        $def = $service->requireDefinition('team.organization_invitation');
+        $fallbackBranding = $service->resolveHeaderBranding($def, 'organization', null, 'No Logo Co.');
+        $this->assertStringContainsString('brand/folix-wordmark.png', (string) $fallbackBranding['headerLogoUrl']);
+
+        $customBranding = $service->resolveHeaderBranding(
+            $def,
+            'organization',
+            'https://cdn.example.com/org-logo.png',
+            'Custom Logo Co.',
+        );
+        $this->assertSame('https://cdn.example.com/org-logo.png', $customBranding['headerLogoUrl']);
+        $this->assertSame('Custom Logo Co.', $customBranding['headerLogoAlt']);
+    }
 }

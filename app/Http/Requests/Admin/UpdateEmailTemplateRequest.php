@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Services\EmailTemplateService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateEmailTemplateRequest extends FormRequest
@@ -14,7 +15,7 @@ class UpdateEmailTemplateRequest extends FormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
@@ -24,6 +25,7 @@ class UpdateEmailTemplateRequest extends FormRequest
             'body_markdown' => ['required', 'string', 'max:10000'],
             'cta_label' => ['nullable', 'string', 'max:80'],
             'footer_markdown' => ['nullable', 'string', 'max:4000'],
+            'logo_mode' => ['nullable', 'string', Rule::in(EmailTemplateService::LOGO_MODES)],
             'is_enabled' => ['required', 'boolean'],
         ];
     }
@@ -44,6 +46,10 @@ class UpdateEmailTemplateRequest extends FormRequest
 
             if ($definition->hasCta && trim((string) $this->input('cta_label', '')) === '') {
                 $validator->errors()->add('cta_label', 'Button label is required for this email trigger.');
+            }
+
+            if (! $definition->supportsOrgLogo && $this->input('logo_mode') === EmailTemplateService::LOGO_MODE_ORGANIZATION) {
+                $validator->errors()->add('logo_mode', 'This trigger is platform-level and does not support a business logo.');
             }
         });
     }

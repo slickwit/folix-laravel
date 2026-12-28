@@ -44,10 +44,13 @@ class AdminEmailTemplateController extends Controller
     ): JsonResponse {
         $service->requireDefinition($key);
 
-        /** @var array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null} $draft */
+        /** @var array{subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null, simulate_business_logo?: bool} $draft */
         $draft = $request->validated();
+        $simulateBusinessLogo = $request->has('simulate_business_logo')
+            ? $request->boolean('simulate_business_logo')
+            : true;
 
-        return response()->json($service->renderHtmlPreview($key, $draft));
+        return response()->json($service->renderHtmlPreview($key, $draft, $simulateBusinessLogo));
     }
 
     public function update(
@@ -62,7 +65,7 @@ class AdminEmailTemplateController extends Controller
 
         $definition = $service->requireDefinition($key);
 
-        /** @var array{subject: string, greeting?: string|null, body_markdown: string, cta_label?: string|null, footer_markdown?: string|null, is_enabled: bool} $validated */
+        /** @var array{subject: string, greeting?: string|null, body_markdown: string, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null, is_enabled: bool} $validated */
         $validated = $request->validated();
         $service->save($key, $validated, $actor);
 
@@ -102,12 +105,12 @@ class AdminEmailTemplateController extends Controller
     ): JsonResponse {
         $definition = $service->requireDefinition($key);
 
-        /** @var array{recipient_email: string, subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null} $validated */
+        /** @var array{recipient_email: string, subject?: string|null, greeting?: string|null, body_markdown?: string|null, cta_label?: string|null, footer_markdown?: string|null, logo_mode?: string|null} $validated */
         $validated = $request->validated();
         $recipient = $validated['recipient_email'];
 
         $draft = [];
-        foreach (['subject', 'greeting', 'body_markdown', 'cta_label', 'footer_markdown'] as $field) {
+        foreach (['subject', 'greeting', 'body_markdown', 'cta_label', 'footer_markdown', 'logo_mode'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $draft[$field] = $validated[$field];
             }
@@ -132,6 +135,9 @@ class AdminEmailTemplateController extends Controller
             actionUrl: $rendered['action_url'],
             replyToAddress: is_string($replyToAddress) ? $replyToAddress : null,
             replyToName: is_string($replyToName) ? $replyToName : null,
+            headerLogoUrl: $rendered['view_data']['headerLogoUrl'],
+            headerLogoAlt: $rendered['view_data']['headerLogoAlt'],
+            headerBrandName: $rendered['view_data']['headerBrandName'],
         ));
 
         return response()->json([

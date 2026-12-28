@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PreviewEmailTemplateRequest extends FormRequest
 {
@@ -12,7 +14,7 @@ class PreviewEmailTemplateRequest extends FormRequest
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
@@ -22,6 +24,8 @@ class PreviewEmailTemplateRequest extends FormRequest
             'body_markdown' => ['nullable', 'string', 'max:10000'],
             'cta_label' => ['nullable', 'string', 'max:80'],
             'footer_markdown' => ['nullable', 'string', 'max:4000'],
+            'logo_mode' => ['nullable', 'string', Rule::in(EmailTemplateService::LOGO_MODES)],
+            'simulate_business_logo' => ['nullable', 'boolean'],
         ];
     }
 }
