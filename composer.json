@@ -15,6 +15,7 @@
         "ext-intl": "*",
         "ext-pdo_pgsql": "*",
         "barryvdh/laravel-dompdf": "^3.1",
+        "fakerphp/faker": "^1.24",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/chisel": "^0.1.0",
         "laravel/fortify": "^1.45.0",
@@ -28,7 +29,6 @@
         "spatie/laravel-permission": "*"
     },
     "require-dev": {
-        "fakerphp/faker": "^1.24",
         "larastan/larastan": "^3.9",
         "laravel/boost": "*",
         "laravel/pail": "^1.2.5",
