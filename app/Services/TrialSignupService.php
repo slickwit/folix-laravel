@@ -18,6 +18,7 @@ final class TrialSignupService
     public function __construct(
         private readonly TurnstileVerificationService $turnstile,
         private readonly OrganizationProvisioningService $provisioning,
+        private readonly EmailTemplateService $emailTemplates,
     ) {}
 
     /**
@@ -123,7 +124,7 @@ final class TrialSignupService
         ));
 
         $notificationEmail = trim((string) config('folix.trial.notification_email', ''));
-        if ($notificationEmail !== '') {
+        if ($notificationEmail !== '' && $this->emailTemplates->isEnabled('trial.request_notification')) {
             Mail::to($notificationEmail)->send(new TrialRequestNotificationMail(
                 applicantName: $trialRequest->name,
                 applicantEmail: $trialRequest->email,
@@ -266,7 +267,7 @@ final class TrialSignupService
         });
 
         $notificationEmail = trim((string) config('folix.trial.notification_email', ''));
-        if ($notificationEmail !== '') {
+        if ($notificationEmail !== '' && $this->emailTemplates->isEnabled('trial.activated_notification')) {
             try {
                 Mail::to($notificationEmail)->send(new TrialActivatedNotificationMail(
                     ownerName: $result['owner']->name,

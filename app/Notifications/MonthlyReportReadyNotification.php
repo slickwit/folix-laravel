@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -72,6 +73,11 @@ final class MonthlyReportReadyNotification extends WorkspaceNotification
         return 'Open Monthly Report';
     }
 
+    protected function emailTemplateKey(): string
+    {
+        return 'alerts.monthly_report_ready';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $visitWord = $this->visitCount === 1 ? 'visit' : 'visits';
@@ -81,13 +87,19 @@ final class MonthlyReportReadyNotification extends WorkspaceNotification
             'date_to' => $this->dateTo,
         ]);
 
-        return (new MailMessage)
-            ->subject("[{$this->organizationName}] {$this->monthLabel} Monthly Report Ready")
-            ->greeting("Your {$this->monthLabel} report is ready")
-            ->line("The monthly summary for **{$this->organizationName}** ({$this->dateFrom} to {$this->dateTo}) is ready to review, print, or save as PDF.")
-            ->line("• **Confirmed collections:** {$this->confirmedTotalFormatted}")
-            ->line("• **Logged visits:** {$this->visitCount} {$visitWord}")
-            ->action('Open Monthly Report', $url)
-            ->line('You can adjust your alert preferences anytime in Settings → Notifications.');
+        return app(EmailTemplateService::class)->buildMailMessage(
+            key: 'alerts.monthly_report_ready',
+            variables: [
+                'organization_name' => $this->organizationName,
+                'month_label' => $this->monthLabel,
+                'date_from' => $this->dateFrom,
+                'date_to' => $this->dateTo,
+                'confirmed_total' => $this->confirmedTotalFormatted,
+                'visit_count' => $this->visitCount,
+                'visit_word' => $visitWord,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: $url,
+        );
     }
 }

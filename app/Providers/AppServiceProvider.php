@@ -3,10 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Activity;
+use App\Models\User;
+use App\Services\EmailTemplateService;
 use App\Services\ImpersonationService;
 use App\Support\OrganizationContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -76,6 +80,51 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $limits;
+        });
+
+        RateLimiter::for('admin-email-template-test', function (Request $request): Limit {
+            $actor = $request->user();
+            $key = $actor instanceof User ? 'user:'.$actor->id : 'ip:'.($request->ip() ?: 'unknown');
+
+            return Limit::perMinute(5)->by('admin-email-test:'.$key);
+        });
+
+        ResetPassword::toMailUsing(static function (object $notifiable, string $token) {
+            $email = method_exists($notifiable, 'getEmailForPasswordReset')
+                ? (string) $notifiable->getEmailForPasswordReset()
+                : '';
+            $name = $notifiable instanceof User ? $notifiable->name : 'there';
+            $expiresMinutes = (int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire', 60);
+            $resetUrl = url(route('password.reset', [
+                'token' => $token,
+                'email' => $email,
+            ], false));
+
+            return app(EmailTemplateService::class)->buildMailMessage(
+                key: 'auth.reset_password',
+                variables: [
+                    'name' => $name,
+                    'email' => $email,
+                    'expires_minutes' => $expiresMinutes,
+                    'app_name' => (string) config('app.name', 'Folix'),
+                ],
+                actionUrl: $resetUrl,
+            );
+        });
+
+        VerifyEmail::toMailUsing(static function (object $notifiable, string $url) {
+            $email = $notifiable instanceof User ? $notifiable->email : '';
+            $name = $notifiable instanceof User ? $notifiable->name : 'there';
+
+            return app(EmailTemplateService::class)->buildMailMessage(
+                key: 'auth.verify_email',
+                variables: [
+                    'name' => $name,
+                    'email' => $email,
+                    'app_name' => (string) config('app.name', 'Folix'),
+                ],
+                actionUrl: $url,
+            );
         });
     }
 

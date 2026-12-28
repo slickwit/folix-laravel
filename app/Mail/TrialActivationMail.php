@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -44,16 +45,36 @@ class TrialActivationMail extends Mailable implements ShouldQueue, ShouldQueueAf
             );
         }
 
+        $rendered = $this->renderTemplate();
+
         return new Envelope(
             replyTo: $replyTo,
-            subject: "Activate your Folix workspace — {$this->businessName}",
+            subject: $rendered['subject'],
         );
     }
 
     public function content(): Content
     {
         return new Content(
-            markdown: 'emails.trial-activation',
+            markdown: 'emails.managed-markdown',
+            with: $this->renderTemplate()['view_data'],
+        );
+    }
+
+    /**
+     * @return array{subject: string, greeting: string, body_markdown: string, cta_label: string, footer_markdown: string, action_url: string|null, view_data: array{greeting: string, bodyMarkdown: string, ctaLabel: string, footerMarkdown: string, actionUrl: string|null}}
+     */
+    private function renderTemplate(): array
+    {
+        return app(EmailTemplateService::class)->render(
+            key: 'trial.activation',
+            variables: [
+                'name' => $this->name,
+                'business_name' => $this->businessName,
+                'expires_hours' => $this->expiresInHours,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: $this->activationUrl,
         );
     }
 }

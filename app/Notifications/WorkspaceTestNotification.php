@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -55,14 +56,20 @@ final class WorkspaceTestNotification extends WorkspaceNotification
         return 'Open preferences';
     }
 
+    protected function emailTemplateKey(): string
+    {
+        return 'system.workspace_test_notification';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject("[{$this->organizationName}] Test Notification")
-            ->greeting('Notifications are working!')
-            ->line("This is a test notification from **{$this->organizationName}** on Folix.")
-            ->line('Both your in-app notification bell and email delivery are configured correctly.')
-            ->action('Manage Notification Preferences', route('settings.notifications.edit'))
-            ->line('You can adjust which alerts you receive at any time in Settings → Notifications.');
+        return app(EmailTemplateService::class)->buildMailMessage(
+            key: 'system.workspace_test_notification',
+            variables: [
+                'organization_name' => $this->organizationName,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: route('settings.notifications.edit'),
+        );
     }
 }

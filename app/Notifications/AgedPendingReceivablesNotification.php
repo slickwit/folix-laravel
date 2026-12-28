@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -68,16 +69,26 @@ final class AgedPendingReceivablesNotification extends WorkspaceNotification
         return "Review {$this->receivablesLabel}";
     }
 
+    protected function emailTemplateKey(): string
+    {
+        return 'alerts.aged_pending_receivables';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $claimWord = $this->claimCount === 1 ? 'claim' : 'claims';
 
-        return (new MailMessage)
-            ->subject("[{$this->organizationName}] {$this->claimCount} Pending {$this->receivablesLabel} Over 14 Days")
-            ->greeting("Aged pending {$this->receivablesLabel}")
-            ->line("**{$this->organizationName}** has **{$this->claimCount} pending {$claimWord}** totaling **{$this->totalFormatted}** open for more than 14 days.")
-            ->line('Review open claims in your workspace to update approval references or confirm payouts.')
-            ->action("Review {$this->receivablesLabel}", route('workspace.receivables.index'))
-            ->line('You can manage email alerts anytime in Settings → Notifications.');
+        return app(EmailTemplateService::class)->buildMailMessage(
+            key: 'alerts.aged_pending_receivables',
+            variables: [
+                'organization_name' => $this->organizationName,
+                'claim_count' => $this->claimCount,
+                'claim_word' => $claimWord,
+                'total_amount' => $this->totalFormatted,
+                'receivables_label' => $this->receivablesLabel,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: route('workspace.receivables.index'),
+        );
     }
 }

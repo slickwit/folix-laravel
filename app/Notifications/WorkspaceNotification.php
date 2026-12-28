@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -48,7 +49,23 @@ abstract class WorkspaceNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
+        $templateKey = $this->emailTemplateKey();
+
+        if ($templateKey !== null
+            && in_array('mail', $this->channels, true)
+            && ! app(EmailTemplateService::class)->isEnabled($templateKey)) {
+            return array_values(array_filter(
+                $this->channels,
+                static fn (string $channel): bool => $channel !== 'mail',
+            ));
+        }
+
         return $this->channels;
+    }
+
+    protected function emailTemplateKey(): ?string
+    {
+        return null;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Services\EmailTemplateService;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -67,16 +68,25 @@ final class TrialEndingSoonNotification extends WorkspaceNotification
         return 'View Workspace Details';
     }
 
+    protected function emailTemplateKey(): string
+    {
+        return 'alerts.trial_ending_soon';
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         $dayWord = $this->daysRemaining === 1 ? 'day' : 'days';
 
-        return (new MailMessage)
-            ->subject("[{$this->organizationName}] Trial ends in {$this->daysRemaining} {$dayWord}")
-            ->greeting("Your trial ends in {$this->daysRemaining} {$dayWord}")
-            ->line("Your free trial for **{$this->organizationName}** is scheduled to end on **{$this->expiryDateLabel}**.")
-            ->line('All of your workspace records, history, and settings stay completely safe even if the trial expires.')
-            ->action('View Workspace Details', route('organization.edit'))
-            ->line('Reach out to your Folix administrator whenever you are ready to activate your plan.');
+        return app(EmailTemplateService::class)->buildMailMessage(
+            key: 'alerts.trial_ending_soon',
+            variables: [
+                'organization_name' => $this->organizationName,
+                'days_remaining' => $this->daysRemaining,
+                'day_word' => $dayWord,
+                'expiry_date' => $this->expiryDateLabel,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: route('organization.edit'),
+        );
     }
 }

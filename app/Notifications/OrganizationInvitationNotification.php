@@ -6,6 +6,7 @@ use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -41,19 +42,19 @@ class OrganizationInvitationNotification extends Notification implements ShouldQ
     {
         $roleLabel = OrganizationRole::tryFrom($this->invitation->role)?->label() ?? ucfirst($this->invitation->role);
         $inviteUrl = route('invites.show', ['token' => $this->invitation->token]);
+        $inviterName = $this->inviter !== null ? $this->inviter->name : 'An administrator';
+        $expiresAt = $this->invitation->expires_at->timezone($this->organization->timezone)->format('M j, Y g:i A');
 
-        $message = (new MailMessage)
-            ->subject("Invitation to join {$this->organization->name}")
-            ->greeting('You have been invited');
-
-        if ($this->inviter !== null) {
-            $message->line("{$this->inviter->name} invited you to join {$this->organization->name} as {$roleLabel}.");
-        } else {
-            $message->line("You have been invited to join {$this->organization->name} as {$roleLabel}.");
-        }
-
-        return $message
-            ->action('Accept Invitation', $inviteUrl)
-            ->line("This single-use link expires on {$this->invitation->expires_at->timezone($this->organization->timezone)->format('M j, Y g:i A')}.");
+        return app(EmailTemplateService::class)->buildMailMessage(
+            key: 'team.organization_invitation',
+            variables: [
+                'organization_name' => $this->organization->name,
+                'role_label' => $roleLabel,
+                'inviter_name' => $inviterName,
+                'expires_at' => $expiresAt,
+                'app_name' => (string) config('app.name', 'Folix'),
+            ],
+            actionUrl: $inviteUrl,
+        );
     }
 }
