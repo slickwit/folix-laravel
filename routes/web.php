@@ -7,6 +7,7 @@ use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\OrganizationInvitationController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\TrialActivationController;
 use App\Http\Controllers\Workspace\ActivityLogController;
 use App\Http\Controllers\Workspace\AppointmentController;
 use App\Http\Controllers\Workspace\CheckInController;
@@ -56,6 +57,12 @@ Route::get('invites/{token}', [OrganizationInvitationController::class, 'show'])
 Route::post('invites/{token}', [OrganizationInvitationController::class, 'accept'])
     ->middleware('throttle:10,1')
     ->name('invites.accept');
+
+Route::get('trial/activate/{token}', [TrialActivationController::class, 'show'])
+    ->name('trial.activate.show');
+Route::post('trial/activate/{token}', [TrialActivationController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('trial.activate.store');
 
 Route::middleware('intake.form')->group(function () {
     Route::get('intake/{intakeForm:public_token}', [PublicIntakeController::class, 'show'])
