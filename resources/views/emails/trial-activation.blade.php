@@ -6,7 +6,7 @@ Your Folix workspace for **{{ $businessName }}** is almost ready.
 Click the button below to choose your password and jump straight into your workspace:
 
 <x-mail::button :url="$activationUrl">
-Set Password &amp; Launch Workspace
+Activate Workspace
 </x-mail::button>
 
 This link will stay active for **{{ $expiresInHours }} hours** and can only be used once.

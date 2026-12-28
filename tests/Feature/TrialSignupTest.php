@@ -107,11 +107,18 @@ class TrialSignupTest extends TestCase
             $capturedToken = $plainToken;
             $rendered = $mail->render();
 
+            $hasButtonStyles = preg_match('/<a\b[^>]*class="button button-primary"[^>]*style="([^"]*)"/', $rendered, $buttonMatches) === 1
+                && str_contains($buttonMatches[1], 'word-break: normal')
+                && str_contains($buttonMatches[1], 'overflow-wrap: normal')
+                && str_contains($buttonMatches[1], 'text-align: center')
+                && ! str_contains($buttonMatches[1], 'word-break: break-all');
+
             return $mail->hasTo('maria@example.com')
                 && $mail->hasReplyTo('kenneth@folixdesk.com', 'Kenneth from Folix')
                 && $mail->envelope()->subject === 'Activate your Folix workspace — Santos Studio'
                 && hash('sha256', $plainToken) === $trialRequest->token_hash
-                && str_contains($rendered, 'Set Password &amp; Launch Workspace')
+                && str_contains($rendered, 'Activate Workspace')
+                && $hasButtonStyles
                 && ! str_contains(strtolower($rendered), 'temporary password')
                 && ! str_contains(strtolower($rendered), 'clinic');
         });
