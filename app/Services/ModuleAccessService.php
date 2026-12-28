@@ -61,6 +61,60 @@ final class ModuleAccessService
     /**
      * @return list<string>
      */
+    public function defaultEntitledAddonKeys(): array
+    {
+        $raw = config('folix_modules.default_entitled_addons', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $knownAddons = $this->addonKeys();
+        $result = [];
+
+        foreach ($raw as $key) {
+            if (is_string($key) && in_array($key, $knownAddons, true) && ! in_array($key, $result, true)) {
+                $result[] = $key;
+            }
+        }
+
+        return $this->orderByRegistry($result);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function defaultEnabledModuleKeys(): array
+    {
+        $raw = config('folix_modules.default_enabled_modules', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $definitions = $this->definitions();
+        $defaultAddons = $this->defaultEntitledAddonKeys();
+        $result = [];
+
+        foreach ($raw as $key) {
+            if (! is_string($key) || in_array($key, $result, true)) {
+                continue;
+            }
+
+            $definition = $definitions[$key] ?? null;
+            if ($definition === null) {
+                continue;
+            }
+
+            if ($definition['tier'] === 'included' || in_array($key, $defaultAddons, true)) {
+                $result[] = $key;
+            }
+        }
+
+        return $this->orderByRegistry($result);
+    }
+
+    /**
+     * @return list<string>
+     */
     public function entitledAddonKeys(Organization $organization): array
     {
         $raw = $organization->entitled_modules;
@@ -339,6 +393,28 @@ final class ModuleAccessService
                 $enabled,
                 static fn (string $entry): bool => $entry !== self::MODULE_THIRD_PARTY_PAYERS,
             ));
+            $organization->forceFill(['enabled_modules' => $this->orderByRegistry($enabled)])->save();
+        }
+    }
+
+    /**
+     * Ensure preset-specific included modules (such as Dental FDI Charting) are enabled during onboarding
+     * when enabled_modules was already initialized with platform defaults during provisioning.
+     */
+    public function syncPresetDefaultModules(Organization $organization, string $presetKey): void
+    {
+        if ($presetKey !== DentalPreset::KEY) {
+            return;
+        }
+
+        $raw = $organization->enabled_modules;
+        if (! is_array($raw)) {
+            return;
+        }
+
+        $enabled = array_values(array_filter($raw, static fn (mixed $entry): bool => is_string($entry)));
+        if (! in_array(self::MODULE_DENTAL, $enabled, true)) {
+            $enabled[] = self::MODULE_DENTAL;
             $organization->forceFill(['enabled_modules' => $this->orderByRegistry($enabled)])->save();
         }
     }

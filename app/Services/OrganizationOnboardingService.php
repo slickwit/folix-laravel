@@ -159,6 +159,7 @@ final class OrganizationOnboardingService
             ])->save();
 
             app(ModuleAccessService::class)->syncThirdPartyPayerModule($lockedOrg, $acceptsThirdPartyPayers);
+            app(ModuleAccessService::class)->syncPresetDefaultModules($lockedOrg, $presetKey);
 
             $seededCatalogCount = 0;
             $createdIntakeForm = false;

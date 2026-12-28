@@ -9,6 +9,7 @@ use App\Mail\TrialRequestNotificationMail;
 use App\Models\Organization;
 use App\Models\TrialRequest;
 use App\Models\User;
+use App\Services\ModuleAccessService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -382,6 +383,15 @@ class TrialSignupTest extends TestCase
         $this->assertSame(Organization::SUBSCRIPTION_PENDING_TRIAL, $organization->subscription_status);
         $this->assertSame(30, $organization->trial_duration_days);
         $this->assertNull($organization->onboarding_completed_at);
+
+        $modules = app(ModuleAccessService::class);
+        $this->assertSame(
+            [ModuleAccessService::MODULE_RETAIL_INVENTORY, ModuleAccessService::MODULE_COUNTER_CHECKOUT],
+            $modules->entitledAddonKeys($organization),
+        );
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COMMUNICATION_LOG));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT));
 
         $this->assertNotNull($trialRequest->activated_at);
         $this->assertSame($organization->id, $trialRequest->organization_id);

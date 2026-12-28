@@ -7,6 +7,8 @@ use App\Models\Activity;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\ModuleAccessService;
+use App\Services\OrganizationOnboardingService;
+use App\Services\OrganizationProvisioningService;
 use App\Support\OrganizationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -287,5 +289,52 @@ class ModuleRegistryAndEntitlementsTest extends TestCase
         $this->assertContains('third_party_payers', $enabled);
         $this->assertContains('desktop_terminal', $enabled);
         $this->assertContains('desktop_terminal', $entitled);
+    }
+
+    public function test_newly_provisioned_trial_enables_communication_and_retail_defaults_and_stays_lockable(): void
+    {
+        $modules = app(ModuleAccessService::class);
+        $provisioning = app(OrganizationProvisioningService::class);
+        $onboarding = app(OrganizationOnboardingService::class);
+
+        $provisioned = $provisioning->provisionWorkspace(
+            organizationName: 'Trial Studio',
+            ownerName: 'Maria Trial',
+            ownerEmail: 'trial-defaults@example.com',
+            plainPassword: 'StrongPassword123!',
+            trialDurationDays: 30,
+        );
+
+        $organization = $provisioned['organization'];
+        $owner = $provisioned['owner'];
+        $superAdmin = User::factory()->create(['is_super_admin' => true]);
+
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COMMUNICATION_LOG));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT));
+
+        // Completing onboarding with the dental preset keeps defaults and activates dental.
+        $organization = $onboarding->complete($organization, [
+            'preset' => OrganizationOnboardingService::PRESET_DENTAL,
+            'name' => 'Trial Dental Studio',
+            'timezone' => 'Asia/Manila',
+            'accepts_third_party_payers' => true,
+            'seed_catalog' => false,
+            'create_intake_form' => false,
+        ], $owner);
+
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COMMUNICATION_LOG));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_DENTAL));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_THIRD_PARTY_PAYERS));
+
+        // Super Admin revoking retail entitlements locks both retail add-ons while leaving Sent Mail active.
+        $modules->updateEntitlements($organization, [], $superAdmin);
+        $organization->refresh();
+
+        $this->assertFalse($modules->isActive($organization, ModuleAccessService::MODULE_RETAIL_INVENTORY));
+        $this->assertFalse($modules->isActive($organization, ModuleAccessService::MODULE_COUNTER_CHECKOUT));
+        $this->assertTrue($modules->isActive($organization, ModuleAccessService::MODULE_COMMUNICATION_LOG));
     }
 }

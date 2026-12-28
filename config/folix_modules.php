@@ -3,6 +3,27 @@
 return [
     /*
     |--------------------------------------------------------------------------
+    | Default Modules for Newly Provisioned Workspaces (including Free Trials)
+    |--------------------------------------------------------------------------
+    |
+    | Retail Inventory & Counter Checkout remain Pro Add-On tier modules so they
+    | can be locked later simply by removing them here (for new signups) and/or
+    | revoking entitlements per organization in Super Admin.
+    |
+    */
+    'default_entitled_addons' => [
+        'retail_inventory',
+        'counter_checkout',
+    ],
+
+    'default_enabled_modules' => [
+        'communication_log',
+        'retail_inventory',
+        'counter_checkout',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Folix Module Registry (Single Source of Truth)
     |--------------------------------------------------------------------------
     |

@@ -15,6 +15,10 @@ use Spatie\Permission\PermissionRegistrar;
 
 final class OrganizationProvisioningService
 {
+    public function __construct(
+        private readonly ModuleAccessService $modules,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $auditMetadata
      * @return array{organization: Organization, owner: User}
@@ -56,6 +60,8 @@ final class OrganizationProvisioningService
                 'plan_tier' => Organization::PLAN_FREE_TRIAL,
                 'subscription_status' => Organization::SUBSCRIPTION_PENDING_TRIAL,
                 'trial_duration_days' => $durationDays,
+                'entitled_modules' => $this->modules->defaultEntitledAddonKeys(),
+                'enabled_modules' => $this->modules->defaultEnabledModuleKeys(),
                 'metadata' => null,
             ]);
 
