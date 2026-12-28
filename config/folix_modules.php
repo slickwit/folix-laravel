@@ -48,6 +48,24 @@ return [
             'requires' => [],
         ],
 
+        'communication_log' => [
+            'key' => 'communication_log',
+            'name' => 'Sent Mail & Messages',
+            'tagline' => 'Read-only outbox for reminders, summaries, receipts, and failures.',
+            'description' => 'Inspect every outgoing email and outreach message sent by your workspace in a searchable 3-pane outbox, monitor delivery failures, and safely resend eligible non-sensitive emails.',
+            'industry_hint' => 'Best for Any Service Business',
+            'highlights' => [
+                'Searchable 3-pane outbox with Desktop & Mobile previews',
+                'Delivery failure tracking & safe non-sensitive resends',
+                'Automatic token redaction & 90-day body retention',
+            ],
+            'icon' => 'mail',
+            'tier' => 'included',
+            'tier_badge' => 'Included',
+            'availability' => 'available',
+            'requires' => [],
+        ],
+
         'retail_inventory' => [
             'key' => 'retail_inventory',
             'name' => 'Retail Inventory & Stock Ledger',

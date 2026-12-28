@@ -73,6 +73,8 @@ function renderModuleIcon(icon: string) {
             return <Stethoscope aria-hidden="true" className="size-5" />;
         case 'building':
             return <Building2 aria-hidden="true" className="size-5" />;
+        case 'mail':
+            return <Mail aria-hidden="true" className="size-5" />;
         case 'package':
             return <Package aria-hidden="true" className="size-5" />;
         case 'shopping-bag':

@@ -19,6 +19,8 @@ final class ModuleAccessService
 
     public const MODULE_THIRD_PARTY_PAYERS = 'third_party_payers';
 
+    public const MODULE_COMMUNICATION_LOG = 'communication_log';
+
     public const MODULE_RETAIL_INVENTORY = 'retail_inventory';
 
     public const MODULE_COUNTER_CHECKOUT = 'counter_checkout';
