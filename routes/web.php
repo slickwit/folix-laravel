@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminEmailTemplateController;
 use App\Http\Controllers\Admin\AdminOrganizationController;
+use App\Http\Controllers\Admin\AdminSentMailController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\ImpersonationController;
@@ -36,6 +37,7 @@ use App\Http\Controllers\Workspace\QrCardController;
 use App\Http\Controllers\Workspace\QuickActionController;
 use App\Http\Controllers\Workspace\ReceivablesController;
 use App\Http\Controllers\Workspace\ReportController;
+use App\Http\Controllers\Workspace\SentMailController;
 use App\Http\Controllers\Workspace\ServiceCatalogController;
 use App\Http\Controllers\Workspace\ServiceCatalogImportController;
 use App\Http\Controllers\Workspace\ServiceRecordAttachmentController;
@@ -99,6 +101,11 @@ Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
             ->where('key', '[a-z0-9._-]+')
             ->middleware('throttle:admin-email-template-test')
             ->name('email-templates.test');
+        Route::get('sent-mail', [AdminSentMailController::class, 'index'])->name('sent-mail.index');
+        Route::get('sent-mail/{communicationLog}', [AdminSentMailController::class, 'show'])->name('sent-mail.show');
+        Route::post('sent-mail/{communicationLog}/resend', [AdminSentMailController::class, 'resend'])
+            ->middleware('throttle:10,1')
+            ->name('sent-mail.resend');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
         Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
@@ -286,6 +293,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                     Route::post('/', [CounterCheckoutController::class, 'store'])->name('store');
                     Route::post('{counterSale}/void', [CounterCheckoutController::class, 'void'])->name('void');
                     Route::get('{counterSale}/slip', [CounterCheckoutController::class, 'slip'])->name('slip');
+                });
+
+            Route::middleware('module:communication_log')
+                ->prefix('sent-mail')
+                ->name('sent-mail.')
+                ->group(function () {
+                    Route::get('/', [SentMailController::class, 'index'])->name('index');
+                    Route::get('{communicationLog}', [SentMailController::class, 'show'])->name('show');
+                    Route::post('{communicationLog}/resend', [SentMailController::class, 'resend'])
+                        ->middleware('throttle:10,1')
+                        ->name('resend');
                 });
 
             Route::get('qr-studio', [QrCardController::class, 'index'])->name('qr-studio.index');

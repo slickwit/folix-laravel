@@ -13,6 +13,7 @@ import {
     LayoutGrid,
     Package,
     QrCode,
+    Send,
     ShoppingBag,
     Tags,
     Users,
@@ -34,6 +35,7 @@ import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Worksp
 import { index as reportsIndex } from '@/actions/App/Http/Controllers/Workspace/ReportController';
 import { index as serviceCatalogIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceCatalogController';
 import { index as serviceRecordsIndex } from '@/actions/App/Http/Controllers/Workspace/ServiceRecordController';
+import { index as sentMailIndex } from '@/actions/App/Http/Controllers/Workspace/SentMailController';
 import { index as workflowsIndex } from '@/actions/App/Http/Controllers/Workspace/WorkflowController';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -236,7 +238,9 @@ export function AppSidebar() {
               ]
             : []),
         ...(organization &&
-        (permissions.manageIntakeForms || permissions.viewActivityLog)
+        (permissions.manageIntakeForms ||
+            permissions.viewActivityLog ||
+            organization.enabledModules?.includes('communication_log'))
             ? [
                   {
                       label: 'Administration',
@@ -256,6 +260,17 @@ export function AppSidebar() {
                                         title: 'Activity Log',
                                         href: activityLogIndex(),
                                         icon: History,
+                                    },
+                                ]
+                              : []),
+                          ...(organization.enabledModules?.includes(
+                              'communication_log',
+                          )
+                              ? [
+                                    {
+                                        title: 'Sent Mail',
+                                        href: sentMailIndex(),
+                                        icon: Send,
                                     },
                                 ]
                               : []),

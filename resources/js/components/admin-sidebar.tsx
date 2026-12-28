@@ -1,7 +1,15 @@
 import { Link } from '@inertiajs/react';
-import { Building2, LayoutGrid, Mail, Settings, Users } from 'lucide-react';
+import {
+    Building2,
+    LayoutGrid,
+    Mail,
+    Send,
+    Settings,
+    Users,
+} from 'lucide-react';
 import { index as adminEmailTemplatesIndex } from '@/actions/App/Http/Controllers/Admin/AdminEmailTemplateController';
 import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { index as adminSentMailIndex } from '@/actions/App/Http/Controllers/Admin/AdminSentMailController';
 import { index as adminUsersIndex } from '@/actions/App/Http/Controllers/Admin/AdminUserController';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { NavMain } from '@/components/nav-main';
@@ -41,6 +49,11 @@ export function AdminSidebar() {
                     title: 'Email Templates',
                     href: adminEmailTemplatesIndex(),
                     icon: Mail,
+                },
+                {
+                    title: 'Sent Mail',
+                    href: adminSentMailIndex(),
+                    icon: Send,
                 },
             ],
         },
