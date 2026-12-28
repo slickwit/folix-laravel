@@ -746,53 +746,44 @@ export default function AdminEmailTemplates({
                         </CardContent>
                     </Card>
 
-                    {/* Right Column: Full-Width Live Preview Stage */}
+                    {/* Right Column: Sticky Header Card + Full-Width Live Preview Card */}
                     {selectedTemplate ? (
-                        <Card className="min-w-0 border-border/80">
-                            <CardContent className="flex min-w-0 flex-col gap-5 p-4 sm:p-6">
-                                {/* Header Bar */}
-                                <div className="flex flex-col gap-4 border-b border-dashed border-border pb-4 xl:flex-row xl:items-start xl:justify-between">
-                                    <div className="min-w-0 flex-1 space-y-1.5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <Mail
-                                                aria-hidden="true"
-                                                className="size-4 shrink-0 text-primary"
-                                            />
-                                            <h2 className="text-lg font-semibold text-foreground">
-                                                {selectedTemplate.name}
-                                            </h2>
-                                            <Badge variant="info">
-                                                {selectedTemplate.recipientType}
+                        <div className="flex min-w-0 flex-col gap-4">
+                            {/* Compact Sticky Action Header Card */}
+                            <Card className="z-10 border-border/80 bg-card/95 backdrop-blur-xs lg:sticky lg:top-4">
+                                <CardContent className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
+                                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                        <Mail
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-primary"
+                                        />
+                                        <h2 className="truncate text-base font-semibold text-foreground sm:text-lg">
+                                            {selectedTemplate.name}
+                                        </h2>
+                                        <Badge variant="info">
+                                            {selectedTemplate.recipientType}
+                                        </Badge>
+                                        {selectedTemplate.isCustomized ? (
+                                            <Badge variant="success">
+                                                <Check
+                                                    aria-hidden="true"
+                                                    className="size-3"
+                                                />
+                                                Customized
                                             </Badge>
-                                            {selectedTemplate.isCustomized ? (
-                                                <Badge variant="success">
-                                                    <Check
-                                                        aria-hidden="true"
-                                                        className="size-3"
-                                                    />
-                                                    Customized
-                                                </Badge>
-                                            ) : (
-                                                <Badge variant="outline">
-                                                    Default
-                                                </Badge>
-                                            )}
-                                            {isDirty && (
-                                                <Badge variant="warning">
-                                                    Unsaved edits
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <p className="text-sm leading-relaxed text-muted-foreground">
-                                            {selectedTemplate.description}
-                                        </p>
-                                        <p className="font-mono text-[11px] text-muted-foreground">
-                                            {selectedTemplate.key} ·{' '}
-                                            {selectedTemplate.category}
-                                        </p>
+                                        ) : (
+                                            <Badge variant="outline">
+                                                Default
+                                            </Badge>
+                                        )}
+                                        {isDirty && (
+                                            <Badge variant="warning">
+                                                Unsaved edits
+                                            </Badge>
+                                        )}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+                                    <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:justify-end">
                                         {selectedTemplate.isRequired ? (
                                             <Badge
                                                 variant="outline"
@@ -905,198 +896,221 @@ export default function AdminEmailTemplates({
                                             </Button>
                                         )}
                                     </div>
-                                </div>
+                                </CardContent>
+                            </Card>
 
-                                <InputError message={formErrors.is_enabled} />
-
-                                {unknownVariables.length > 0 && (
-                                    <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100">
-                                        <AlertTriangle
-                                            aria-hidden="true"
-                                            className="text-amber-500"
-                                        />
-                                        <AlertTitle>
-                                            Unrecognized placeholders
-                                        </AlertTitle>
-                                        <AlertDescription className="text-xs leading-relaxed">
-                                            These tokens are not allowed for
-                                            this trigger and will appear
-                                            literally:{' '}
-                                            <span className="font-mono font-medium">
-                                                {unknownVariables
-                                                    .map((v) => `{{ ${v} }}`)
-                                                    .join(', ')}
-                                            </span>
-                                        </AlertDescription>
-                                    </Alert>
-                                )}
-
-                                {/* Preview Toolbar */}
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-                                        {PREVIEW_PRESETS.map((preset) => {
-                                            const Icon = preset.icon;
-                                            const active =
-                                                preset.id === previewPresetId;
-
-                                            return (
-                                                <button
-                                                    key={preset.id}
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setPreviewPresetId(
-                                                            preset.id,
-                                                        )
-                                                    }
-                                                    className={cn(
-                                                        'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                                                        active
-                                                            ? 'bg-card text-foreground shadow-xs'
-                                                            : 'text-muted-foreground hover:text-foreground',
-                                                    )}
-                                                >
-                                                    <Icon
-                                                        aria-hidden="true"
-                                                        className="size-3.5"
-                                                    />
-                                                    <span>{preset.label}</span>
-                                                </button>
-                                            );
-                                        })}
+                            {/* Preview Stage Card */}
+                            <Card className="min-w-0 border-border/80">
+                                <CardContent className="flex min-w-0 flex-col gap-4 p-4 sm:p-6">
+                                    <div className="space-y-1 border-b border-dashed border-border pb-4">
+                                        <p className="text-sm leading-relaxed text-muted-foreground">
+                                            {selectedTemplate.description}
+                                        </p>
+                                        <p className="font-mono text-[11px] text-muted-foreground">
+                                            {selectedTemplate.key} ·{' '}
+                                            {selectedTemplate.category}
+                                        </p>
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        {selectedTemplate.supportsOrgLogo &&
-                                            draft.logo_mode ===
-                                                'organization' && (
-                                                <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setSimulateBusinessLogo(
-                                                                true,
-                                                            )
-                                                        }
-                                                        className={cn(
-                                                            'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-                                                            simulateBusinessLogo
-                                                                ? 'bg-card text-foreground shadow-xs'
-                                                                : 'text-muted-foreground hover:text-foreground',
-                                                        )}
-                                                    >
-                                                        With Logo
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setSimulateBusinessLogo(
-                                                                false,
-                                                            )
-                                                        }
-                                                        className={cn(
-                                                            'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
-                                                            !simulateBusinessLogo
-                                                                ? 'bg-card text-foreground shadow-xs'
-                                                                : 'text-muted-foreground hover:text-foreground',
-                                                        )}
-                                                    >
-                                                        No Logo Fallback
-                                                    </button>
-                                                </div>
-                                            )}
+                                    <InputError
+                                        message={formErrors.is_enabled}
+                                    />
 
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="cursor-pointer"
-                                            onClick={() =>
-                                                void fetchPreview(
-                                                    selectedTemplate.key,
-                                                    draft,
-                                                    simulateBusinessLogo,
-                                                )
-                                            }
-                                            disabled={isPreviewLoading}
-                                        >
-                                            <RefreshCw
+                                    {unknownVariables.length > 0 && (
+                                        <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-100">
+                                            <AlertTriangle
                                                 aria-hidden="true"
-                                                className={cn(
-                                                    isPreviewLoading &&
-                                                        'animate-spin',
-                                                )}
+                                                className="text-amber-500"
                                             />
-                                            <span>Refresh</span>
-                                        </Button>
-                                    </div>
-                                </div>
+                                            <AlertTitle>
+                                                Unrecognized placeholders
+                                            </AlertTitle>
+                                            <AlertDescription className="text-xs leading-relaxed">
+                                                These tokens are not allowed for
+                                                this trigger and will appear
+                                                literally:{' '}
+                                                <span className="font-mono font-medium">
+                                                    {unknownVariables
+                                                        .map(
+                                                            (v) => `{{ ${v} }}`,
+                                                        )
+                                                        .join(', ')}
+                                                </span>
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
 
-                                {/* Simulated Email Client & Sandboxed Light-Mode Preview */}
-                                <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/30">
-                                    <div className="space-y-1.5 border-b border-border/70 bg-card px-4 py-3 text-xs">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex min-w-0 flex-1 gap-2">
-                                                <span className="w-16 shrink-0 text-muted-foreground">
-                                                    Subject
-                                                </span>
-                                                <span className="min-w-0 flex-1 font-semibold text-foreground">
-                                                    {previewSubject || '—'}
-                                                </span>
-                                            </div>
-                                            <Badge
-                                                variant="outline"
-                                                className="gap-1 text-[10px]"
-                                            >
-                                                <ImageIcon
-                                                    aria-hidden="true"
-                                                    className="size-3"
-                                                />
-                                                {logoModeLabel(
-                                                    draft.logo_mode,
-                                                    logoFallbackActive,
+                                    {/* Preview Toolbar */}
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
+                                            {PREVIEW_PRESETS.map((preset) => {
+                                                const Icon = preset.icon;
+                                                const active =
+                                                    preset.id ===
+                                                    previewPresetId;
+
+                                                return (
+                                                    <button
+                                                        key={preset.id}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPreviewPresetId(
+                                                                preset.id,
+                                                            )
+                                                        }
+                                                        className={cn(
+                                                            'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                                                            active
+                                                                ? 'bg-card text-foreground shadow-xs'
+                                                                : 'text-muted-foreground hover:text-foreground',
+                                                        )}
+                                                    >
+                                                        <Icon
+                                                            aria-hidden="true"
+                                                            className="size-3.5"
+                                                        />
+                                                        <span>
+                                                            {preset.label}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {selectedTemplate.supportsOrgLogo &&
+                                                draft.logo_mode ===
+                                                    'organization' && (
+                                                    <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setSimulateBusinessLogo(
+                                                                    true,
+                                                                )
+                                                            }
+                                                            className={cn(
+                                                                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                                                                simulateBusinessLogo
+                                                                    ? 'bg-card text-foreground shadow-xs'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            With Logo
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setSimulateBusinessLogo(
+                                                                    false,
+                                                                )
+                                                            }
+                                                            className={cn(
+                                                                'cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors',
+                                                                !simulateBusinessLogo
+                                                                    ? 'bg-card text-foreground shadow-xs'
+                                                                    : 'text-muted-foreground hover:text-foreground',
+                                                            )}
+                                                        >
+                                                            No Logo Fallback
+                                                        </button>
+                                                    </div>
                                                 )}
-                                            </Badge>
+
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="cursor-pointer"
+                                                onClick={() =>
+                                                    void fetchPreview(
+                                                        selectedTemplate.key,
+                                                        draft,
+                                                        simulateBusinessLogo,
+                                                    )
+                                                }
+                                                disabled={isPreviewLoading}
+                                            >
+                                                <RefreshCw
+                                                    aria-hidden="true"
+                                                    className={cn(
+                                                        isPreviewLoading &&
+                                                            'animate-spin',
+                                                    )}
+                                                />
+                                                <span>Refresh</span>
+                                            </Button>
                                         </div>
-                                        <div className="flex gap-2">
-                                            <span className="w-16 shrink-0 text-muted-foreground">
-                                                From
-                                            </span>
-                                            <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                                                {fromName} &lt;{fromAddress}&gt;
-                                            </span>
-                                        </div>
-                                        {selectedTemplate.replyToPreview && (
+                                    </div>
+
+                                    {/* Simulated Email Client & Sandboxed Light-Mode Preview */}
+                                    <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/30">
+                                        <div className="space-y-1.5 border-b border-border/70 bg-card px-4 py-3 text-xs">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex min-w-0 flex-1 gap-2">
+                                                    <span className="w-16 shrink-0 text-muted-foreground">
+                                                        Subject
+                                                    </span>
+                                                    <span className="min-w-0 flex-1 font-semibold text-foreground">
+                                                        {previewSubject || '—'}
+                                                    </span>
+                                                </div>
+                                                <Badge
+                                                    variant="outline"
+                                                    className="gap-1 text-[10px]"
+                                                >
+                                                    <ImageIcon
+                                                        aria-hidden="true"
+                                                        className="size-3"
+                                                    />
+                                                    {logoModeLabel(
+                                                        draft.logo_mode,
+                                                        logoFallbackActive,
+                                                    )}
+                                                </Badge>
+                                            </div>
                                             <div className="flex gap-2">
                                                 <span className="w-16 shrink-0 text-muted-foreground">
-                                                    Reply-To
+                                                    From
                                                 </span>
                                                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                                                    {
-                                                        selectedTemplate.replyToPreview
-                                                    }
+                                                    {fromName} &lt;{fromAddress}
+                                                    &gt;
                                                 </span>
                                             </div>
-                                        )}
-                                    </div>
+                                            {selectedTemplate.replyToPreview && (
+                                                <div className="flex gap-2">
+                                                    <span className="w-16 shrink-0 text-muted-foreground">
+                                                        Reply-To
+                                                    </span>
+                                                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                                                        {
+                                                            selectedTemplate.replyToPreview
+                                                        }
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
 
-                                    <div className="flex justify-center overflow-x-auto bg-zinc-200/75 p-4 sm:p-6 dark:bg-zinc-900/80">
-                                        <div
-                                            style={{
-                                                width: `${activePreset.widthPx}px`,
-                                            }}
-                                            className="max-w-full overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-md transition-all duration-200"
-                                        >
-                                            <iframe
-                                                sandbox=""
-                                                title={`Email preview for ${selectedTemplate.name}`}
-                                                srcDoc={previewHtml}
-                                                className="block h-[660px] w-full border-0 bg-white"
-                                            />
+                                        <div className="flex justify-center overflow-x-auto bg-zinc-200/75 p-4 sm:p-6 dark:bg-zinc-900/80">
+                                            <div
+                                                style={{
+                                                    width: `${activePreset.widthPx}px`,
+                                                }}
+                                                className="max-w-full overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-md transition-all duration-200"
+                                            >
+                                                <iframe
+                                                    sandbox=""
+                                                    title={`Email preview for ${selectedTemplate.name}`}
+                                                    srcDoc={previewHtml}
+                                                    className="block h-[760px] w-full border-0 bg-white"
+                                                />
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            </CardContent>
-                        </Card>
+                                </CardContent>
+                            </Card>
+                        </div>
                     ) : null}
                 </div>
             </div>
