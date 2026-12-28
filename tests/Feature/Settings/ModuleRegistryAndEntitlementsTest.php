@@ -98,7 +98,7 @@ class ModuleRegistryAndEntitlementsTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('settings/modules')
-                ->has('modules', 5)
+                ->has('modules', 6)
                 ->where('modules.0.key', 'dental')
                 ->where('modules.0.is_active', true)
                 ->where('modules.1.key', 'third_party_payers')
