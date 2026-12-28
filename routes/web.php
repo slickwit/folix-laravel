@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminEmailTemplateController;
 use App\Http\Controllers\Admin\AdminOrganizationController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\BrandingLogoController;
@@ -84,6 +85,20 @@ Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
         Route::get('/', [AdminOrganizationController::class, 'index'])->name('index');
         Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
         Route::patch('users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.update-status');
+        Route::get('email-templates', [AdminEmailTemplateController::class, 'index'])->name('email-templates.index');
+        Route::post('email-templates/{key}/preview', [AdminEmailTemplateController::class, 'preview'])
+            ->where('key', '[a-z0-9._-]+')
+            ->name('email-templates.preview');
+        Route::put('email-templates/{key}', [AdminEmailTemplateController::class, 'update'])
+            ->where('key', '[a-z0-9._-]+')
+            ->name('email-templates.update');
+        Route::delete('email-templates/{key}', [AdminEmailTemplateController::class, 'destroy'])
+            ->where('key', '[a-z0-9._-]+')
+            ->name('email-templates.destroy');
+        Route::post('email-templates/{key}/test', [AdminEmailTemplateController::class, 'sendTest'])
+            ->where('key', '[a-z0-9._-]+')
+            ->middleware('throttle:admin-email-template-test')
+            ->name('email-templates.test');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
         Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
