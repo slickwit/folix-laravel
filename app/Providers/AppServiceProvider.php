@@ -62,6 +62,21 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(30)->by(strtolower($tokenKey).'|'.$request->ip());
         });
+
+        RateLimiter::for('public-trial-request', function (Request $request): array {
+            $limits = [
+                Limit::perMinute(5)->by('trial-ip:'.($request->ip() ?: 'unknown')),
+            ];
+
+            $rawEmail = $request->input('email');
+            $email = is_string($rawEmail) ? strtolower(trim($rawEmail)) : '';
+
+            if ($email !== '') {
+                $limits[] = Limit::perHour(3)->by('trial-email:'.hash('sha256', $email));
+            }
+
+            return $limits;
+        });
     }
 
     /**

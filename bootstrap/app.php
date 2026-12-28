@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForbidWhileImpersonating;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\HandlePublicTrialCors;
 use App\Http\Middleware\ResolveDesktopOrganization;
 use App\Http\Middleware\ResolvePublicIntakeForm;
 use App\Http\Middleware\ResolveWorkspaceOrganization;
@@ -19,6 +20,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -51,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'forbid.impersonating' => ForbidWhileImpersonating::class,
             'intake.form' => ResolvePublicIntakeForm::class,
             'desktop.organization' => ResolveDesktopOrganization::class,
+            'public.trial.cors' => HandlePublicTrialCors::class,
         ]);
 
         // Establish the organization context before route model binding queries tenant-owned models.
@@ -69,6 +72,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(
             before: SubstituteBindings::class,
             prepend: ResolveDesktopOrganization::class,
+        );
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: HandlePublicTrialCors::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

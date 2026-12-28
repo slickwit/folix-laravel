@@ -12,7 +12,7 @@ return [
     |
     */
 
-    'paths' => ['api/v1/desktop/*', 'api/*'],
+    'paths' => ['api/v1/desktop/*', 'api/user'],
 
     'allowed_methods' => ['*'],
 

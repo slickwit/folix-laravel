@@ -8,9 +8,9 @@ use App\Mail\OwnerWorkspaceInvitationMail;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\ModuleAccessService;
+use App\Services\OrganizationProvisioningService;
 use App\Support\AuditLog;
 use App\Support\OrganizationContext;
-use App\Support\RolePermissionSync;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +22,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
-use Spatie\Permission\PermissionRegistrar;
 
 class AdminOrganizationController extends Controller
 {
@@ -157,7 +156,7 @@ class AdminOrganizationController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, OrganizationProvisioningService $provisioning): RedirectResponse
     {
         $validated = $request->validate([
             'organization_name' => ['required', 'string', 'max:255'],
@@ -182,70 +181,18 @@ class AdminOrganizationController extends Controller
             : 30;
         $tempPassword = Str::password(12, symbols: false);
 
-        [$organization, $owner] = DB::transaction(function () use (
-            $organizationName,
-            $ownerName,
-            $ownerEmail,
-            $trialDays,
-            $tempPassword,
-            $actor,
-        ): array {
-            $slugBase = Str::slug($organizationName) ?: 'workspace';
+        $provisioned = $provisioning->provisionWorkspace(
+            organizationName: $organizationName,
+            ownerName: $ownerName,
+            ownerEmail: $ownerEmail,
+            plainPassword: $tempPassword,
+            mustChangePassword: true,
+            trialDurationDays: $trialDays,
+            actor: $actor,
+        );
 
-            $organization = Organization::query()->create([
-                'name' => $organizationName,
-                'slug' => $slugBase.'-'.Str::lower(Str::random(6)),
-                'timezone' => 'Asia/Manila',
-                'default_currency' => 'PHP',
-                'onboarding_completed_at' => null,
-                'plan_tier' => Organization::PLAN_FREE_TRIAL,
-                'subscription_status' => Organization::SUBSCRIPTION_PENDING_TRIAL,
-                'trial_duration_days' => $trialDays,
-                'metadata' => null,
-            ]);
-
-            $owner = User::query()->create([
-                'name' => $ownerName,
-                'email' => $ownerEmail,
-                'password' => Hash::make($tempPassword),
-            ]);
-
-            $owner->forceFill([
-                'email_verified_at' => now(),
-                'must_change_password' => true,
-            ])->save();
-
-            $organization->users()->attach($owner->id, ['role' => OrganizationRole::Owner->value]);
-
-            $registrar = app(PermissionRegistrar::class);
-            $previousTeamId = $registrar->getPermissionsTeamId();
-            try {
-                RolePermissionSync::syncCatalog();
-                $registrar->setPermissionsTeamId($organization->id);
-                $owner->unsetRelation('roles')->unsetRelation('permissions');
-                $owner->assignRole(OrganizationRole::Owner->value);
-            } finally {
-                $registrar->setPermissionsTeamId($previousTeamId);
-                $owner->unsetRelation('roles')->unsetRelation('permissions');
-            }
-
-            app(OrganizationContext::class)->run($organization->id, static function () use ($organization, $owner, $trialDays, $actor): void {
-                AuditLog::record(
-                    'organization',
-                    'provisioned',
-                    "Provisioned workspace {$organization->name} for {$owner->email}.",
-                    $organization,
-                    [
-                        'owner_email' => $owner->email,
-                        'trial_duration_days' => $trialDays,
-                        'plan_tier' => Organization::PLAN_FREE_TRIAL,
-                    ],
-                    causer: $actor,
-                );
-            });
-
-            return [$organization, $owner];
-        });
+        $organization = $provisioned['organization'];
+        $owner = $provisioned['owner'];
 
         $loginUrl = route('login');
 

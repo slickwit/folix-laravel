@@ -56,4 +56,31 @@ return [
     |
     */
     'support_email' => env('FOLIX_SUPPORT_EMAIL', env('MAIL_FROM_ADDRESS', 'support@folix.app')),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Self-Serve Free Trial Signup
+    |--------------------------------------------------------------------------
+    |
+    | Settings for the public trial request API (CORS allowlist, founder
+    | notification emails, reply-to headers, and activation link TTL).
+    |
+    */
+    'trial' => [
+        'allowed_origins' => array_values(array_unique(array_filter(array_map(
+            static fn (string $origin): string => rtrim(strtolower(trim($origin)), '/'),
+            explode(',', (string) env(
+                'TRIAL_ALLOWED_ORIGINS',
+                env('APP_ENV', 'production') === 'local'
+                    ? 'https://folixdesk.com,https://www.folixdesk.com,http://localhost:4321,http://127.0.0.1:4321'
+                    : 'https://folixdesk.com,https://www.folixdesk.com',
+            )),
+        )))),
+        'notification_email' => env('TRIAL_NOTIFICATION_EMAIL', 'kenneth@folixdesk.com'),
+        'reply_to_address' => env('MAIL_REPLY_TO_ADDRESS', 'kenneth@folixdesk.com'),
+        'reply_to_name' => env('MAIL_REPLY_TO_NAME', 'Kenneth from Folix'),
+        'token_ttl_hours' => max(1, (int) env('TRIAL_TOKEN_TTL_HOURS', 24)),
+        'default_duration_days' => max(7, (int) env('TRIAL_DEFAULT_DURATION_DAYS', 30)),
+        'marketing_url' => rtrim((string) env('FOLIX_MARKETING_URL', 'https://folixdesk.com'), '/'),
+    ],
 ];
