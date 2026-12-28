@@ -3,7 +3,6 @@ import { AdminSidebar } from '@/components/admin-sidebar';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import {
     applyContentWidthToDocument,
     applyThemeToDocument,
@@ -18,8 +17,6 @@ export default function AdminLayout({
     breadcrumbs?: BreadcrumbItem[];
     children: React.ReactNode;
 }) {
-    useFlashToast();
-
     const theme = useUiPreferencesStore((state) => state.theme);
     const contentWidth = useUiPreferencesStore((state) => state.contentWidth);
 

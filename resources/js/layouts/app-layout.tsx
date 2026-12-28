@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { GlobalCommandPalette } from '@/components/global-command-palette';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { WorkflowTourController } from '@/components/workflow-tour-controller';
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import {
@@ -20,8 +19,6 @@ export default function AppLayout({
     breadcrumbs?: BreadcrumbItem[];
     children: React.ReactNode;
 }) {
-    useFlashToast();
-
     const theme = useUiPreferencesStore((state) => state.theme);
     const contentWidth = useUiPreferencesStore((state) => state.contentWidth);
     const { organization } = useWorkspaceOrganization();
