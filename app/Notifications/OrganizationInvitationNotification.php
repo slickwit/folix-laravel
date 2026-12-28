@@ -6,12 +6,14 @@ use App\Enums\OrganizationRole;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\User;
+use App\Services\CommunicationLogService;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Symfony\Component\Mime\Email;
 
 class OrganizationInvitationNotification extends Notification implements ShouldQueue, ShouldQueueAfterCommit
 {
@@ -62,6 +64,14 @@ class OrganizationInvitationNotification extends Notification implements ShouldQ
             actionUrl: $inviteUrl,
             organizationLogoUrl: $orgLogoUrl,
             organizationName: $this->organization->name,
-        );
+        )->withSymfonyMessage(function (Email $message): void {
+            CommunicationLogService::applyHeaders($message, [
+                'org_id' => $this->organization->id,
+                'category' => 'team',
+                'template_key' => 'team.organization_invitation',
+                'triggered_by' => $this->inviter?->id,
+                'sensitive' => true,
+            ]);
+        });
     }
 }

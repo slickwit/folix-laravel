@@ -124,7 +124,25 @@ final class AppointmentReminderService
                 replyToEmail: is_string($organization->contact_email) && trim($organization->contact_email) !== ''
                     ? trim($organization->contact_email)
                     : null,
+                organizationId: $organization->id,
+                clientId: $appointment->client_id,
+                triggeredByUserId: $actor->id,
+                templateKey: $kind === self::KIND_REMINDER ? 'reminders.appointment' : "reminders.appointment_{$kind}",
             ));
+        } else {
+            app(CommunicationLogService::class)->logChannelMessage(
+                organization: $organization,
+                channel: $channel,
+                category: 'reminders',
+                clientId: $appointment->client_id,
+                recipientName: $appointment->client_name,
+                recipientAddress: $appointment->client_phone ?? ($cleanEmail ?? 'not-provided'),
+                subject: trim($subject),
+                body: trim($message),
+                actor: $actor,
+                templateKey: $kind === self::KIND_REMINDER ? 'reminders.appointment' : "reminders.appointment_{$kind}",
+                metadata: ['appointment_id' => $appointment->id, 'kind' => $kind],
+            );
         }
 
         $appointment->forceFill([

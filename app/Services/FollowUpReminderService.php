@@ -131,7 +131,25 @@ final class FollowUpReminderService
                 replyToEmail: is_string($organization->contact_email) && trim($organization->contact_email) !== ''
                     ? trim($organization->contact_email)
                     : null,
+                organizationId: $organization->id,
+                clientId: $record->client_id,
+                triggeredByUserId: $actor->id,
+                templateKey: "follow_ups.{$bucket}",
             ));
+        } else {
+            app(CommunicationLogService::class)->logChannelMessage(
+                organization: $organization,
+                channel: $channel,
+                category: 'follow_ups',
+                clientId: $record->client_id,
+                recipientName: $record->client->display_name,
+                recipientAddress: $record->client->phone ?? ($cleanEmail ?? 'not-provided'),
+                subject: trim($subject),
+                body: trim($message),
+                actor: $actor,
+                templateKey: "follow_ups.{$bucket}",
+                metadata: ['service_record_id' => $record->id, 'bucket' => $bucket],
+            );
         }
 
         $record->markFollowUpReminded();

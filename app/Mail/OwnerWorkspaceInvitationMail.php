@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\CommunicationLogService;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -10,6 +11,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Symfony\Component\Mime\Email;
 
 class OwnerWorkspaceInvitationMail extends Mailable implements ShouldQueue, ShouldQueueAfterCommit
 {
@@ -29,12 +31,25 @@ class OwnerWorkspaceInvitationMail extends Mailable implements ShouldQueue, Shou
         public string $temporaryPassword,
         public string $loginUrl,
         public int $trialDurationDays,
+        public ?string $organizationId = null,
+        public ?int $triggeredByUserId = null,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
             subject: $this->renderTemplate()['subject'],
+            using: [
+                function (Email $message): void {
+                    CommunicationLogService::applyHeaders($message, [
+                        'org_id' => $this->organizationId,
+                        'category' => 'onboarding',
+                        'template_key' => 'onboarding.owner_workspace_invitation',
+                        'triggered_by' => $this->triggeredByUserId,
+                        'sensitive' => true,
+                    ]);
+                },
+            ],
         );
     }
 

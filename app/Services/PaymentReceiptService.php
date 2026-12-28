@@ -246,7 +246,25 @@ final class PaymentReceiptService
                 replyToEmail: is_string($organization->contact_email) && trim($organization->contact_email) !== ''
                     ? trim($organization->contact_email)
                     : null,
+                organizationId: $organization->id,
+                clientId: $payment->client_id,
+                triggeredByUserId: $actor->id,
             ));
+        } else {
+            $payment->loadMissing('client:id,display_name,phone');
+            app(CommunicationLogService::class)->logChannelMessage(
+                organization: $organization,
+                channel: $channel,
+                category: 'billing',
+                clientId: $payment->client_id,
+                recipientName: $payment->client?->display_name,
+                recipientAddress: $payment->client->phone ?? ($cleanEmail ?? 'not-provided'),
+                subject: trim($subject),
+                body: trim($message),
+                actor: $actor,
+                templateKey: 'billing.payment_receipt',
+                metadata: ['payment_id' => $payment->id],
+            );
         }
 
         $payment->markReceiptSent();

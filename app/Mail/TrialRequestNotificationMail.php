@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\CommunicationLogService;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -11,6 +12,7 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Symfony\Component\Mime\Email;
 
 class TrialRequestNotificationMail extends Mailable implements ShouldQueue, ShouldQueueAfterCommit
 {
@@ -37,6 +39,14 @@ class TrialRequestNotificationMail extends Mailable implements ShouldQueue, Shou
         return new Envelope(
             replyTo: [new Address($this->applicantEmail, $this->applicantName)],
             subject: $this->renderTemplate()['subject'],
+            using: [
+                static function (Email $message): void {
+                    CommunicationLogService::applyHeaders($message, [
+                        'category' => 'onboarding',
+                        'template_key' => 'trial.request_notification',
+                    ]);
+                },
+            ],
         );
     }
 

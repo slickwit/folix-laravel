@@ -27,3 +27,8 @@ Schedule::command('folix:dispatch-alerts --only=monthly-report')
     ->monthlyOn(1, '08:30')
     ->timezone('Asia/Manila')
     ->withoutOverlapping();
+
+Schedule::command('folix:prune-communication-bodies --days=90')
+    ->dailyAt('03:30')
+    ->timezone('Asia/Manila')
+    ->withoutOverlapping();

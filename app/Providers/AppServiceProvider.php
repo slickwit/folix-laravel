@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\CommunicationLogService;
 use App\Services\EmailTemplateService;
 use App\Services\ImpersonationService;
 use App\Support\OrganizationContext;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\Mime\Email;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -100,7 +102,7 @@ class AppServiceProvider extends ServiceProvider
                 'email' => $email,
             ], false));
 
-            return app(EmailTemplateService::class)->buildMailMessage(
+            $message = app(EmailTemplateService::class)->buildMailMessage(
                 key: 'auth.reset_password',
                 variables: [
                     'name' => $name,
@@ -110,13 +112,21 @@ class AppServiceProvider extends ServiceProvider
                 ],
                 actionUrl: $resetUrl,
             );
+
+            return $message->withSymfonyMessage(static function (Email $symfonyMessage): void {
+                CommunicationLogService::applyHeaders($symfonyMessage, [
+                    'category' => 'auth',
+                    'template_key' => 'auth.reset_password',
+                    'sensitive' => true,
+                ]);
+            });
         });
 
         VerifyEmail::toMailUsing(static function (object $notifiable, string $url) {
             $email = $notifiable instanceof User ? $notifiable->email : '';
             $name = $notifiable instanceof User ? $notifiable->name : 'there';
 
-            return app(EmailTemplateService::class)->buildMailMessage(
+            $message = app(EmailTemplateService::class)->buildMailMessage(
                 key: 'auth.verify_email',
                 variables: [
                     'name' => $name,
@@ -125,6 +135,14 @@ class AppServiceProvider extends ServiceProvider
                 ],
                 actionUrl: $url,
             );
+
+            return $message->withSymfonyMessage(static function (Email $symfonyMessage): void {
+                CommunicationLogService::applyHeaders($symfonyMessage, [
+                    'category' => 'auth',
+                    'template_key' => 'auth.verify_email',
+                    'sensitive' => true,
+                ]);
+            });
         });
     }
 

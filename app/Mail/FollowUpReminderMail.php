@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\CommunicationLogService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -10,6 +11,7 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Symfony\Component\Mime\Email;
 
 class FollowUpReminderMail extends Mailable implements ShouldQueue, ShouldQueueAfterCommit
 {
@@ -27,6 +29,10 @@ class FollowUpReminderMail extends Mailable implements ShouldQueue, ShouldQueueA
         public string $subjectLine,
         public string $messageBody,
         public ?string $replyToEmail = null,
+        public ?string $organizationId = null,
+        public ?string $clientId = null,
+        public ?int $triggeredByUserId = null,
+        public string $templateKey = 'follow_ups.reminder',
     ) {}
 
     public function envelope(): Envelope
@@ -39,6 +45,17 @@ class FollowUpReminderMail extends Mailable implements ShouldQueue, ShouldQueueA
         return new Envelope(
             subject: $this->subjectLine,
             replyTo: $replyTo,
+            using: [
+                function (Email $message): void {
+                    CommunicationLogService::applyHeaders($message, [
+                        'org_id' => $this->organizationId,
+                        'client_id' => $this->clientId,
+                        'category' => 'follow_ups',
+                        'template_key' => $this->templateKey,
+                        'triggered_by' => $this->triggeredByUserId,
+                    ]);
+                },
+            ],
         );
     }
 

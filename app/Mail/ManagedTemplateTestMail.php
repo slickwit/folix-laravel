@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Services\CommunicationLogService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -10,6 +11,7 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Symfony\Component\Mime\Email;
 
 class ManagedTemplateTestMail extends Mailable implements ShouldQueue, ShouldQueueAfterCommit
 {
@@ -56,6 +58,14 @@ class ManagedTemplateTestMail extends Mailable implements ShouldQueue, ShouldQue
         return new Envelope(
             replyTo: $replyTo,
             subject: $subject,
+            using: [
+                static function (Email $message): void {
+                    CommunicationLogService::applyHeaders($message, [
+                        'category' => 'system',
+                        'template_key' => 'system.template_test',
+                    ]);
+                },
+            ],
         );
     }
 

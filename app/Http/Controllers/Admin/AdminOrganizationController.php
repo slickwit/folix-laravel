@@ -203,6 +203,8 @@ class AdminOrganizationController extends Controller
             temporaryPassword: $tempPassword,
             loginUrl: $loginUrl,
             trialDurationDays: $trialDays,
+            organizationId: $organization->id,
+            triggeredByUserId: $actor->id,
         ));
 
         Inertia::flash('toast', [
@@ -269,6 +271,8 @@ class AdminOrganizationController extends Controller
             temporaryPassword: $tempPassword,
             loginUrl: $loginUrl,
             trialDurationDays: $organization->trial_duration_days,
+            organizationId: $organization->id,
+            triggeredByUserId: $actor->id,
         ));
 
         Inertia::flash('toast', [

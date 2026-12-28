@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Mail\ClientServiceRecordSummaryMail;
+use App\Models\CommunicationLog;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
@@ -214,7 +215,13 @@ final class ServiceRecordSummaryService
         $payload = $this->buildPayload($organization, $record, $includeDetailedNotes, $customMessage);
 
         Mail::to($recipientEmail)->send(
-            new ClientServiceRecordSummaryMail($payload, $organization->contact_email),
+            new ClientServiceRecordSummaryMail(
+                summary: $payload,
+                replyToEmail: $organization->contact_email,
+                organizationId: $organization->id,
+                clientId: $record->client_id,
+                triggeredByUserId: $actor->id,
+            ),
         );
 
         if ($saveEmailToClient && ($record->client->email === null || trim($record->client->email) === '')) {
@@ -249,6 +256,24 @@ final class ServiceRecordSummaryService
         $wasUnpaid = $paymentState['billed_amount_minor'] > 0 && ! $paymentState['is_fully_paid'];
 
         $record->recordSummaryDelivery('clipboard', null);
+        $record->loadMissing(['organization', 'client:id,display_name,phone,email']);
+
+        if ($record->organization !== null) {
+            $payload = $this->buildPayload($record->organization, $record, $includeDetailedNotes);
+            app(CommunicationLogService::class)->logChannelMessage(
+                organization: $record->organization,
+                channel: CommunicationLog::CHANNEL_COPY,
+                category: 'billing',
+                clientId: $record->client_id,
+                recipientName: $record->client->display_name,
+                recipientAddress: $record->client->phone ?? ($record->client->email ?? 'not-provided'),
+                subject: "{$record->organization->name} — {$record->title}",
+                body: (string) ($payload['plain_text'] ?? ''),
+                actor: $actor,
+                templateKey: 'billing.visit_summary',
+                metadata: ['service_record_id' => $record->id, 'include_detailed_notes' => $includeDetailedNotes],
+            );
+        }
 
         AuditLog::record(
             'service_record',
