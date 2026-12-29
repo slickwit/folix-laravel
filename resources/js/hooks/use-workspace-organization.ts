@@ -47,6 +47,7 @@ const DEFAULT_SIDEBAR_COUNTS: WorkspaceSidebarCounts = {
     dueFollowUps: 0,
     todayAppointments: 0,
     pendingReceivables: 0,
+    pendingBookings: 0,
 };
 
 export function useWorkspaceOrganization(): {

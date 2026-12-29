@@ -2,7 +2,8 @@ import { QrCode, Wifi } from 'lucide-react';
 import { formatPhPhoneDisplay } from '@/lib/format-phone';
 import { cn } from '@/lib/utils';
 
-export type QrCardType = 'intake' | 'payment' | 'link' | 'wifi' | 'custom';
+export type QrCardType =
+    'intake' | 'booking' | 'payment' | 'link' | 'wifi' | 'custom';
 export type QrLogoPosition =
     'top_center' | 'top_left' | 'center_qr' | 'both' | 'hidden';
 export type QrLogoSource = 'organization' | 'custom';
@@ -51,6 +52,7 @@ export type QrCardPreviewProps = {
 
 const TYPE_LABELS: Record<QrCardType, string> = {
     intake: 'Intake Form',
+    booking: 'Book Online',
     payment: 'Scan to Pay',
     link: 'Quick Link',
     wifi: 'Guest Wi-Fi',

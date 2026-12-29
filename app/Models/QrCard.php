@@ -43,6 +43,8 @@ class QrCard extends Model implements HasMedia
 
     public const TYPE_INTAKE = 'intake';
 
+    public const TYPE_BOOKING = 'booking';
+
     public const TYPE_PAYMENT = 'payment';
 
     public const TYPE_LINK = 'link';
@@ -56,6 +58,7 @@ class QrCard extends Model implements HasMedia
      */
     public const TYPES = [
         self::TYPE_INTAKE,
+        self::TYPE_BOOKING,
         self::TYPE_PAYMENT,
         self::TYPE_LINK,
         self::TYPE_WIFI,

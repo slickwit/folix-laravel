@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\QrCard;
 use App\Models\User;
 use App\Services\LogoUploadService;
+use App\Services\OnlineBooking\BookingSlugService;
 use App\Services\QrCardService;
 use App\Support\WorkspaceOrganization;
 use Illuminate\Http\JsonResponse;
@@ -23,12 +24,14 @@ class QrCardController extends Controller
         Request $request,
         WorkspaceOrganization $workspace,
         QrCardService $qrCards,
+        BookingSlugService $bookingSlugs,
     ): Response {
         $organization = $workspace->requireModel();
         $user = $request->user();
         $canManage = $user instanceof User && $user->isOwnerOf($organization);
 
         $qrCards->ensureDefaultIntakeCard($organization);
+        $bookingSetting = $bookingSlugs->ensureSettingsForOrganization($organization);
 
         $cards = QrCard::query()
             ->with('media')
@@ -44,6 +47,12 @@ class QrCardController extends Controller
             'cards' => $cards,
             'branding' => $this->serializeBranding($organization),
             'can_manage' => $canManage,
+            'online_booking' => [
+                'is_enabled' => (bool) $bookingSetting->is_enabled,
+                'slug' => $bookingSetting->slug,
+                'url' => route('public.booking.show', ['slug' => $bookingSetting->slug, 'src' => 'qr']),
+                'settings_url' => route('workspace.online-booking.index', ['tab' => 'settings']),
+            ],
         ]);
     }
 

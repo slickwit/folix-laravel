@@ -6,6 +6,7 @@ use App\Enums\OrganizationRole;
 use App\Enums\WorkspacePermission;
 use App\Models\Appointment;
 use App\Models\IntakeSubmission;
+use App\Models\OnlineBookingRequest;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\ServiceRecord;
@@ -108,7 +109,7 @@ final class WorkspaceOrganization
     }
 
     /**
-     * @return ?array{id: string, name: string, slogan: ?string, contactEmail: ?string, address: ?string, phone: ?string, acceptsThirdPartyPayers: bool, isVatRegistered: bool, enabledModules: list<string>, entitledModules: list<string>, displaySettings: array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}, logoUrl: ?string, logoThumbUrl: ?string, logoHeaderUrl: ?string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int}, subscription: array{status: string, planTier: string, trialDaysRemaining: ?int, endsAt: ?string}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
+     * @return ?array{id: string, name: string, slogan: ?string, contactEmail: ?string, address: ?string, phone: ?string, acceptsThirdPartyPayers: bool, isVatRegistered: bool, enabledModules: list<string>, entitledModules: list<string>, displaySettings: array{show_slogan_on_intake: bool, show_slogan_on_qr: bool, show_slogan_on_prints: bool, show_slogan_in_sidebar: bool}, logoUrl: ?string, logoThumbUrl: ?string, logoHeaderUrl: ?string, slug: string, timezone: string, defaultCurrency: ?string, presetKey: ?string, currentRole: ?string, permissions: array{manageClients: bool, manageServiceRecords: bool, managePayments: bool, createPayments: bool, confirmPayments: bool, manageOrganization: bool, manageTeam: bool, manageIntakeForms: bool, voidOrReplacePayments: bool, deleteAttachments: bool, viewActivityLog: bool, viewReports: bool, manageServiceCatalog: bool, manageAppointments: bool}, sidebarCounts: array{unlinkedCheckIns: int, dueFollowUps: int, todayAppointments: int, pendingReceivables: int, pendingBookings: int}, subscription: array{status: string, planTier: string, trialDaysRemaining: ?int, endsAt: ?string}, labels: array{organization: string, client: string, clients: string, serviceRecord: string, serviceRecords: string, intakeForm: string, intakeSubmission: string, receivables: string, provider: string}, paymentMethods: array<string, string>, verticalConfig: ?array<string, mixed>}
      */
     public function toInertiaProp(?User $user = null): ?array
     {
@@ -163,6 +164,13 @@ final class WorkspaceOrganization
                 ->count()
             : 0;
 
+        $pendingBookings = $canManageAppointments
+            ? OnlineBookingRequest::query()
+                ->where('organization_id', $organization->id)
+                ->where('status', OnlineBookingRequest::STATUS_PENDING)
+                ->count()
+            : 0;
+
         $moduleAccess = app(ModuleAccessService::class);
         $activeModules = $moduleAccess->activeModuleKeys($organization);
         $entitledModules = $moduleAccess->entitledModuleKeys($organization);
@@ -209,6 +217,7 @@ final class WorkspaceOrganization
                 'dueFollowUps' => $dueFollowUps,
                 'todayAppointments' => $todayAppointments,
                 'pendingReceivables' => $pendingReceivables,
+                'pendingBookings' => $pendingBookings,
             ],
             'subscription' => [
                 'status' => $organization->effectiveSubscriptionStatus(),

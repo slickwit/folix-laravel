@@ -58,6 +58,7 @@ export type WorkspaceSidebarCounts = {
     dueFollowUps: number;
     todayAppointments: number;
     pendingReceivables: number;
+    pendingBookings?: number;
 };
 
 export type WorkspaceSubscription = {

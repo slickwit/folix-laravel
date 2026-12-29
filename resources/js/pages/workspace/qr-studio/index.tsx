@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     AlertTriangle,
+    CalendarCheck2,
     CheckCircle2,
     CreditCard,
     Download,
@@ -112,6 +113,12 @@ type QrStudioProps = {
     cards: QrCardItem[];
     branding: QrCardBranding;
     can_manage: boolean;
+    online_booking?: {
+        is_enabled: boolean;
+        slug: string;
+        url: string;
+        settings_url: string;
+    };
 };
 
 const ACCENT_PRESETS = [
@@ -150,6 +157,11 @@ const TYPE_META: Record<
     }
 > = {
     intake: { label: 'Intake Form', icon: FileText, badgeVariant: 'success' },
+    booking: {
+        label: 'Book Online',
+        icon: CalendarCheck2,
+        badgeVariant: 'success',
+    },
     payment: {
         label: 'Payment / QRPh',
         icon: CreditCard,
@@ -161,7 +173,7 @@ const TYPE_META: Record<
 };
 
 const cardSchema = z.object({
-    type: z.enum(['intake', 'payment', 'link', 'wifi', 'custom']),
+    type: z.enum(['intake', 'booking', 'payment', 'link', 'wifi', 'custom']),
     title: z.string().max(120),
     badge_label: z.string().max(40),
     show_badge: z.boolean(),
@@ -246,6 +258,7 @@ export default function QrStudioIndex({
     cards,
     branding,
     can_manage,
+    online_booking,
 }: QrStudioProps) {
     useEffect(() => {
         setLayoutProps({
@@ -296,6 +309,29 @@ export default function QrStudioIndex({
     });
 
     const watchedValues = useWatch({ control: form.control });
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !can_manage) {
+            return;
+        }
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('preset') === 'booking') {
+            setCreatingNew(true);
+            setSelectedCardId(null);
+            form.reset({
+                ...defaultValuesForCard(null, hasOrgLogo),
+                type: 'booking',
+                title: 'Book Your Next Visit',
+                badge_label: 'BOOK ONLINE',
+                subtitle:
+                    'Scan with your phone camera to choose a service and time online.',
+                footer_note: 'No app download needed.',
+                accent_color: '#059669',
+            });
+        }
+        // Run only once on initial mount when deep-linked from Online Booking
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const resetTransientStates = () => {
         setDecodeError(null);
@@ -754,6 +790,10 @@ export default function QrStudioIndex({
                                                                         (Permanent)
                                                                     </SelectItem>
                                                                 )}
+                                                                <SelectItem value="booking">
+                                                                    Book Online
+                                                                    (Live Link)
+                                                                </SelectItem>
                                                                 <SelectItem value="payment">
                                                                     Payment /
                                                                     QRPh
@@ -817,6 +857,31 @@ export default function QrStudioIndex({
                                                 )}
                                             />
                                         </div>
+
+                                        {watchedValues.type === 'booking' &&
+                                            online_booking &&
+                                            !online_booking.is_enabled && (
+                                                <Alert>
+                                                    <AlertTriangle className="size-4" />
+                                                    <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                                        <span>
+                                                            Online Booking is
+                                                            currently paused.
+                                                            Enable it so scanned
+                                                            QR codes accept
+                                                            bookings right away.
+                                                        </span>
+                                                        <Link
+                                                            href={
+                                                                online_booking.settings_url
+                                                            }
+                                                            className="font-semibold underline"
+                                                        >
+                                                            Open Settings
+                                                        </Link>
+                                                    </AlertDescription>
+                                                </Alert>
+                                            )}
 
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                             <FormField

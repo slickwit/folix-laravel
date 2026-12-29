@@ -9,6 +9,7 @@ import {
     ClipboardList,
     Compass,
     FileText,
+    Globe,
     History,
     LayoutGrid,
     Package,
@@ -29,6 +30,7 @@ import { index as followUpsIndex } from '@/actions/App/Http/Controllers/Workspac
 import { index as helpIndex } from '@/actions/App/Http/Controllers/Workspace/HelpController';
 import { index as intakeFormsIndex } from '@/actions/App/Http/Controllers/Workspace/IntakeFormController';
 import { index as inventoryIndex } from '@/actions/App/Http/Controllers/Workspace/InventoryController';
+import { index as onlineBookingIndex } from '@/actions/App/Http/Controllers/Workspace/OnlineBookingController';
 import { index as paymentsIndex } from '@/actions/App/Http/Controllers/Workspace/PaymentController';
 import { index as qrStudioIndex } from '@/actions/App/Http/Controllers/Workspace/QrCardController';
 import { index as receivablesIndex } from '@/actions/App/Http/Controllers/Workspace/ReceivablesController';
@@ -127,6 +129,17 @@ export function AppSidebar() {
                                         icon: CalendarDays,
                                         badge: sidebarCounts.todayAppointments,
                                         badgeVariant: 'neutral' as const,
+                                    },
+                                    {
+                                        title: 'Online Booking',
+                                        href: onlineBookingIndex(),
+                                        icon: Globe,
+                                        badge:
+                                            (sidebarCounts.pendingBookings ??
+                                                0) > 0
+                                                ? sidebarCounts.pendingBookings
+                                                : undefined,
+                                        badgeVariant: 'warning' as const,
                                     },
                                 ]
                               : []),

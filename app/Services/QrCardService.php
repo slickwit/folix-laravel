@@ -6,6 +6,7 @@ use App\Models\IntakeForm;
 use App\Models\Organization;
 use App\Models\QrCard;
 use App\Models\User;
+use App\Services\OnlineBooking\BookingSlugService;
 use App\Support\AuditLog;
 use App\Support\OrganizationContext;
 use App\Support\WorkspaceOrganization;
@@ -84,6 +85,12 @@ final class QrCardService
             }
 
             return url('/');
+        }
+
+        if ($card->type === QrCard::TYPE_BOOKING) {
+            $setting = app(BookingSlugService::class)->ensureSettingsForOrganization($organization);
+
+            return route('public.booking.show', ['slug' => $setting->slug, 'src' => 'qr']);
         }
 
         if ($card->type === QrCard::TYPE_WIFI) {
