@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -388,5 +389,21 @@ class Organization extends Model implements HasMedia
     public function invitations(): HasMany
     {
         return $this->hasMany(OrganizationInvitation::class);
+    }
+
+    /**
+     * @return HasOne<OnlineBookingSetting, $this>
+     */
+    public function onlineBookingSetting(): HasOne
+    {
+        return $this->hasOne(OnlineBookingSetting::class);
+    }
+
+    /**
+     * @return HasMany<OnlineBookingRequest, $this>
+     */
+    public function onlineBookingRequests(): HasMany
+    {
+        return $this->hasMany(OnlineBookingRequest::class);
     }
 }

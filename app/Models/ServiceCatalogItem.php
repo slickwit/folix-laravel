@@ -30,6 +30,8 @@ class ServiceCatalogItem extends Model
         'default_price_minor',
         'default_duration_minutes',
         'is_active',
+        'is_bookable_online',
+        'booking_duration_minutes',
     ];
 
     /**
@@ -42,7 +44,16 @@ class ServiceCatalogItem extends Model
             'default_duration_minutes' => 'integer',
             'default_follow_up_days' => 'integer',
             'is_active' => 'boolean',
+            'is_bookable_online' => 'boolean',
+            'booking_duration_minutes' => 'integer',
         ];
+    }
+
+    public function effectiveBookingDurationMinutes(int $fallback): int
+    {
+        $duration = $this->booking_duration_minutes ?? $this->default_duration_minutes ?? $fallback;
+
+        return max(5, $duration);
     }
 
     /**

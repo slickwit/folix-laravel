@@ -22,6 +22,8 @@ class Appointment extends Model
 
     public const BOOKING_WALK_IN = 'walk_in';
 
+    public const SOURCE_ONLINE_BOOKING = 'online_booking';
+
     public const BOOKING_TYPES = [
         self::BOOKING_SCHEDULED,
         self::BOOKING_WALK_IN,
@@ -65,6 +67,7 @@ class Appointment extends Model
         'scheduled_start_at',
         'scheduled_end_at',
         'booking_type',
+        'source',
         'status',
         'notes',
         'last_reminded_at',
