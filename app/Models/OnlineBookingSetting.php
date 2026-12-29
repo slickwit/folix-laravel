@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $slot_interval_minutes
  * @property int $default_duration_minutes
  * @property int $buffer_minutes
+ * @property bool $allow_overlapping_bookings
  * @property int $max_concurrent_bookings
  * @property int $min_lead_time_minutes
  * @property int $max_advance_days
@@ -79,6 +80,7 @@ class OnlineBookingSetting extends Model
         'slot_interval_minutes',
         'default_duration_minutes',
         'buffer_minutes',
+        'allow_overlapping_bookings',
         'max_concurrent_bookings',
         'min_lead_time_minutes',
         'max_advance_days',
@@ -102,6 +104,7 @@ class OnlineBookingSetting extends Model
             'slot_interval_minutes' => 'integer',
             'default_duration_minutes' => 'integer',
             'buffer_minutes' => 'integer',
+            'allow_overlapping_bookings' => 'boolean',
             'max_concurrent_bookings' => 'integer',
             'min_lead_time_minutes' => 'integer',
             'max_advance_days' => 'integer',
@@ -181,6 +184,15 @@ class OnlineBookingSetting extends Model
         sort($dates);
 
         return $dates;
+    }
+
+    public function effectiveMaxConcurrentBookings(): int
+    {
+        if (! $this->allow_overlapping_bookings) {
+            return 1;
+        }
+
+        return max(1, (int) $this->max_concurrent_bookings);
     }
 
     /**

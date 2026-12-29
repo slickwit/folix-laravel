@@ -94,9 +94,10 @@ class OnlineBookingController extends Controller
                 && $availability->hasOverlapConflict(
                     $organization->id,
                     $booking->requested_start_at->utc(),
-                    $booking->requested_end_at->utc(),
-                    $setting->max_concurrent_bookings,
+                    $booking->requested_end_at->utc()->addMinutes(max(0, $setting->buffer_minutes)),
+                    $setting->effectiveMaxConcurrentBookings(),
                     ignoreBookingRequestId: $booking->id,
+                    ignoreAppointmentId: $booking->appointment_id,
                 );
 
             return [
@@ -159,6 +160,7 @@ class OnlineBookingController extends Controller
                 'slot_interval_minutes' => (int) $setting->slot_interval_minutes,
                 'default_duration_minutes' => (int) $setting->default_duration_minutes,
                 'buffer_minutes' => (int) $setting->buffer_minutes,
+                'allow_overlapping_bookings' => (bool) $setting->allow_overlapping_bookings,
                 'max_concurrent_bookings' => (int) $setting->max_concurrent_bookings,
                 'min_lead_time_minutes' => (int) $setting->min_lead_time_minutes,
                 'max_advance_days' => (int) $setting->max_advance_days,
@@ -278,6 +280,7 @@ class OnlineBookingController extends Controller
             'slot_interval_minutes' => ['required', 'integer', Rule::in(OnlineBookingSetting::SLOT_INTERVALS)],
             'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
             'buffer_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'allow_overlapping_bookings' => ['required', 'boolean'],
             'max_concurrent_bookings' => ['required', 'integer', 'min:1', 'max:50'],
             'min_lead_time_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
             'max_advance_days' => ['required', 'integer', 'min:1', 'max:180'],
@@ -308,6 +311,7 @@ class OnlineBookingController extends Controller
             'slot_interval_minutes' => (int) $validated['slot_interval_minutes'],
             'default_duration_minutes' => (int) $validated['default_duration_minutes'],
             'buffer_minutes' => (int) $validated['buffer_minutes'],
+            'allow_overlapping_bookings' => (bool) $validated['allow_overlapping_bookings'],
             'max_concurrent_bookings' => (int) $validated['max_concurrent_bookings'],
             'min_lead_time_minutes' => (int) $validated['min_lead_time_minutes'],
             'max_advance_days' => (int) $validated['max_advance_days'],

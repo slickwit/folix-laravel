@@ -20,6 +20,7 @@ export type OnlineBookingSettingData = {
     slot_interval_minutes: number;
     default_duration_minutes: number;
     buffer_minutes: number;
+    allow_overlapping_bookings: boolean;
     max_concurrent_bookings: number;
     min_lead_time_minutes: number;
     max_advance_days: number;

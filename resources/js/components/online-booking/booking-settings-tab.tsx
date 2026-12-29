@@ -911,6 +911,32 @@ export function BookingSettingsTab({
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2 md:grid-cols-3">
+                        <div className="flex items-start justify-between gap-4 rounded-lg border border-border/70 bg-muted/20 p-3.5 sm:col-span-2 md:col-span-3">
+                            <div className="space-y-0.5">
+                                <Label
+                                    htmlFor="ob-allow-overlapping"
+                                    className="cursor-pointer text-sm font-medium"
+                                >
+                                    Allow overlapping bookings
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                    Allow more than one booking in the same or
+                                    overlapping time window (up to Max
+                                    Concurrent Bookings). Leave off to prevent
+                                    double-booking.
+                                </p>
+                            </div>
+                            <Switch
+                                id="ob-allow-overlapping"
+                                checked={form.allow_overlapping_bookings}
+                                onCheckedChange={(checked) =>
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        allow_overlapping_bookings: checked,
+                                    }))
+                                }
+                            />
+                        </div>
                         <div className="space-y-1.5">
                             <Label className="text-xs">Slot Interval</Label>
                             <Select
@@ -971,13 +997,20 @@ export function BookingSettingsTab({
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-xs">
+                            <Label
+                                className={
+                                    form.allow_overlapping_bookings
+                                        ? 'text-xs'
+                                        : 'text-xs text-muted-foreground'
+                                }
+                            >
                                 Max Concurrent Bookings
                             </Label>
                             <Input
                                 type="number"
                                 min={1}
                                 max={50}
+                                disabled={!form.allow_overlapping_bookings}
                                 value={form.max_concurrent_bookings}
                                 onChange={(e) =>
                                     setForm((prev) => ({
@@ -986,8 +1019,13 @@ export function BookingSettingsTab({
                                             Number(e.target.value) || 1,
                                     }))
                                 }
-                                className="tabular-nums"
+                                className="tabular-nums disabled:opacity-60"
                             />
+                            {!form.allow_overlapping_bookings && (
+                                <p className="text-[11px] text-muted-foreground">
+                                    Locked to 1 while overlapping is disabled
+                                </p>
+                            )}
                         </div>
                         <div className="space-y-1.5">
                             <Label className="text-xs">Min Notice (min)</Label>

@@ -182,6 +182,7 @@ final class BookingSlugService
             'slot_interval_minutes' => 30,
             'default_duration_minutes' => 30,
             'buffer_minutes' => 0,
+            'allow_overlapping_bookings' => false,
             'max_concurrent_bookings' => 1,
             'min_lead_time_minutes' => 120,
             'max_advance_days' => 30,

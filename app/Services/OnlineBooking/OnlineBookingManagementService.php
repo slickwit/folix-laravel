@@ -33,7 +33,7 @@ final class OnlineBookingManagementService
         ?string $staffNote = null,
     ): OnlineBookingRequest {
         $updated = DB::transaction(function () use ($organization, $booking, $actor, $clientId, $staffNote): OnlineBookingRequest {
-            OnlineBookingSetting::query()
+            $setting = OnlineBookingSetting::query()
                 ->where('organization_id', $organization->id)
                 ->lockForUpdate()
                 ->first();
@@ -52,6 +52,25 @@ final class OnlineBookingManagementService
             if ($locked->status === OnlineBookingRequest::STATUS_DECLINED || $locked->status === OnlineBookingRequest::STATUS_CANCELLED) {
                 throw ValidationException::withMessages([
                     'booking' => 'Cannot confirm a declined or cancelled booking request.',
+                ]);
+            }
+
+            $maxConcurrent = $setting !== null ? $setting->effectiveMaxConcurrentBookings() : 1;
+            $bufferMinutes = $setting !== null ? max(0, $setting->buffer_minutes) : 0;
+            $effectiveEndUtc = $locked->requested_end_at->utc()->addMinutes($bufferMinutes);
+
+            $hasConflict = $this->availability->hasOverlapConflict(
+                $organization->id,
+                $locked->requested_start_at->utc(),
+                $effectiveEndUtc,
+                $maxConcurrent,
+                ignoreBookingRequestId: $locked->id,
+                ignoreAppointmentId: $locked->appointment_id,
+            );
+
+            if ($hasConflict) {
+                throw ValidationException::withMessages([
+                    'booking' => 'This time slot overlaps an existing booking. Please reschedule this request to an open slot, or enable overlapping bookings in Settings.',
                 ]);
             }
 
@@ -150,6 +169,7 @@ final class OnlineBookingManagementService
                 ignoreBookingRequestId: $locked->id,
                 ignoreAppointmentId: $locked->appointment_id,
                 bypassEnabledCheck: true,
+                durationMinutesOverride: $locked->duration_minutes > 0 ? $locked->duration_minutes : null,
             );
 
             if (! $isAvailable) {

@@ -30,6 +30,7 @@ final class AvailabilityService
         ?string $ignoreBookingRequestId = null,
         ?string $ignoreAppointmentId = null,
         bool $bypassEnabledCheck = false,
+        ?int $durationMinutesOverride = null,
     ): array {
         if (! $organization->hasActiveAccess()) {
             return [];
@@ -72,12 +73,14 @@ final class AvailabilityService
         $breakEnd = $rule['break_end'] !== null ? $this->parseLocalTime($dayLocal, $rule['break_end']) : null;
         $hasBreak = $breakStart !== null && $breakEnd !== null && $breakStart->lt($breakEnd);
 
-        $duration = $service !== null
-            ? $service->effectiveBookingDurationMinutes($setting->default_duration_minutes)
-            : max(5, $setting->default_duration_minutes);
+        $duration = $durationMinutesOverride !== null && $durationMinutesOverride > 0
+            ? $durationMinutesOverride
+            : ($service !== null
+                ? $service->effectiveBookingDurationMinutes($setting->default_duration_minutes)
+                : max(5, $setting->default_duration_minutes));
         $interval = max(5, $setting->slot_interval_minutes);
         $buffer = max(0, $setting->buffer_minutes);
-        $maxConcurrent = max(1, $setting->max_concurrent_bookings);
+        $maxConcurrent = $setting->effectiveMaxConcurrentBookings();
         $earliestAllowed = $bypassEnabledCheck
             ? $nowLocal
             : $nowLocal->addMinutes(max(0, $setting->min_lead_time_minutes));
@@ -143,6 +146,7 @@ final class AvailabilityService
         ?string $ignoreBookingRequestId = null,
         ?string $ignoreAppointmentId = null,
         bool $bypassEnabledCheck = false,
+        ?int $durationMinutesOverride = null,
     ): bool {
         $slots = $this->getSlotsForDate(
             $organization,
@@ -152,6 +156,7 @@ final class AvailabilityService
             $ignoreBookingRequestId,
             $ignoreAppointmentId,
             $bypassEnabledCheck,
+            $durationMinutesOverride,
         );
 
         foreach ($slots as $slot) {
