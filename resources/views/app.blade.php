@@ -10,7 +10,16 @@
         <meta name="apple-mobile-web-app-title" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="{{ config('app.name', 'Folix') }}">
-        <meta property="og:image" content="{{ asset('images/folix-logo.png') }}">
+        @if (! empty($ogMeta['title']))
+            <meta property="og:title" content="{{ $ogMeta['title'] }}">
+        @endif
+        @if (! empty($ogMeta['description']))
+            <meta property="og:description" content="{{ $ogMeta['description'] }}">
+        @endif
+        @if (! empty($ogMeta['url']))
+            <meta property="og:url" content="{{ $ogMeta['url'] }}">
+        @endif
+        <meta property="og:image" content="{{ $ogMeta['image'] ?? asset('images/folix-logo.png') }}">
         <link rel="manifest" href="/site.webmanifest">
         <meta name="robots" content="noindex, nofollow" />
 

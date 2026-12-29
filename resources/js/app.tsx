@@ -80,6 +80,7 @@ void createInertiaApp({
             case name === 'subscription-expired':
             case name.startsWith('setup/'):
             case name.startsWith('intake/'):
+            case name.startsWith('booking/'):
             case name.startsWith('workspace/print/'):
             case name === 'workspace/clients/print-profile':
             case name === 'workspace/clients/print-payments':
