@@ -23,6 +23,7 @@ class StoreOutreachCampaignRequest extends FormRequest
             'template_id' => ['nullable', 'string', 'exists:outreach_templates,id'],
             'subject' => ['required', 'string', 'max:200'],
             'body_text' => ['required', 'string', 'max:10000'],
+            'cta_label' => ['nullable', 'string', 'max:80'],
             'delay_seconds' => [
                 'required',
                 'integer',

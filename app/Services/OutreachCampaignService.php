@@ -69,6 +69,7 @@ final class OutreachCampaignService
      *     template_id?: string|null,
      *     subject: string,
      *     body_text: string,
+     *     cta_label?: string|null,
      *     delay_seconds: int,
      *     recipients: list<array{email: string, business_name?: string|null, city?: string|null}>,
      *     skip_previously_contacted?: bool
@@ -113,9 +114,11 @@ final class OutreachCampaignService
         }
 
         /** @var array{campaign: OutreachCampaign, queued_ids: list<string>} $created */
-        $created = DB::transaction(static function () use ($actor, $sender, $templateId, $payload, $delaySeconds, $validRows, $suppressedRows, $alreadyContactedRows): array {
+        $created = DB::transaction(function () use ($actor, $sender, $templateId, $payload, $delaySeconds, $validRows, $suppressedRows, $alreadyContactedRows): array {
             $totalCount = count($validRows) + count($suppressedRows) + count($alreadyContactedRows);
             $skippedCount = count($suppressedRows) + count($alreadyContactedRows);
+
+            $ctaLabel = $this->normalizeCtaLabel($payload['cta_label'] ?? null);
 
             $campaign = OutreachCampaign::query()->create([
                 'sender_id' => $sender->id,
@@ -123,6 +126,7 @@ final class OutreachCampaignService
                 'name' => Str::limit(trim($payload['name']), 160, ''),
                 'subject' => Str::limit(trim(str_replace(["\r", "\n"], ' ', $payload['subject'])), 200, ''),
                 'body_text' => trim(str_replace(["\r\n", "\r"], "\n", $payload['body_text'])),
+                'cta_label' => $ctaLabel,
                 'delay_seconds' => $delaySeconds,
                 'status' => OutreachCampaign::STATUS_QUEUED,
                 'total_count' => $totalCount,
@@ -378,6 +382,7 @@ final class OutreachCampaignService
                 'name' => $campaign->name,
                 'subject' => $campaign->subject,
                 'body_text' => $campaign->body_text,
+                'cta_label' => $campaign->cta_label,
                 'delay_seconds' => $campaign->delay_seconds,
                 'status' => $campaign->status,
                 'total_count' => $campaign->total_count,
@@ -524,6 +529,7 @@ final class OutreachCampaignService
             'category' => (string) ($data['category'] ?? OutreachTemplate::CATEGORY_CUSTOM),
             'subject' => Str::limit(trim(str_replace(["\r", "\n"], ' ', (string) $data['subject'])), 200, ''),
             'body_text' => trim(str_replace(["\r\n", "\r"], "\n", (string) $data['body_text'])),
+            'cta_label' => $this->normalizeCtaLabel(is_string($data['cta_label'] ?? null) ? $data['cta_label'] : null),
             'is_default' => (bool) ($data['is_default'] ?? false),
         ];
 
@@ -534,6 +540,17 @@ final class OutreachCampaignService
         }
 
         return OutreachTemplate::query()->create($attributes);
+    }
+
+    private function normalizeCtaLabel(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $cleaned = trim((string) preg_replace('/\s+/', ' ', str_replace(["\r", "\n", "\0"], ' ', $value)));
+
+        return $cleaned !== '' ? Str::limit($cleaned, 80, '') : null;
     }
 
     /**

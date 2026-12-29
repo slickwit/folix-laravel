@@ -10,6 +10,8 @@ final class OutreachTemplateRenderer
 
     public const DEFAULT_SITE_URL = 'https://folixdesk.com';
 
+    public const DEFAULT_CTA_LABEL = 'Try Free for 30 Days';
+
     /**
      * @var list<string>
      */
@@ -20,11 +22,48 @@ final class OutreachTemplateRenderer
         'site_url',
     ];
 
+    public static function isValidHttpUrl(?string $url): bool
+    {
+        if ($url === null) {
+            return false;
+        }
+
+        $trimmed = trim($url);
+        if ($trimmed === '') {
+            return false;
+        }
+
+        if (preg_match('#^https?://#i', $trimmed) !== 1) {
+            return false;
+        }
+
+        if (preg_match('/[\s"\'<>]/', $trimmed) === 1) {
+            return false;
+        }
+
+        return filter_var($trimmed, FILTER_VALIDATE_URL) !== false;
+    }
+
+    public function sanitizeSiteUrl(?string $url): string
+    {
+        $candidate = $this->cleanInline($url);
+        if (self::isValidHttpUrl($candidate)) {
+            return $candidate;
+        }
+
+        $configured = $this->cleanInline((string) config('folix.marketing_url', self::DEFAULT_SITE_URL));
+        if (self::isValidHttpUrl($configured)) {
+            return $configured;
+        }
+
+        return self::DEFAULT_SITE_URL;
+    }
+
     /**
      * @param  array{business_name?: string|null, city?: string|null, sender_name?: string|null, site_url?: string|null}  $variables
-     * @return array{subject: string, text: string, html: string}
+     * @return array{subject: string, text: string, html: string, cta_label: string|null, cta_url: string}
      */
-    public function render(string $subject, string $bodyText, array $variables = []): array
+    public function render(string $subject, string $bodyText, array $variables = [], ?string $ctaLabel = null): array
     {
         $resolved = $this->resolveVariables($variables);
 
@@ -36,16 +75,26 @@ final class OutreachTemplateRenderer
         $renderedText = $this->interpolate($normalizedBody, $resolved);
         $renderedHtml = $this->plainTextToMinimalHtml($renderedText);
 
+        $renderedCtaLabel = null;
+        if ($ctaLabel !== null) {
+            $cleanedCta = $this->cleanInline($this->interpolate($ctaLabel, $resolved));
+            if ($cleanedCta !== '') {
+                $renderedCtaLabel = Str::limit($cleanedCta, 80, '');
+            }
+        }
+
         return [
             'subject' => $renderedSubject !== '' ? $renderedSubject : '(No subject)',
             'text' => $renderedText,
             'html' => $renderedHtml,
+            'cta_label' => $renderedCtaLabel,
+            'cta_url' => $resolved['site_url'],
         ];
     }
 
     /**
      * @param  array{business_name?: string|null, city?: string|null, sender_name?: string|null, site_url?: string|null}  $overrides
-     * @return array{subject: string, text: string, html: string, recipient_label: string}
+     * @return array{subject: string, text: string, html: string, cta_label: string|null, cta_url: string, recipient_label: string}
      */
     public function preview(
         string $subject,
@@ -53,6 +102,7 @@ final class OutreachTemplateRenderer
         ?string $senderName = null,
         array $overrides = [],
         bool $useFallback = false,
+        ?string $ctaLabel = null,
     ): array {
         $businessName = $useFallback
             ? null
@@ -61,17 +111,24 @@ final class OutreachTemplateRenderer
             ? null
             : ($overrides['city'] ?? 'Davao City');
 
-        $rendered = $this->render($subject, $bodyText, [
-            'business_name' => $businessName,
-            'city' => $city,
-            'sender_name' => $senderName ?? ($overrides['sender_name'] ?? self::DEFAULT_SENDER_NAME),
-            'site_url' => $overrides['site_url'] ?? null,
-        ]);
+        $rendered = $this->render(
+            $subject,
+            $bodyText,
+            [
+                'business_name' => $businessName,
+                'city' => $city,
+                'sender_name' => $senderName ?? ($overrides['sender_name'] ?? self::DEFAULT_SENDER_NAME),
+                'site_url' => $overrides['site_url'] ?? null,
+            ],
+            $ctaLabel,
+        );
 
         return [
             'subject' => $rendered['subject'],
             'text' => $rendered['text'],
             'html' => $rendered['html'],
+            'cta_label' => $rendered['cta_label'],
+            'cta_url' => $rendered['cta_url'],
             'recipient_label' => $useFallback
                 ? 'Fallback preview (no business name)'
                 : (trim($businessName) !== '' ? trim($businessName) : 'Sample recipient'),
@@ -84,19 +141,16 @@ final class OutreachTemplateRenderer
      */
     private function resolveVariables(array $variables): array
     {
-        $configuredSiteUrl = trim((string) config('folix.marketing_url', self::DEFAULT_SITE_URL));
-        $defaultSiteUrl = $configuredSiteUrl !== '' ? $configuredSiteUrl : self::DEFAULT_SITE_URL;
-
         $businessName = $this->cleanInline($variables['business_name'] ?? null);
         $city = $this->cleanInline($variables['city'] ?? null);
         $senderName = $this->cleanInline($variables['sender_name'] ?? null);
-        $siteUrl = $this->cleanInline($variables['site_url'] ?? null);
+        $siteUrl = $this->sanitizeSiteUrl($variables['site_url'] ?? null);
 
         return [
             'business_name' => $businessName !== '' ? $businessName : 'there',
             'city' => $city !== '' ? $city : 'your area',
             'sender_name' => $senderName !== '' ? $senderName : self::DEFAULT_SENDER_NAME,
-            'site_url' => $siteUrl !== '' ? $siteUrl : $defaultSiteUrl,
+            'site_url' => $siteUrl,
         ];
     }
 
@@ -167,6 +221,11 @@ final class OutreachTemplateRenderer
                 static function (array $matches): string {
                     $url = $matches[1];
                     $trailing = '';
+
+                    if (preg_match('/(&(?:quot|#0*39|lt|gt);.*)$/i', $url, $entityMatch) === 1) {
+                        $trailing = $entityMatch[1];
+                        $url = substr($url, 0, -strlen($trailing));
+                    }
 
                     while ($url !== '' && preg_match('/[.,!?;:)\]]$/', $url) === 1) {
                         $trailing = substr($url, -1).$trailing;

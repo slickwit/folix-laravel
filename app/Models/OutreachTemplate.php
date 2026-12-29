@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $category
  * @property string $subject
  * @property string $body_text
+ * @property string|null $cta_label
  * @property bool $is_default
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -46,6 +47,7 @@ class OutreachTemplate extends Model
         'category',
         'subject',
         'body_text',
+        'cta_label',
         'is_default',
     ];
 

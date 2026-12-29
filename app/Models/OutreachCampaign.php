@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property string $subject
  * @property string $body_text
+ * @property string|null $cta_label
  * @property int $delay_seconds
  * @property string $status
  * @property int $total_count
@@ -77,6 +78,7 @@ class OutreachCampaign extends Model
         'name',
         'subject',
         'body_text',
+        'cta_label',
         'delay_seconds',
         'status',
         'total_count',

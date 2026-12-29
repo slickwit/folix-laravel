@@ -21,6 +21,7 @@ class SendOutreachTestRequest extends FormRequest
             'recipient_email' => ['nullable', 'email', 'max:190'],
             'subject' => ['required', 'string', 'max:200'],
             'body_text' => ['required', 'string', 'max:10000'],
+            'cta_label' => ['nullable', 'string', 'max:80'],
             'sample_business_name' => ['nullable', 'string', 'max:160'],
             'sample_city' => ['nullable', 'string', 'max:120'],
         ];

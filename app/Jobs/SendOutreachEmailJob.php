@@ -109,6 +109,7 @@ class SendOutreachEmailJob implements ShouldQueue
                 'city' => $recipient->city,
                 'sender_name' => $sender->from_name,
             ],
+            $campaign->cta_label,
         );
 
         $mailerService->send(
@@ -120,6 +121,8 @@ class SendOutreachEmailJob implements ShouldQueue
             safeHtml: $rendered['html'],
             triggeredByUserId: $campaign->created_by,
             isTest: false,
+            ctaLabel: $rendered['cta_label'],
+            ctaUrl: $rendered['cta_url'],
         );
 
         $recipient->forceFill([

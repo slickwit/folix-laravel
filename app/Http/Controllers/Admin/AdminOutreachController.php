@@ -59,6 +59,7 @@ class AdminOutreachController extends Controller
                 'category' => $template->category,
                 'subject' => $template->subject,
                 'body_text' => $template->body_text,
+                'cta_label' => $template->cta_label,
                 'is_default' => $template->is_default,
                 'updated_at' => $template->updated_at?->toIso8601String(),
             ])
@@ -117,6 +118,7 @@ class AdminOutreachController extends Controller
             'suppressions' => $suppressions,
             'defaultTestEmail' => $request->user()->email ?? '',
             'siteUrl' => (string) config('folix.marketing_url', OutreachTemplateRenderer::DEFAULT_SITE_URL),
+            'defaultCtaLabel' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
             'supportedVariables' => OutreachTemplateRenderer::SUPPORTED_VARIABLES,
             'devMailOverride' => $mailerService->usesLocalResendOverride()
                 ? [
@@ -166,7 +168,7 @@ class AdminOutreachController extends Controller
             abort(401);
         }
 
-        /** @var array{sender_id: string, recipient_email?: string|null, subject: string, body_text: string, sample_business_name?: string|null, sample_city?: string|null} $validated */
+        /** @var array{sender_id: string, recipient_email?: string|null, subject: string, body_text: string, cta_label?: string|null, sample_business_name?: string|null, sample_city?: string|null} $validated */
         $validated = $request->validated();
         $sender = OutreachSender::query()->findOrFail($validated['sender_id']);
         $rawRecipient = $validated['recipient_email'] ?? null;
@@ -182,6 +184,7 @@ class AdminOutreachController extends Controller
                 'city' => $validated['sample_city'] ?? 'Davao City',
                 'sender_name' => $sender->from_name,
             ],
+            $validated['cta_label'] ?? null,
         );
 
         try {
@@ -194,6 +197,8 @@ class AdminOutreachController extends Controller
                 safeHtml: $rendered['html'],
                 triggeredByUserId: $actor->id,
                 isTest: true,
+                ctaLabel: $rendered['cta_label'],
+                ctaUrl: $rendered['cta_url'],
             );
         } catch (Throwable $exception) {
             return response()->json([
@@ -219,7 +224,7 @@ class AdminOutreachController extends Controller
             abort(401);
         }
 
-        /** @var array{name: string, sender_id: string, template_id?: string|null, subject: string, body_text: string, delay_seconds: int, skip_previously_contacted?: bool, recipients: list<array{email: string, business_name?: string|null, city?: string|null}>} $validated */
+        /** @var array{name: string, sender_id: string, template_id?: string|null, subject: string, body_text: string, cta_label?: string|null, delay_seconds: int, skip_previously_contacted?: bool, recipients: list<array{email: string, business_name?: string|null, city?: string|null}>} $validated */
         $validated = $request->validated();
         $campaign = $campaignService->createAndDispatch($actor, $validated);
 
@@ -315,6 +320,7 @@ class AdminOutreachController extends Controller
                 'category' => $template->category,
                 'subject' => $template->subject,
                 'body_text' => $template->body_text,
+                'cta_label' => $template->cta_label,
                 'is_default' => $template->is_default,
                 'updated_at' => $template->updated_at?->toIso8601String(),
             ],
@@ -336,6 +342,7 @@ class AdminOutreachController extends Controller
                 'category' => $updated->category,
                 'subject' => $updated->subject,
                 'body_text' => $updated->body_text,
+                'cta_label' => $updated->cta_label,
                 'is_default' => $updated->is_default,
                 'updated_at' => $updated->updated_at?->toIso8601String(),
             ],

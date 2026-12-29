@@ -41,6 +41,8 @@ final class OutreachMailerService
         string $safeHtml,
         ?int $triggeredByUserId = null,
         bool $isTest = false,
+        ?string $ctaLabel = null,
+        ?string $ctaUrl = null,
     ): void {
         $effectiveFrom = $this->effectiveFromEmail($sender);
         $replyTo = $sender->reply_to_email !== null && trim($sender->reply_to_email) !== ''
@@ -56,6 +58,8 @@ final class OutreachMailerService
             safeHtmlBody: $safeHtml,
             triggeredByUserId: $triggeredByUserId,
             isTest: $isTest,
+            ctaLabel: $ctaLabel,
+            ctaUrl: $ctaUrl,
         );
 
         $recipient = $toName !== null && trim($toName) !== ''

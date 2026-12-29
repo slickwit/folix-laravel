@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\OutreachSender;
 use App\Models\OutreachTemplate;
+use App\Services\OutreachTemplateRenderer;
 use Illuminate\Database\Seeder;
 
 class OutreachDefaultsSeeder extends Seeder
@@ -73,6 +74,7 @@ Folix Desk
 
 If this isn't relevant right now, just reply "no thanks" and I won't follow up.
 TEXT,
+                'cta_label' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
                 'is_default' => true,
             ],
             [
@@ -94,6 +96,7 @@ Folix Desk
 
 Reply "stop" anytime if you'd prefer not to hear from me.
 TEXT,
+                'cta_label' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
                 'is_default' => false,
             ],
             [
@@ -113,6 +116,27 @@ Folix Desk
 
 Just reply "no thanks" if you'd like me to close the loop.
 TEXT,
+                'cta_label' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
+                'is_default' => false,
+            ],
+            [
+                'name' => 'Quick Local Intro (EN + Bisaya)',
+                'category' => OutreachTemplate::CATEGORY_CUSTOM,
+                'subject' => 'Simple booking & front desk tool for {{business_name}}',
+                'body_text' => <<<'TEXT'
+Hi {{business_name}},
+
+I built Folix Desk in Davao to help local businesses handle online booking, appointments, client records, and billing/receipts in one clean workspace. It's a great fit for {{business_name}} — and you can try it free for 30 days here: {{site_url}}
+
+Maayong adlaw! Nagbuhat ko ug Folix Desk diri sa Davao para sa online booking, appointments, client records, ug billing/receipts sa usa ra ka limpyo nga app. Bagay kaayo ni sa {{business_name}}, ug pwede ninyo ma-try nga libre sulod sa 30 days diri: {{site_url}}
+
+Best,
+{{sender_name}}
+Folix Desk
+
+Just reply "no thanks" if this isn't relevant right now.
+TEXT,
+                'cta_label' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
                 'is_default' => false,
             ],
         ];

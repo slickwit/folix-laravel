@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\CommunicationLog;
 use App\Services\CommunicationLogService;
+use App\Services\OutreachTemplateRenderer;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
@@ -25,6 +26,8 @@ class OutreachEmail extends Mailable
         public readonly string $safeHtmlBody,
         public readonly ?int $triggeredByUserId = null,
         public readonly bool $isTest = false,
+        public readonly ?string $ctaLabel = null,
+        public readonly ?string $ctaUrl = null,
     ) {}
 
     public function envelope(): Envelope
@@ -51,6 +54,12 @@ class OutreachEmail extends Mailable
 
     public function content(): Content
     {
+        $cleanedLabel = $this->ctaLabel !== null
+            ? trim(str_replace(["\r", "\n", "\0"], ' ', $this->ctaLabel))
+            : '';
+        $hasValidButton = $cleanedLabel !== ''
+            && OutreachTemplateRenderer::isValidHttpUrl($this->ctaUrl);
+
         return new Content(
             view: 'emails.outreach-html',
             text: 'emails.outreach-text',
@@ -58,6 +67,8 @@ class OutreachEmail extends Mailable
                 'safeHtmlBody' => $this->safeHtmlBody,
                 'plainTextBody' => $this->plainTextBody,
                 'renderedSubject' => $this->renderedSubject,
+                'safeCtaLabel' => $hasValidButton ? $cleanedLabel : null,
+                'safeCtaUrl' => $hasValidButton ? trim((string) $this->ctaUrl) : null,
             ],
         );
     }

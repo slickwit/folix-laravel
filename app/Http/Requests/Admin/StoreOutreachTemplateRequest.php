@@ -23,6 +23,7 @@ class StoreOutreachTemplateRequest extends FormRequest
             'category' => ['required', 'string', Rule::in(OutreachTemplate::CATEGORIES)],
             'subject' => ['required', 'string', 'max:200'],
             'body_text' => ['required', 'string', 'max:10000'],
+            'cta_label' => ['nullable', 'string', 'max:80'],
             'is_default' => ['nullable', 'boolean'],
         ];
     }
