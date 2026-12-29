@@ -14,6 +14,24 @@ use Throwable;
 
 final class OutreachMailerService
 {
+    public function usesLocalResendOverride(): bool
+    {
+        return ! app()->isProduction()
+            && (app()->isLocal() || (string) config('mail.default') === 'resend');
+    }
+
+    public function effectiveFromEmail(OutreachSender $sender): string
+    {
+        if ($this->usesLocalResendOverride()) {
+            $configuredFrom = trim((string) config('mail.from.address', ''));
+            if ($configuredFrom !== '') {
+                return $configuredFrom;
+            }
+        }
+
+        return $sender->from_email;
+    }
+
     public function send(
         OutreachSender $sender,
         string $toEmail,
@@ -24,10 +42,15 @@ final class OutreachMailerService
         ?int $triggeredByUserId = null,
         bool $isTest = false,
     ): void {
+        $effectiveFrom = $this->effectiveFromEmail($sender);
+        $replyTo = $sender->reply_to_email !== null && trim($sender->reply_to_email) !== ''
+            ? trim($sender->reply_to_email)
+            : $sender->from_email;
+
         $mailable = new OutreachEmail(
-            fromEmail: $sender->from_email,
+            fromEmail: $effectiveFrom,
             fromName: $sender->from_name,
-            replyToEmail: $sender->reply_to_email,
+            replyToEmail: $replyTo,
             renderedSubject: $subject,
             plainTextBody: $plainText,
             safeHtmlBody: $safeHtml,
@@ -42,6 +65,12 @@ final class OutreachMailerService
         $root = Mail::getFacadeRoot();
         if ($root instanceof MailFake) {
             $root->to($recipient)->send($mailable);
+
+            return;
+        }
+
+        if ($this->usesLocalResendOverride()) {
+            Mail::mailer()->to($recipient)->send($mailable);
 
             return;
         }

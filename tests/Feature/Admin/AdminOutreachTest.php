@@ -445,8 +445,10 @@ class AdminOutreachTest extends TestCase
         $this->seed(OutreachDefaultsSeeder::class);
         $this->seed(OutreachDefaultsSeeder::class);
 
-        $this->assertSame(1, OutreachSender::query()->count());
+        $this->assertSame(3, OutreachSender::query()->count());
         $this->assertSame(3, OutreachTemplate::query()->count());
+        $this->assertTrue(OutreachSender::query()->where('from_email', 'hello@folixdesk.com')->exists());
+        $this->assertTrue(OutreachSender::query()->where('from_email', 'support@folixdesk.com')->exists());
 
         $admin = $this->createSuperAdmin();
         $sender = OutreachSender::query()->firstOrFail();
@@ -514,5 +516,51 @@ class AdminOutreachTest extends TestCase
         $this->assertNull($failedRow->fresh()?->error_message);
 
         Bus::assertBatched(static fn (PendingBatch $batch): bool => $batch->jobs->count() === 1);
+    }
+
+    public function test_non_production_resend_override_uses_configured_from_address_and_preserves_reply_to(): void
+    {
+        Mail::fake();
+
+        $admin = $this->createSuperAdmin();
+        $aliasSender = $this->createDefaultSender([
+            'label' => 'Folix Support',
+            'from_name' => 'Folix Desk Support',
+            'from_email' => 'support@folixdesk.com',
+            'reply_to_email' => 'support@folixdesk.com',
+            'mailer_mode' => OutreachSender::MAILER_CUSTOM_SMTP,
+            'smtp_host' => 'smtp.hostinger.com',
+            'smtp_port' => 587,
+            'smtp_encryption' => OutreachSender::ENCRYPTION_TLS,
+            'smtp_username' => 'support@folixdesk.com',
+            'smtp_password' => 'TempPass123!',
+            'is_default' => false,
+        ]);
+
+        config()->set('mail.default', 'resend');
+        config()->set('mail.from.address', 'noreply@folix.dykennethryan.com');
+
+        $this->actingAs($admin)
+            ->postJson('/admin/outreach/test', [
+                'sender_id' => $aliasSender->id,
+                'recipient_email' => 'admin@folixdesk.com',
+                'subject' => 'Quick test',
+                'body_text' => 'Hi {{business_name}}',
+            ])
+            ->assertOk()
+            ->assertJsonFragment([
+                'message' => 'Test email sent to admin@folixdesk.com (via noreply@folix.dykennethryan.com in non-production).',
+            ]);
+
+        Mail::assertSent(OutreachEmail::class, static function (OutreachEmail $mail): bool {
+            return $mail->fromEmail === 'noreply@folix.dykennethryan.com'
+                && $mail->fromName === 'Folix Desk Support'
+                && $mail->replyToEmail === 'support@folixdesk.com';
+        });
+
+        config()->set('mail.default', 'array');
+        $mailerService = app(OutreachMailerService::class);
+        $this->assertFalse($mailerService->usesLocalResendOverride());
+        $this->assertSame('support@folixdesk.com', $mailerService->effectiveFromEmail($aliasSender));
     }
 }

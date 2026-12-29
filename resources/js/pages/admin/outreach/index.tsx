@@ -97,6 +97,10 @@ type AdminOutreachIndexProps = {
     defaultTestEmail: string;
     siteUrl: string;
     supportedVariables: string[];
+    devMailOverride?: {
+        mailer: string;
+        from_email: string;
+    } | null;
 };
 
 export default function AdminOutreachIndexPage({
@@ -107,6 +111,7 @@ export default function AdminOutreachIndexPage({
     defaultTestEmail,
     siteUrl,
     supportedVariables,
+    devMailOverride = null,
 }: AdminOutreachIndexProps) {
     useEffect(() => {
         setLayoutProps({
@@ -684,6 +689,20 @@ export default function AdminOutreachIndexPage({
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                    {devMailOverride && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Non-production mode: sends route
+                                            through{' '}
+                                            <code className="rounded bg-muted px-1 py-0.5 text-[11px]">
+                                                {devMailOverride.from_email ||
+                                                    devMailOverride.mailer}
+                                            </code>{' '}
+                                            ({devMailOverride.mailer}) while
+                                            keeping the selected sender&apos;s
+                                            Reply-To. Production sends directly
+                                            from the selected sender.
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="space-y-3 rounded-xl border border-border/70 bg-muted/20 p-4">

@@ -15,9 +15,9 @@ class OutreachDefaultsSeeder extends Seeder
             ? 'kennethryandy@folixdesk.com'
             : $configuredReplyTo;
 
-        OutreachSender::query()->firstOrCreate(
-            ['from_email' => $defaultEmail],
+        $defaultSenders = [
             [
+                'from_email' => $defaultEmail,
                 'label' => 'Kenneth (Personal)',
                 'from_name' => 'Kenneth Ryan Dy',
                 'reply_to_email' => $defaultEmail,
@@ -26,7 +26,34 @@ class OutreachDefaultsSeeder extends Seeder
                 'is_default' => true,
                 'is_active' => true,
             ],
-        );
+            [
+                'from_email' => 'hello@folixdesk.com',
+                'label' => 'Folix Hello',
+                'from_name' => 'Kenneth from Folix Desk',
+                'reply_to_email' => $defaultEmail,
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+            [
+                'from_email' => 'support@folixdesk.com',
+                'label' => 'Folix Support',
+                'from_name' => 'Folix Desk Support',
+                'reply_to_email' => $defaultEmail,
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($defaultSenders as $sender) {
+            OutreachSender::query()->firstOrCreate(
+                ['from_email' => $sender['from_email']],
+                $sender,
+            );
+        }
 
         $templates = [
             [

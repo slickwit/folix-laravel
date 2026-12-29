@@ -32,6 +32,7 @@ class AdminOutreachController extends Controller
     public function index(
         Request $request,
         OutreachCampaignService $campaignService,
+        OutreachMailerService $mailerService,
     ): Response {
         $sentCounts = $campaignService->sentCountsLast24Hours();
 
@@ -117,6 +118,12 @@ class AdminOutreachController extends Controller
             'defaultTestEmail' => $request->user()->email ?? '',
             'siteUrl' => (string) config('folix.marketing_url', OutreachTemplateRenderer::DEFAULT_SITE_URL),
             'supportedVariables' => OutreachTemplateRenderer::SUPPORTED_VARIABLES,
+            'devMailOverride' => $mailerService->usesLocalResendOverride()
+                ? [
+                    'mailer' => (string) config('mail.default', 'resend'),
+                    'from_email' => (string) config('mail.from.address', ''),
+                ]
+                : null,
         ]);
     }
 
@@ -194,8 +201,12 @@ class AdminOutreachController extends Controller
             ], 422);
         }
 
+        $message = $mailerService->usesLocalResendOverride()
+            ? "Test email sent to {$recipientEmail} (via {$mailerService->effectiveFromEmail($sender)} in non-production)."
+            : "Test email sent to {$recipientEmail}.";
+
         return response()->json([
-            'message' => "Test email sent to {$recipientEmail}.",
+            'message' => $message,
         ]);
     }
 
