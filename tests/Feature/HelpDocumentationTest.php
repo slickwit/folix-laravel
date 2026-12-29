@@ -136,8 +136,15 @@ class HelpDocumentationTest extends TestCase
 
         $this->assertContains('Patients', $dentalPageNames);
         $this->assertContains('HMO & Receivables', $dentalPageNames);
+        $this->assertContains('Online Booking', $dentalPageNames);
         $this->assertContains('QR Studio', $dentalPageNames);
         $this->assertContains('Guided Workflows', $dentalPageNames);
+
+        // Verify Online Booking is positioned immediately after Appointments (#2 core hook).
+        $appointmentsIndex = array_search('Appointments', $dentalPageNames, true);
+        $onlineBookingIndex = array_search('Online Booking', $dentalPageNames, true);
+        $this->assertNotFalse($appointmentsIndex);
+        $this->assertSame($appointmentsIndex + 1, $onlineBookingIndex);
 
         $this->assertContains('Clients', $salonPageNames);
         $this->assertNotContains('Payer Receivables', $salonPageNames);

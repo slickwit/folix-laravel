@@ -67,3 +67,15 @@ A **Payment** marked as an erroneous entry. Correcting a confirmed Payment retai
 **Received total**
 
 The sum of **Confirmed Payments** in one currency. Pending amounts are shown separately.
+
+**Appointment**
+
+A scheduled or walk-in visit slot for an **Organization**, tracking arrival status (`scheduled`, `checked_in`, `in_progress`, `completed`, `cancelled`, `no_show`), optional linked **Client**, assigned provider, and optional linked **ServiceRecord**. Manual bookings show a non-blocking overlap warning when touching active appointments or unlinked pending online booking requests.
+
+**OnlineBookingSetting**
+
+The per-**Organization** configuration for the public `/book/{slug}` storefront, including booking mode (`request` or `instant`), weekly hours and breaks, blocked dates, `allow_overlapping_bookings` (default `false`), concurrency cap, symmetric buffer minutes, notice window, and `max_advance_days`.
+
+**OnlineBookingRequest**
+
+A client-submitted booking request or instant booking created through `/book/{slug}`. Stores a unique reference code, immutable service/price/duration snapshots, source channel, optional linked **Appointment**, and review status (`pending`, `confirmed`, `rescheduled`, `declined`, `cancelled`).

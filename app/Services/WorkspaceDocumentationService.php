@@ -12,7 +12,7 @@ final class WorkspaceDocumentationService
 {
     public const DOCS_VERSION = 'v5.0.0';
 
-    public const LAST_UPDATED = 'December 28, 2026';
+    public const LAST_UPDATED = 'December 29, 2026';
 
     public function __construct(
         private readonly ModuleAccessService $modules,
@@ -135,8 +135,8 @@ final class WorkspaceDocumentationService
                 'summary' => 'Track scheduled bookings and walk-ins across Day, Week, and From Today views in your workspace timezone.',
                 'actions' => [
                     'Click Check In when the '.$clientLower.' arrives (undo is available if clicked by mistake), then Start when the session begins.',
-                    'If a walk-in has no linked profile yet, click Link Client to match an existing '.$clientLower.', create a new profile, or match a recent check-in from the last 48 hours.',
-                    'Watch for the amber No Intake Form badge on checked-in/in-progress rows so missing consent forms are caught early.',
+                    'Link online booking requests or unlinked walk-ins to an existing '.$clientLower.', a new profile, or a recent check-in from the last 48 hours.',
+                    'Watch for the amber overlap warning card (soft override) when scheduling over an existing appointment or pending online request, and the No Intake Form badge on checked-in/in-progress rows.',
                     'Click Log '.$record.' to jump straight to the '.$clientLower.'\'s profile with the service and assigned '.$providerLower.' pre-filled.',
                 ],
             ],
@@ -204,6 +204,15 @@ final class WorkspaceDocumentationService
                     ['label' => 'No-Show', 'variant' => 'outline', 'meaning' => 'The '.$clientLower.' did not arrive for their booking.', 'next_action' => 'Follow up to reschedule if needed.'],
                     ['label' => 'Walk-In', 'variant' => 'secondary', 'meaning' => 'Booking type for unscheduled same-day arrivals.', 'next_action' => 'Ensure a profile is linked and signed intake is on file.'],
                     ['label' => 'No Intake Form', 'variant' => 'warning', 'meaning' => 'No signed RA 10173 intake/consent form is linked to this '.$clientLower.' yet.', 'next_action' => 'Have the '.$clientLower.' scan your Intake QR or link a recent submission via Link Client.'],
+                ],
+            ],
+            [
+                'module' => 'Online Booking',
+                'items' => [
+                    ['label' => 'Pending', 'variant' => 'warning', 'meaning' => 'Online booking request awaiting front-desk review before it becomes a scheduled appointment.', 'next_action' => 'Click Confirm to add it to Appointments, Reschedule to offer another time, or Decline with a quick reply.'],
+                    ['label' => 'Confirmed', 'variant' => 'success', 'meaning' => 'Approved booking (or Instant Confirm) linked to an Appointment on your schedule.', 'next_action' => 'Copy the ready-made confirmation reply or send the client their calendar invite.'],
+                    ['label' => 'Rescheduled', 'variant' => 'info', 'meaning' => 'Booking moved to a new date and time with the linked Appointment updated automatically.', 'next_action' => 'Share the updated reply snippet so the '.$clientLower.' confirms the new slot.'],
+                    ['label' => 'Declined', 'variant' => 'danger', 'meaning' => 'Request could not be accommodated; any linked scheduled appointment is cancelled and the slot opens back up.', 'next_action' => 'Share the decline reply link so the '.$clientLower.' can pick another open slot.'],
                 ],
             ],
             [
@@ -349,6 +358,19 @@ final class WorkspaceDocumentationService
                     'Filter by status, booking type (Scheduled / Walk-In), assigned '.$provider.', and live debounced search.',
                     'Link unlinked walk-ins to an existing '.$clientLower.', a new profile, or a recent intake submission (last 48 hours).',
                     'A non-blocking amber past-time warning (15-minute grace buffer in your workspace timezone) helps catch accidental AM/PM typos while still allowing legitimate walk-in backfills.',
+                    'A live amber overlap warning card alerts staff when a selected time overlaps an active appointment or unlinked pending online booking request, while still allowing intentional overrides.',
+                ],
+            ],
+            [
+                'name' => 'Online Booking',
+                'path' => 'Operations → Online Booking',
+                'access' => 'Requests & Replies: Owner & Staff · Link, Hours & Settings: Owner only',
+                'summary' => 'Your public mobile-first booking storefront for Facebook Page "Book Now" buttons, Instagram bios, Messenger/Viber/SMS links, and printed desk standees.',
+                'highlights' => [
+                    'Features a 7-column Sun–Sat month calendar bounded by your Max Advance Days setting in your workspace timezone.',
+                    'Choose Request to Book (front-desk review) or Instant Confirm (creates the Appointment immediately). Overlapping bookings are blocked by default unless explicitly enabled.',
+                    'Review pending requests with conflict alerts, 1-click SMS/Messenger/Viber reply templates, Confirm/Reschedule/Decline actions, and intake form linking.',
+                    'Includes calendar file and Google Calendar handoff for '.$clientsLower.', plus a Book Online QR Studio desk card preset.',
                 ],
             ],
             [
@@ -623,7 +645,7 @@ final class WorkspaceDocumentationService
             'name' => 'QR Studio',
             'path' => 'Operations → QR Studio',
             'access' => 'View & Print: Owner & Staff · Create/Edit/Delete: Owner only',
-            'summary' => 'Design and print branded A6, A5, or A4 desk standees for your permanent Intake Form, Payment / QRPh, Website / Review Link, Guest Wi-Fi, and Custom QR codes.',
+            'summary' => 'Design and print branded A6, A5, or A4 desk standees for your permanent Intake Form, Book Online link, Payment / QRPh, Website / Review Link, Guest Wi-Fi, and Custom QR codes.',
             'highlights' => [
                 'Permanent auto-synced Intake Form QR card is always ready and cannot be deleted.',
                 'Upload-to-Regenerate QR reads an existing GCash, Maya, BPI, QRPh, or any QR screenshot directly in your browser (the screenshot is never uploaded) and generates a crisp printable standee without altering payment details.',
@@ -691,6 +713,8 @@ final class WorkspaceDocumentationService
         $rows = [
             ['capability' => 'Dashboard, Quick Search (Ctrl/Cmd+K), Notification Bell & Inbox', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'Appointments (view, create, edit, check in/out, link client)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Online Booking (review requests, confirm, reschedule, decline, copy replies)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
+            ['capability' => 'Online Booking (toggle live link, slug, hours, overlap rules & bookable services)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
             ['capability' => 'Intake Queue (review, link/create '.$clients.', print consent)', 'owner' => 'Full Access', 'staff' => 'Full Access'],
             ['capability' => 'QR Studio (view & print desk QR cards)', 'owner' => 'Allowed', 'staff' => 'Allowed'],
             ['capability' => 'QR Studio (create, edit, upload custom logo, delete cards)', 'owner' => 'Allowed', 'staff' => 'Owner Only'],
@@ -825,6 +849,11 @@ final class WorkspaceDocumentationService
                 'audience' => 'both',
             ],
             [
+                'question' => 'How does Online Booking prevent double-bookings, and what is Request to Book vs. Instant Confirm?',
+                'answer' => 'In Request to Book mode (recommended), incoming bookings land in Operations → Online Booking as Pending until staff confirm, reschedule, or decline them. Instant Confirm places open slots directly onto Appointments. Allow overlapping bookings is OFF by default across availability, confirmations, and reschedules — owners can turn it on in Settings → Slot & Capacity Rules only if your business accepts concurrent visits.',
+                'audience' => 'both',
+            ],
+            [
                 'question' => 'Why did I see an amber warning when saving an appointment?',
                 'answer' => 'Whenever an appointment start time is more than 15 minutes in the past (in your workspace timezone), Folix shows a non-blocking amber warning to help catch accidental AM/PM typos. You can still save immediately if you are logging a legitimate earlier walk-in or past visit.',
                 'audience' => 'both',
@@ -915,7 +944,7 @@ final class WorkspaceDocumentationService
             'Review Settings → Modules & Add-Ons to turn optional included modules (Dental FDI Charting, HMO & Third-Party Payers, Sent Mail & Messages) or entitled Pro Add-Ons on or off as your business evolves.',
             'Configure Service Catalog items with realistic fees, durations, and optional default Summary / Detailed Notes / Follow-Up Days to speed up daily logging.',
             'Import existing '.$clientsLower.' and price lists via CSV (preview duplicates before committing).',
-            'Review and publish your public Intake Form, then set up & print counter standees in QR Studio (Intake, Payment / QRPh, and Guest Wi-Fi).',
+            'Review and publish your public Intake Form, enable Operations → Online Booking (set hours, breaks, Max Advance Days & bookable services), then print counter standees in QR Studio (Intake, Book Online, Payment / QRPh, and Guest Wi-Fi).',
             "Use Resources → Workflows to train new front-desk staff in minutes with {$tourCount} role-filtered walkthroughs and safe read-only sample rows.",
             'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
             'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
@@ -926,7 +955,7 @@ final class WorkspaceDocumentationService
         ];
 
         $staff = [
-            'Morning opening: check today\'s Appointments, the Intake Queue badge, and overdue Follow-Ups.',
+            'Morning opening: check today\'s Appointments, pending Online Booking requests, the Intake Queue badge, and overdue Follow-Ups.',
             'Greet arriving '.$clientLower.'s: verify they completed the Intake QR form, then click Check In on their appointment.',
             'For walk-ins: add them in Appointments or tick Add to Today\'s Queue when linking their form in the Intake Queue.',
             'Watch for the amber No Intake Form badge before starting a session and collect consent before checkout.',
