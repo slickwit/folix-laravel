@@ -1096,6 +1096,72 @@ export function BookingSettingsTab({
                                 ))}
                             </div>
                         </div>
+
+                        <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-muted/20 p-3.5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between md:col-span-3">
+                            <div className="space-y-0.5">
+                                <Label
+                                    htmlFor="ob-notify-missed"
+                                    className="cursor-pointer text-sm font-medium"
+                                >
+                                    Notify when a booking is missed or expires
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                    Automatically expires unanswered pending
+                                    requests and sends one org-only alert for
+                                    past-due bookings. Never emails customers
+                                    automatically.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <div className="flex items-center gap-2">
+                                    <Label
+                                        htmlFor="ob-missed-grace"
+                                        className="text-xs whitespace-nowrap text-muted-foreground"
+                                    >
+                                        Grace period
+                                    </Label>
+                                    <Select
+                                        value={String(
+                                            form.missed_grace_minutes,
+                                        )}
+                                        onValueChange={(value) =>
+                                            setForm((prev) => ({
+                                                ...prev,
+                                                missed_grace_minutes:
+                                                    Number(value),
+                                            }))
+                                        }
+                                    >
+                                        <SelectTrigger
+                                            id="ob-missed-grace"
+                                            className="h-8 w-[108px] text-xs"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {[0, 15, 30, 45, 60].map((m) => (
+                                                <SelectItem
+                                                    key={m}
+                                                    value={String(m)}
+                                                >
+                                                    {m} min
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <Switch
+                                    id="ob-notify-missed"
+                                    checked={form.notify_missed_bookings}
+                                    onCheckedChange={(checked) =>
+                                        setForm((prev) => ({
+                                            ...prev,
+                                            notify_missed_bookings: checked,
+                                        }))
+                                    }
+                                />
+                            </div>
+                        </div>
                     </CardContent>
                 </Card>
 

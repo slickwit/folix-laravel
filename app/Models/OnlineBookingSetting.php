@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $default_duration_minutes
  * @property int $buffer_minutes
  * @property bool $allow_overlapping_bookings
+ * @property bool $notify_missed_bookings
+ * @property int $missed_grace_minutes
  * @property int $max_concurrent_bookings
  * @property int $min_lead_time_minutes
  * @property int $max_advance_days
@@ -61,6 +63,11 @@ class OnlineBookingSetting extends Model
     public const SLOT_INTERVALS = [15, 20, 30, 45, 60];
 
     /**
+     * @var list<int>
+     */
+    public const MISSED_GRACE_OPTIONS = [0, 15, 30, 45, 60];
+
+    /**
      * @var list<string>
      */
     public const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -81,6 +88,8 @@ class OnlineBookingSetting extends Model
         'default_duration_minutes',
         'buffer_minutes',
         'allow_overlapping_bookings',
+        'notify_missed_bookings',
+        'missed_grace_minutes',
         'max_concurrent_bookings',
         'min_lead_time_minutes',
         'max_advance_days',
@@ -105,6 +114,8 @@ class OnlineBookingSetting extends Model
             'default_duration_minutes' => 'integer',
             'buffer_minutes' => 'integer',
             'allow_overlapping_bookings' => 'boolean',
+            'notify_missed_bookings' => 'boolean',
+            'missed_grace_minutes' => 'integer',
             'max_concurrent_bookings' => 'integer',
             'min_lead_time_minutes' => 'integer',
             'max_advance_days' => 'integer',

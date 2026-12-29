@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\URL;
  * @property string|null $source_channel
  * @property int|null $handled_by
  * @property CarbonImmutable|null $handled_at
+ * @property CarbonImmutable|null $expired_at
+ * @property CarbonImmutable|null $missed_notified_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Organization $organization
@@ -54,6 +56,8 @@ class OnlineBookingRequest extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const STATUS_EXPIRED = 'expired';
+
     /**
      * @var list<string>
      */
@@ -61,6 +65,7 @@ class OnlineBookingRequest extends Model
         self::STATUS_PENDING,
         self::STATUS_CONFIRMED,
         self::STATUS_RESCHEDULED,
+        self::STATUS_EXPIRED,
         self::STATUS_DECLINED,
         self::STATUS_CANCELLED,
     ];
@@ -90,6 +95,8 @@ class OnlineBookingRequest extends Model
         'source_channel',
         'handled_by',
         'handled_at',
+        'expired_at',
+        'missed_notified_at',
     ];
 
     /**
@@ -104,6 +111,8 @@ class OnlineBookingRequest extends Model
             'requested_end_at' => 'immutable_datetime',
             'handled_by' => 'integer',
             'handled_at' => 'immutable_datetime',
+            'expired_at' => 'immutable_datetime',
+            'missed_notified_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

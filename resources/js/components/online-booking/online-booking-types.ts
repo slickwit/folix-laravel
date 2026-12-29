@@ -21,6 +21,8 @@ export type OnlineBookingSettingData = {
     default_duration_minutes: number;
     buffer_minutes: number;
     allow_overlapping_bookings: boolean;
+    notify_missed_bookings: boolean;
+    missed_grace_minutes: number;
     max_concurrent_bookings: number;
     min_lead_time_minutes: number;
     max_advance_days: number;
@@ -49,7 +51,16 @@ export type OnlineBookingRequestItem = {
     date_label: string;
     time_label: string;
     day_tag: 'Today' | 'Tomorrow' | null;
-    status: 'pending' | 'confirmed' | 'rescheduled' | 'declined' | 'cancelled';
+    status:
+        | 'pending'
+        | 'confirmed'
+        | 'rescheduled'
+        | 'expired'
+        | 'declined'
+        | 'cancelled';
+    appointment_status?: string | null;
+    is_past_due?: boolean;
+    expired_at?: string | null;
     staff_note: string | null;
     source_channel: string | null;
     has_conflict: boolean;
@@ -62,6 +73,7 @@ export type OnlineBookingRequestItem = {
         confirm_text: string;
         reschedule_text: string;
         decline_text: string;
+        rebook_text: string;
         active_text: string;
     };
 };
@@ -144,6 +156,8 @@ export function bookingStatusClass(
             return 'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
         case 'rescheduled':
             return 'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300';
+        case 'expired':
+            return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300';
         case 'declined':
         case 'cancelled':
             return 'border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-300';

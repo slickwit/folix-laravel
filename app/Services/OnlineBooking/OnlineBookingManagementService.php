@@ -10,6 +10,7 @@ use App\Models\OnlineBookingSetting;
 use App\Models\Organization;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
+use App\Support\AuditLog;
 use App\Support\OrganizationContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,12 @@ final class OnlineBookingManagementService
             if ($locked->status === OnlineBookingRequest::STATUS_CONFIRMED && $locked->appointment_id !== null) {
                 throw ValidationException::withMessages([
                     'booking' => 'This booking request has already been confirmed.',
+                ]);
+            }
+
+            if ($locked->status === OnlineBookingRequest::STATUS_EXPIRED) {
+                throw ValidationException::withMessages([
+                    'booking' => 'This booking request has expired. Please reschedule it to a new open slot instead.',
                 ]);
             }
 
@@ -284,8 +291,106 @@ final class OnlineBookingManagementService
         return $updated;
     }
 
+    public function markNoShow(
+        Organization $organization,
+        OnlineBookingRequest $booking,
+        User $actor,
+        ?string $staffNote = null,
+    ): OnlineBookingRequest {
+        return DB::transaction(function () use ($organization, $booking, $actor, $staffNote): OnlineBookingRequest {
+            $locked = OnlineBookingRequest::query()
+                ->where('organization_id', $organization->id)
+                ->lockForUpdate()
+                ->findOrFail($booking->id);
+
+            $nowUtc = CarbonImmutable::now('UTC');
+
+            if ($locked->appointment_id !== null) {
+                $this->organizationContext->run($organization->id, static function () use ($locked, $actor): void {
+                    $appointment = Appointment::query()->find($locked->appointment_id);
+                    if ($appointment !== null && ! in_array($appointment->status, [Appointment::STATUS_NO_SHOW, Appointment::STATUS_COMPLETED, Appointment::STATUS_CANCELLED], true)) {
+                        $previousStatus = $appointment->status;
+                        $appointment->forceFill(['status' => Appointment::STATUS_NO_SHOW])->save();
+
+                        AuditLog::record(
+                            'services',
+                            'appointment_status_changed',
+                            "Marked online booking {$locked->reference_code} ({$appointment->client_name}) as no-show.",
+                            $appointment,
+                            [
+                                'from_status' => $previousStatus,
+                                'to_status' => Appointment::STATUS_NO_SHOW,
+                                'online_booking_request_id' => $locked->id,
+                            ],
+                            causer: $actor,
+                        );
+                    }
+                });
+            }
+
+            $cleanedNote = $staffNote !== null && trim($staffNote) !== ''
+                ? Str::limit(trim($staffNote), 500, '')
+                : $locked->staff_note;
+
+            $locked->forceFill([
+                'staff_note' => $cleanedNote,
+                'missed_notified_at' => $locked->missed_notified_at ?? $nowUtc,
+                'handled_by' => $actor->id,
+                'handled_at' => $nowUtc,
+            ])->save();
+
+            return $locked;
+        });
+    }
+
+    public function markCompleted(
+        Organization $organization,
+        OnlineBookingRequest $booking,
+        User $actor,
+    ): OnlineBookingRequest {
+        return DB::transaction(function () use ($organization, $booking, $actor): OnlineBookingRequest {
+            $locked = OnlineBookingRequest::query()
+                ->where('organization_id', $organization->id)
+                ->lockForUpdate()
+                ->findOrFail($booking->id);
+
+            $nowUtc = CarbonImmutable::now('UTC');
+
+            if ($locked->appointment_id !== null) {
+                $this->organizationContext->run($organization->id, static function () use ($locked, $actor): void {
+                    $appointment = Appointment::query()->find($locked->appointment_id);
+                    if ($appointment !== null && ! in_array($appointment->status, [Appointment::STATUS_COMPLETED, Appointment::STATUS_CANCELLED], true)) {
+                        $previousStatus = $appointment->status;
+                        $appointment->forceFill(['status' => Appointment::STATUS_COMPLETED])->save();
+
+                        AuditLog::record(
+                            'services',
+                            'appointment_status_changed',
+                            "Marked online booking {$locked->reference_code} ({$appointment->client_name}) as completed.",
+                            $appointment,
+                            [
+                                'from_status' => $previousStatus,
+                                'to_status' => Appointment::STATUS_COMPLETED,
+                                'online_booking_request_id' => $locked->id,
+                            ],
+                            causer: $actor,
+                        );
+                    }
+                });
+            }
+
+            $locked->forceFill([
+                'missed_notified_at' => $locked->missed_notified_at ?? $nowUtc,
+                'handled_by' => $actor->id,
+                'handled_at' => $nowUtc,
+            ])->save();
+
+            return $locked;
+        });
+    }
+
     /**
-     * @return array{confirm_text: string, reschedule_text: string, decline_text: string, active_text: string}
+     * @return array{confirm_text: string, reschedule_text: string, decline_text: string, rebook_text: string, active_text: string}
      */
     public function buildReplySnippets(
         Organization $organization,
@@ -304,9 +409,11 @@ final class OnlineBookingManagementService
         $confirmText = "Hi {$booking->client_name}! Your {$booking->service_name_snapshot} appointment at {$organization->name} is confirmed for {$dateText} at {$timeText}. Ref: {$booking->reference_code}. See you!";
         $rescheduleText = "Hi {$booking->client_name}, your {$booking->service_name_snapshot} visit at {$organization->name} has been moved to {$dateText} at {$timeText}. Ref: {$booking->reference_code}.{$note} Let us know if that works for you!";
         $declineText = "Hi {$booking->client_name}, we're sorry we can't accommodate your {$booking->service_name_snapshot} request for {$dateText} at {$timeText}.{$note} You can pick another open slot anytime here: {$bookingUrl}";
+        $rebookText = "Hi {$booking->client_name}! We missed your {$booking->service_name_snapshot} booking request for {$dateText} at {$timeText} at {$organization->name}. You can pick a fresh open time anytime here: {$bookingUrl}";
 
         $activeText = match ($booking->status) {
             OnlineBookingRequest::STATUS_RESCHEDULED => $rescheduleText,
+            OnlineBookingRequest::STATUS_EXPIRED => $rebookText,
             OnlineBookingRequest::STATUS_DECLINED, OnlineBookingRequest::STATUS_CANCELLED => $declineText,
             default => $confirmText,
         };
@@ -315,6 +422,7 @@ final class OnlineBookingManagementService
             'confirm_text' => $confirmText,
             'reschedule_text' => $rescheduleText,
             'decline_text' => $declineText,
+            'rebook_text' => $rebookText,
             'active_text' => $activeText,
         ];
     }

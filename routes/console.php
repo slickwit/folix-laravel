@@ -32,3 +32,7 @@ Schedule::command('folix:prune-communication-bodies --days=90')
     ->dailyAt('03:30')
     ->timezone('Asia/Manila')
     ->withoutOverlapping();
+
+Schedule::command('online-booking:process-missed')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();

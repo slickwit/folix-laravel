@@ -174,6 +174,8 @@ class OnlineBookingController extends Controller
                 'default_duration_minutes' => (int) $setting->default_duration_minutes,
                 'buffer_minutes' => (int) $setting->buffer_minutes,
                 'allow_overlapping_bookings' => (bool) $setting->allow_overlapping_bookings,
+                'notify_missed_bookings' => (bool) $setting->notify_missed_bookings,
+                'missed_grace_minutes' => (int) $setting->missed_grace_minutes,
                 'max_concurrent_bookings' => (int) $setting->max_concurrent_bookings,
                 'min_lead_time_minutes' => (int) $setting->min_lead_time_minutes,
                 'max_advance_days' => (int) $setting->max_advance_days,
@@ -297,6 +299,8 @@ class OnlineBookingController extends Controller
             'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
             'buffer_minutes' => ['required', 'integer', 'min:0', 'max:120'],
             'allow_overlapping_bookings' => ['required', 'boolean'],
+            'notify_missed_bookings' => ['required', 'boolean'],
+            'missed_grace_minutes' => ['required', 'integer', Rule::in(OnlineBookingSetting::MISSED_GRACE_OPTIONS)],
             'max_concurrent_bookings' => ['required', 'integer', 'min:1', 'max:50'],
             'min_lead_time_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
             'max_advance_days' => ['required', 'integer', 'min:1', 'max:180'],
@@ -328,6 +332,8 @@ class OnlineBookingController extends Controller
             'default_duration_minutes' => (int) $validated['default_duration_minutes'],
             'buffer_minutes' => (int) $validated['buffer_minutes'],
             'allow_overlapping_bookings' => (bool) $validated['allow_overlapping_bookings'],
+            'notify_missed_bookings' => (bool) $validated['notify_missed_bookings'],
+            'missed_grace_minutes' => (int) $validated['missed_grace_minutes'],
             'max_concurrent_bookings' => (int) $validated['max_concurrent_bookings'],
             'min_lead_time_minutes' => (int) $validated['min_lead_time_minutes'],
             'max_advance_days' => (int) $validated['max_advance_days'],
@@ -500,6 +506,72 @@ class OnlineBookingController extends Controller
 
         return response()->json([
             'message' => "Booking {$updated->reference_code} declined.",
+            'status' => $updated->status,
+            'replies' => $management->buildReplySnippets($organization, $setting, $updated),
+        ]);
+    }
+
+    public function markNoShow(
+        Request $request,
+        string $onlineBookingRequest,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        OnlineBookingManagementService $management,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $booking = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->findOrFail($onlineBookingRequest);
+
+        $validated = $request->validate([
+            'staff_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $updated = $management->markNoShow(
+            $organization,
+            $booking,
+            $user,
+            isset($validated['staff_note']) && is_string($validated['staff_note']) ? $validated['staff_note'] : null,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        return response()->json([
+            'message' => "Booking {$updated->reference_code} marked as no-show.",
+            'status' => $updated->status,
+            'replies' => $management->buildReplySnippets($organization, $setting, $updated),
+        ]);
+    }
+
+    public function complete(
+        Request $request,
+        string $onlineBookingRequest,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        OnlineBookingManagementService $management,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $booking = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->findOrFail($onlineBookingRequest);
+
+        $updated = $management->markCompleted($organization, $booking, $user);
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        return response()->json([
+            'message' => "Booking {$updated->reference_code} marked as completed.",
             'status' => $updated->status,
             'replies' => $management->buildReplySnippets($organization, $setting, $updated),
         ]);

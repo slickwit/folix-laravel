@@ -201,6 +201,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
                 Route::post('requests/{onlineBookingRequest}/confirm', [OnlineBookingController::class, 'confirm'])->name('requests.confirm');
                 Route::post('requests/{onlineBookingRequest}/reschedule', [OnlineBookingController::class, 'reschedule'])->name('requests.reschedule');
                 Route::post('requests/{onlineBookingRequest}/decline', [OnlineBookingController::class, 'decline'])->name('requests.decline');
+                Route::post('requests/{onlineBookingRequest}/mark-no-show', [OnlineBookingController::class, 'markNoShow'])->name('requests.mark-no-show');
+                Route::post('requests/{onlineBookingRequest}/complete', [OnlineBookingController::class, 'complete'])->name('requests.complete');
             });
 
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');

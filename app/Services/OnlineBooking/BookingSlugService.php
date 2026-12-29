@@ -183,6 +183,8 @@ final class BookingSlugService
             'default_duration_minutes' => 30,
             'buffer_minutes' => 0,
             'allow_overlapping_bookings' => false,
+            'notify_missed_bookings' => true,
+            'missed_grace_minutes' => 30,
             'max_concurrent_bookings' => 1,
             'min_lead_time_minutes' => 120,
             'max_advance_days' => 30,
