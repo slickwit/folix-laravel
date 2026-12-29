@@ -29,6 +29,7 @@ import {
     type FormEvent,
 } from 'react';
 import { PublicMonthCalendar } from '@/components/online-booking/public-month-calendar';
+import { postJson } from '@/lib/csrf-fetch';
 import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 
 type PublicOrganization = {
@@ -174,20 +175,6 @@ function createIdempotencyKey(): string {
     }
 
     return `bk-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function readCsrfToken(): string {
-    if (typeof document === 'undefined') {
-        return '';
-    }
-    const meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta?.getAttribute('content')) {
-        return meta.getAttribute('content') ?? '';
-    }
-    const match = document.cookie
-        .split('; ')
-        .find((row) => row.startsWith('XSRF-TOKEN='));
-    return match ? decodeURIComponent(match.slice('XSRF-TOKEN='.length)) : '';
 }
 
 export default function PublicBookingShow({
@@ -386,6 +373,7 @@ export default function PublicBookingShow({
     function handlePickService(service: PublicService) {
         setSelectedServiceId(service.id);
         setSelectedSlot(null);
+        setHoneypot('');
         setFormError(null);
         setStep(2);
     }
@@ -413,65 +401,47 @@ export default function PublicBookingShow({
         setFormError(null);
         setFieldErrors({});
 
-        const csrfToken = readCsrfToken();
-
         try {
-            const response = await fetch(
+            const result = await postJson<{ booking?: ConfirmedBooking }>(
                 `/book/${encodeURIComponent(setting.slug)}`,
                 {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        ...(csrfToken.includes('=')
-                            ? {}
-                            : csrfToken
-                              ? { 'X-CSRF-TOKEN': csrfToken }
-                              : {}),
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({
-                        service_id: selectedService.id,
-                        date: selectedDate,
-                        time: selectedSlot.start,
-                        client_name: clientName.trim(),
-                        client_phone: clientPhone.trim(),
-                        client_email: clientEmail.trim() || null,
-                        client_notes: clientNotes.trim() || null,
-                        source_channel: sourceChannel,
-                        idempotency_key: idempotencyKey,
-                        company_website: honeypot,
-                    }),
+                    service_id: selectedService.id,
+                    date: selectedDate,
+                    time: selectedSlot.start,
+                    client_name: clientName.trim(),
+                    client_phone: clientPhone.trim(),
+                    client_email: clientEmail.trim() || null,
+                    client_notes: clientNotes.trim() || null,
+                    source_channel: sourceChannel,
+                    idempotency_key: idempotencyKey,
+                    company_website: honeypot,
                 },
             );
 
-            const data = (await response.json().catch(() => null)) as {
-                booking?: ConfirmedBooking;
-                message?: string;
-                errors?: Record<string, string[]>;
-            } | null;
-
-            if (!response.ok || !data?.booking) {
-                if (response.status === 429) {
+            if (!result.ok || !result.data?.booking) {
+                if (result.status === 429) {
                     setFormError(
                         'Too many attempts right now. Please wait a few minutes and try again.',
                     );
-                } else if (data?.errors?.slot?.[0]) {
-                    setFormError(data.errors.slot[0]);
+                } else if (result.status === 419) {
+                    setFormError(
+                        'Your session expired. Please refresh the page and try again.',
+                    );
+                } else if (result.errors.slot?.[0]) {
+                    setFormError(result.errors.slot[0]);
                     setStep(2);
                     void fetchSlots(selectedDate, selectedService.id, true);
                 } else {
-                    setFieldErrors(data?.errors ?? {});
+                    setFieldErrors(result.errors);
                     setFormError(
-                        data?.message ??
+                        result.message ??
                             'Please check your details and try again.',
                     );
                 }
                 return;
             }
 
-            setConfirmed(data.booking);
+            setConfirmed(result.data.booking);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch {
             setFormError(
@@ -496,6 +466,7 @@ export default function PublicBookingShow({
         setConfirmed(null);
         setSelectedSlot(null);
         setClientNotes('');
+        setHoneypot('');
         setFormError(null);
         setFieldErrors({});
         setIdempotencyKey(createIdempotencyKey());
@@ -1646,21 +1617,22 @@ export default function PublicBookingShow({
                                         />
                                     </div>
 
-                                    {/* Offscreen honeypot anti-spam field */}
-                                    <div
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
-                                    >
-                                        <label htmlFor="company_website">
-                                            Company Website
-                                        </label>
+                                    {/* Hidden honeypot anti-spam field (readOnly + non-profile name avoids browser/password-manager autofill) */}
+                                    <div aria-hidden="true" className="hidden">
                                         <input
-                                            id="company_website"
-                                            name="company_website"
                                             type="text"
+                                            name="folix_hp_field"
                                             tabIndex={-1}
-                                            autoComplete="off"
+                                            readOnly
+                                            autoComplete="new-password"
+                                            data-lpignore="true"
+                                            data-1p-ignore="true"
+                                            data-bwignore="true"
+                                            data-form-type="other"
                                             value={honeypot}
+                                            onFocus={(e) => {
+                                                e.currentTarget.readOnly = false;
+                                            }}
                                             onChange={(e) =>
                                                 setHoneypot(e.target.value)
                                             }
