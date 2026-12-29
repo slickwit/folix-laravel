@@ -202,6 +202,7 @@ final class WorkspaceDocumentationService
                     ['label' => 'Completed', 'variant' => 'success', 'meaning' => 'Visit finished (or linked to a '.$recordLower.').', 'next_action' => 'No action needed; confirm payment and follow-up date on the '.$clientLower.' profile.'],
                     ['label' => 'Cancelled', 'variant' => 'danger', 'meaning' => 'Booking was cancelled before completion.', 'next_action' => 'Book a new slot if rescheduled. Owners can revert recent cancellations in Activity Log.'],
                     ['label' => 'No-Show', 'variant' => 'outline', 'meaning' => 'The '.$clientLower.' did not arrive for their booking.', 'next_action' => 'Follow up to reschedule if needed.'],
+                    ['label' => 'Past due', 'variant' => 'warning', 'meaning' => 'Separate indicator shown beside Scheduled when an appointment is past its end time plus grace window and still needs closing out.', 'next_action' => 'Mark Completed, No-Show, Cancelled, or Reschedule in one click. Missed appointments are never auto-marked No-Show.'],
                     ['label' => 'Walk-In', 'variant' => 'secondary', 'meaning' => 'Booking type for unscheduled same-day arrivals.', 'next_action' => 'Ensure a profile is linked and signed intake is on file.'],
                     ['label' => 'No Intake Form', 'variant' => 'warning', 'meaning' => 'No signed RA 10173 intake/consent form is linked to this '.$clientLower.' yet.', 'next_action' => 'Have the '.$clientLower.' scan your Intake QR or link a recent submission via Link Client.'],
                 ],
@@ -359,6 +360,8 @@ final class WorkspaceDocumentationService
                     'Link unlinked walk-ins to an existing '.$clientLower.', a new profile, or a recent intake submission (last 48 hours).',
                     'A non-blocking amber past-time warning (15-minute grace buffer in your workspace timezone) helps catch accidental AM/PM typos while still allowing legitimate walk-in backfills.',
                     'A live amber overlap warning card alerts staff when a selected time overlaps an active appointment or unlinked pending online booking request, while still allowing intentional overrides.',
+                    'Closing Out Forgotten / Past Appointments: open appointments past their end time plus grace window show a separate amber Past due badge and a dismissible Needs Update review strip (with a Past Due filter). When viewing a past date, a calm past-date banner shows how many appointments remain open with Show open only and Back to Today buttons.',
+                    'On past dates, Mark Completed (with a quick confirmation if over 30 days old), No-Show, Cancel, and Reschedule are surfaced directly—no need to Check In first. Check In is tucked inside More (⋯) behind a confirmation prompt so past clients are not accidentally checked into today, and retroactive check-ins stay scoped to the original appointment date so today\'s waiting queue is never polluted. Folix never auto-marks missed appointments as No-Show.',
                 ],
             ],
             [
@@ -859,6 +862,11 @@ final class WorkspaceDocumentationService
                 'audience' => 'both',
             ],
             [
+                'question' => 'How do I close out forgotten or past appointments, and why is Check In inside More on past dates?',
+                'answer' => 'Past-due Scheduled appointments display a separate amber Past due badge and appear under the Needs Update review strip and Past Due filter. On past dates, Folix puts Mark Completed, No-Show, Cancel, and Reschedule upfront so you can close out visits in one click without checking in first (appointments older than 30 days ask for a quick confirmation). Check In stays inside More (⋯) with a confirmation prompt to avoid accidental check-ins—and even if you do check in a past-date visit retroactively, it stays scoped to its original date so today\'s live waiting queue is never affected. Missed appointments are never auto-marked No-Show.',
+                'audience' => 'both',
+            ],
+            [
                 'question' => 'Are Folix payment receipts and Counter Checkout Order Slips official BIR Sales Invoices?',
                 'answer' => 'No. Under the BIR EOPT framework, Folix generates supplementary Order / Acknowledgment Slips only — they carry the notice "'.CounterCheckoutService::EOPT_NOTICE.'" and are not a replacement for BIR-accredited Sales or Service Invoices. Continue issuing your official BIR invoices alongside Folix slips.',
                 'audience' => 'both',
@@ -947,7 +955,7 @@ final class WorkspaceDocumentationService
             'Review and publish your public Intake Form, enable Operations → Online Booking (set hours, breaks, Max Advance Days & bookable services), then print counter standees in QR Studio (Intake, Book Online, Payment / QRPh, and Guest Wi-Fi).',
             "Use Resources → Workflows to train new front-desk staff in minutes with {$tourCount} role-filtered walkthroughs and safe read-only sample rows.",
             'Invite staff accounts in Settings → Team / Staff and verify your notification preferences in Settings → Notifications (try Send Test Notification).',
-            'Monthly close-out: open the Monthly Report alert on the 1st, confirm no stray pending payments remain'
+            'Monthly close-out: open the Monthly Report alert on the 1st, clear any lingering Past due appointments, confirm no stray pending payments remain'
                 .($acceptsPayers ? " in {$receivables}" : '')
                 .($retailInventoryActive ? ', review Low Stock alerts and inventory margins' : '')
                 .($communicationLogActive ? ', check Sent Mail for any Failed deliveries' : '')
@@ -963,7 +971,7 @@ final class WorkspaceDocumentationService
             $counterCheckoutActive
                 ? 'For retail items + unpaid '.$recordLower.' balances, use Retail → Counter Checkout, issue your supplementary Order Slip ("'.CounterCheckoutService::EOPT_NOTICE.'"), and remind the '.$clientLower.' to keep your official BIR invoice.'
                 : 'Share the visit summary via Email or Copy Message (Messenger / Viber) with Detailed Notes kept OFF unless instructed.',
-            'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule), verify all cash/GCash payments are confirmed, and sign out on shared front-desk PCs (leave Remember Me unchecked).',
+            'Before closing: resolve due-today Follow-Ups (Mark Done or reschedule), clear any Past due appointments (Mark Completed, No-Show, or Cancel), verify all cash/GCash payments are confirmed, and sign out on shared front-desk PCs (leave Remember Me unchecked).',
         ];
 
         return [

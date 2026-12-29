@@ -6,7 +6,11 @@ Folix is an industry-agnostic operations, scheduling, intake, billing, and count
 
 The workspace sidebar `OPERATIONS` group leads with **Appointments → Online Booking** so daily booking intake stays front and center:
 
-1. **Appointments** — Core daily schedule (`Day`, `Tomorrow`, `Week`, `From Today`, `All Time`), status transitions (`scheduled` → `checked_in` → `in_progress` → `completed` / `cancelled` / `no_show`), walk-in queue, live non-blocking amber overlap warning card (`GET /workspace/appointments/check-overlap`), reminders, and 1-click service logging.
+1. **Appointments** — Core daily schedule (`Day`, `Tomorrow`, `Week`, `From Today`, `All Time`), status transitions (`scheduled` → `checked_in` → `in_progress` → `completed` / `cancelled` / `no_show`), walk-in queue, live non-blocking amber overlap warning card (`GET /workspace/appointments/check-overlap`), reminders, 1-click service logging, and **past-appointment reconciliation**:
+   - Computed org-timezone flags (`isPastDue`, `isPastDate`, `isOlderRecord`) using `online_booking_settings.missed_grace_minutes` (default `30` min).
+   - Direct retroactive `scheduled -> completed`, `no_show`, and `cancelled` transitions (never altering `scheduled_start_at`/`scheduled_end_at`, never auto-marking `no_show`), with `retroactive` metadata recorded in `AuditLog`.
+   - Separate outlined amber **`Past due`** badge (never merged with `·`), contextual **past-date filter banner** (`Show open only` + `Back to Today`), dismissible **`Needs Update`** review strip, `status=past_due` filter (plus `?past_due=1`), and **`Check In`** tucked inside `More` (`⋯`) behind a confirmation prompt on past dates (with an extra confirmation when >30 days old).
+   - Waiting/active counts (`sidebarCounts.todayAppointments`) remain strictly scoped to today's scheduled date in the organization timezone so retroactive check-ins never inflate today's live queue.
 2. **Online Booking** — Public mobile-first storefront (`/book/{slug}`) built for Facebook Page **"Book Now"** buttons, Instagram bios, Messenger/Viber/SMS replies, and printable desk standees:
    - 7-column Sun–Sat month calendar bounded by `max_advance_days` (computed in the organization's timezone, default `Asia/Manila`).
    - **Request-to-Book** (front-desk review) and **Instant Confirm** (auto-creates a linked `Appointment`) modes.

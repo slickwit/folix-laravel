@@ -70,7 +70,7 @@ The sum of **Confirmed Payments** in one currency. Pending amounts are shown sep
 
 **Appointment**
 
-A scheduled or walk-in visit slot for an **Organization**, tracking arrival status (`scheduled`, `checked_in`, `in_progress`, `completed`, `cancelled`, `no_show`), optional linked **Client**, assigned provider, and optional linked **ServiceRecord**. Manual bookings show a non-blocking overlap warning when touching active appointments or unlinked pending online booking requests.
+A scheduled or walk-in visit slot for an **Organization**, tracking arrival status (`scheduled`, `checked_in`, `in_progress`, `completed`, `cancelled`, `no_show`), optional linked **Client**, assigned provider, and optional linked **ServiceRecord**. Manual bookings show a non-blocking overlap warning when touching active appointments or unlinked pending online booking requests. Open scheduled appointments past their end time plus grace window display a separate **Past due** indicator so front-desk staff can reconcile forgotten visits retroactively (recording who made the update and when without altering the original scheduled time, never auto-marking missed visits as `no_show`, and keeping today's live waiting queue scoped to today's scheduled date).
 
 **OnlineBookingSetting**
 
@@ -78,4 +78,4 @@ The per-**Organization** configuration for the public `/book/{slug}` storefront,
 
 **OnlineBookingRequest**
 
-A client-submitted booking request or instant booking created through `/book/{slug}`. Stores a unique reference code, immutable service/price/duration snapshots, source channel, optional linked **Appointment**, and review status (`pending`, `confirmed`, `rescheduled`, `declined`, `cancelled`).
+A client-submitted booking request or instant booking created through `/book/{slug}`. Stores a unique reference code, immutable service/price/duration snapshots, source channel, optional linked **Appointment**, and review status (`pending`, `confirmed`, `rescheduled`, `expired`, `declined`, `cancelled`).
