@@ -43,6 +43,8 @@ class QrCardController extends Controller
             ->values()
             ->all();
 
+        $bookingUrl = route('public.booking.show', ['slug' => $bookingSetting->slug, 'src' => 'qr']);
+
         return Inertia::render('workspace/qr-studio/index', [
             'cards' => $cards,
             'branding' => $this->serializeBranding($organization),
@@ -50,7 +52,9 @@ class QrCardController extends Controller
             'online_booking' => [
                 'is_enabled' => (bool) $bookingSetting->is_enabled,
                 'slug' => $bookingSetting->slug,
-                'url' => route('public.booking.show', ['slug' => $bookingSetting->slug, 'src' => 'qr']),
+                'url' => $bookingUrl,
+                'qr_svg' => $qrCards->renderSvg($bookingUrl, highErrorCorrection: false, size: 320),
+                'qr_svg_high' => $qrCards->renderSvg($bookingUrl, highErrorCorrection: true, size: 320),
                 'settings_url' => route('workspace.online-booking.index', ['tab' => 'settings']),
             ],
         ]);

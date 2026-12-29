@@ -117,6 +117,8 @@ type QrStudioProps = {
         is_enabled: boolean;
         slug: string;
         url: string;
+        qr_svg?: string;
+        qr_svg_high?: string;
         settings_url: string;
     };
 };
@@ -1699,9 +1701,19 @@ export default function QrStudioIndex({
                                 watchedValues.wifi_security ??
                                 activeCard?.wifi_security
                             }
-                            qrSvg={creatingNew ? null : activeCard?.qr_svg}
+                            qrSvg={
+                                creatingNew
+                                    ? previewType === 'booking'
+                                        ? (online_booking?.qr_svg ?? null)
+                                        : null
+                                    : activeCard?.qr_svg
+                            }
                             qrSvgHigh={
-                                creatingNew ? null : activeCard?.qr_svg_high
+                                creatingNew
+                                    ? previewType === 'booking'
+                                        ? (online_booking?.qr_svg_high ?? null)
+                                        : null
+                                    : activeCard?.qr_svg_high
                             }
                             branding={branding}
                         />
