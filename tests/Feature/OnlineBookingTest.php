@@ -129,6 +129,7 @@ class OnlineBookingTest extends TestCase
     {
         [$org] = $this->createOrgWithOwner();
         $setting = $this->createEnabledSetting($org, 'avail-clinic', [
+            'allow_overlapping_bookings' => true,
             'max_concurrent_bookings' => 2,
             'buffer_minutes' => 15,
             'min_lead_time_minutes' => 120,
@@ -460,5 +461,223 @@ class OnlineBookingTest extends TestCase
                 ->where('setting.maxAdvanceDate', $expectedMax->format('Y-m-d'))
                 ->has('initialDates', 66)
             );
+    }
+
+    public function test_allow_overlapping_bookings_defaults_false_locks_capacity_and_preserves_saved_count(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        [$org, $owner] = $this->createOrgWithOwner();
+        $defaultSetting = app(BookingSlugService::class)->ensureSettingsForOrganization($org);
+        $this->assertFalse($defaultSetting->allow_overlapping_bookings);
+        $this->assertFalse((bool) $defaultSetting->fresh()?->allow_overlapping_bookings);
+        $this->assertSame(1, $defaultSetting->effectiveMaxConcurrentBookings());
+
+        $service = $this->createService($org, ['default_duration_minutes' => 30]);
+        $defaultSetting->forceFill([
+            'is_enabled' => true,
+            'slug' => 'strict-overlap',
+            'allow_overlapping_bookings' => false,
+            'max_concurrent_bookings' => 3,
+            'buffer_minutes' => 0,
+            'min_lead_time_minutes' => 0,
+        ])->save();
+
+        $this->assertSame(1, $defaultSetting->fresh()?->effectiveMaxConcurrentBookings());
+
+        $day = $this->nextOpenWeekday();
+        app(OrganizationContext::class)->run($org->id, static function () use ($service, $day): void {
+            Appointment::query()->create([
+                'service_catalog_item_id' => $service->id,
+                'client_name' => 'Existing 2PM Client',
+                'client_phone' => '+63 917 111 0000',
+                'title' => 'Consultation',
+                'scheduled_start_at' => $day->setTime(14, 0)->utc(),
+                'scheduled_end_at' => $day->setTime(14, 30)->utc(),
+                'booking_type' => Appointment::BOOKING_SCHEDULED,
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $availability = app(AvailabilityService::class);
+        $slots = $availability->getSlotsForDate($org, $defaultSetting->fresh() ?? $defaultSetting, $service, $day);
+        $slot1400 = collect($slots)->firstWhere('start', '14:00');
+        $slot1430 = collect($slots)->firstWhere('start', '14:30');
+        $this->assertNotNull($slot1400);
+        $this->assertFalse($slot1400['available']);
+        $this->assertSame(0, $slot1400['remaining']);
+        $this->assertNotNull($slot1430);
+        $this->assertTrue($slot1430['available']);
+
+        // Public slots endpoint mirrors locked capacity
+        $publicSlots = $this->getJson("/book/strict-overlap/slots?date={$day->format('Y-m-d')}&service_id={$service->id}")
+            ->assertOk()
+            ->json('slots');
+        $this->assertFalse(collect($publicSlots)->firstWhere('start', '14:00')['available']);
+        $this->assertTrue(collect($publicSlots)->firstWhere('start', '14:30')['available']);
+
+        // Request mode blocks overlapping 14:00, allows back-to-back 14:30
+        $this->postJson('/book/strict-overlap', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '14:00',
+            'client_name' => 'Overlap Request',
+            'client_phone' => '09172220001',
+        ])->assertStatus(422);
+
+        $this->postJson('/book/strict-overlap', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '14:30',
+            'client_name' => 'Touching Request',
+            'client_phone' => '09172220002',
+        ])->assertCreated();
+
+        // Instant mode also blocks overlapping 14:00
+        $defaultSetting->forceFill(['booking_mode' => OnlineBookingSetting::MODE_INSTANT])->save();
+        $this->postJson('/book/strict-overlap', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '14:00',
+            'client_name' => 'Overlap Instant',
+            'client_phone' => '09172220003',
+        ])->assertStatus(422);
+
+        // Toggle ON via settings endpoint restores max_concurrent_bookings = 3
+        $basePayload = [
+            'is_enabled' => true,
+            'slug' => 'strict-overlap',
+            'booking_mode' => OnlineBookingSetting::MODE_INSTANT,
+            'headline' => 'Book your visit online',
+            'welcome_message' => null,
+            'accent_color' => '#059669',
+            'weekly_hours' => OnlineBookingSetting::defaultWeeklyHours(),
+            'blocked_dates' => [],
+            'slot_interval_minutes' => 30,
+            'default_duration_minutes' => 30,
+            'buffer_minutes' => 0,
+            'max_concurrent_bookings' => 3,
+            'min_lead_time_minutes' => 0,
+            'max_advance_days' => 30,
+            'show_prices' => true,
+            'require_email' => false,
+            'link_intake_form' => true,
+            'notification_email' => 'frontdesk@clinic.ph',
+            'custom_reply_template' => null,
+            'confirmation_note' => null,
+        ];
+
+        $this->actingAs($owner)
+            ->patchJson('/workspace/online-booking/settings', [
+                ...$basePayload,
+                'allow_overlapping_bookings' => true,
+            ])
+            ->assertOk();
+
+        $this->assertTrue((bool) $defaultSetting->fresh()?->allow_overlapping_bookings);
+        $this->assertSame(3, $defaultSetting->fresh()?->effectiveMaxConcurrentBookings());
+
+        $this->postJson('/book/strict-overlap', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '14:00',
+            'client_name' => 'Allowed Overlap',
+            'client_phone' => '09172220004',
+        ])->assertCreated();
+
+        // Toggle back OFF preserves max_concurrent_bookings = 3 in DB while locking effective capacity to 1
+        $this->actingAs($owner)
+            ->patchJson('/workspace/online-booking/settings', [
+                ...$basePayload,
+                'allow_overlapping_bookings' => false,
+            ])
+            ->assertOk();
+
+        $fresh = $defaultSetting->fresh();
+        $this->assertNotNull($fresh);
+        $this->assertFalse($fresh->allow_overlapping_bookings);
+        $this->assertSame(3, $fresh->max_concurrent_bookings);
+        $this->assertSame(1, $fresh->effectiveMaxConcurrentBookings());
+    }
+
+    public function test_confirm_and_reschedule_enforce_allow_overlapping_bookings_and_self_exclusion(): void
+    {
+        Mail::fake();
+
+        [$org, $owner] = $this->createOrgWithOwner();
+        $service = $this->createService($org, ['default_duration_minutes' => 60]);
+        $setting = $this->createEnabledSetting($org, 'guard-clinic', [
+            'allow_overlapping_bookings' => false,
+            'max_concurrent_bookings' => 2,
+            'buffer_minutes' => 0,
+        ]);
+
+        $day = $this->nextOpenWeekday();
+
+        // Clear pending booking confirms cleanly (self-excluded)
+        $clearBooking = OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-CLR1',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 60,
+            'client_name' => 'Clear Request',
+            'client_phone' => '+63 917 300 0001',
+            'requested_start_at' => $day->setTime(14, 0)->utc(),
+            'requested_end_at' => $day->setTime(15, 0)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$clearBooking->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('status', OnlineBookingRequest::STATUS_CONFIRMED);
+
+        // Partial self-overlap reschedule (14:00–15:00 -> 14:30–15:30) succeeds
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$clearBooking->id}/reschedule", [
+                'date' => $day->format('Y-m-d'),
+                'time' => '14:30',
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', OnlineBookingRequest::STATUS_RESCHEDULED);
+
+        // Pending request overlapping the confirmed 14:30–15:30 booking cannot confirm while OFF
+        $conflictBooking = OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-CNF1',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 60,
+            'client_name' => 'Conflicting Request',
+            'client_phone' => '+63 917 300 0002',
+            'requested_start_at' => $day->setTime(15, 0)->utc(),
+            'requested_end_at' => $day->setTime(16, 0)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$conflictBooking->id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['booking']);
+
+        // Rescheduling onto another occupied slot is blocked while OFF
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$conflictBooking->id}/reschedule", [
+                'date' => $day->format('Y-m-d'),
+                'time' => '14:30',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slot']);
+
+        // Enabling overlapping bookings (capacity 2) allows confirming the conflicting request
+        $setting->forceFill(['allow_overlapping_bookings' => true])->save();
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$conflictBooking->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('status', OnlineBookingRequest::STATUS_CONFIRMED);
     }
 }
