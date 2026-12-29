@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Mail\ClientServiceRecordSummaryMail;
+use App\Mail\MissedOnlineBookingAlertMail;
 use App\Mail\OwnerWorkspaceInvitationMail;
 use App\Models\Organization;
 use App\Notifications\AgedPendingReceivablesNotification;
 use App\Notifications\DailyFollowUpDigestNotification;
+use App\Notifications\MissedOnlineBookingNotification;
 use App\Notifications\MonthlyReportReadyNotification;
 use App\Notifications\NewIntakeSubmissionNotification;
 use App\Notifications\OrganizationInvitationNotification;
@@ -29,6 +31,7 @@ class QueueableMailAndNotificationsTest extends TestCase
     {
         $mailableClasses = [
             ClientServiceRecordSummaryMail::class,
+            MissedOnlineBookingAlertMail::class,
             OwnerWorkspaceInvitationMail::class,
         ];
 
@@ -112,6 +115,7 @@ class QueueableMailAndNotificationsTest extends TestCase
             AgedPendingReceivablesNotification::class,
             DailyFollowUpDigestNotification::class,
             NewIntakeSubmissionNotification::class,
+            MissedOnlineBookingNotification::class,
             TeamInviteAcceptedNotification::class,
             OrganizationInvitationNotification::class,
         ];

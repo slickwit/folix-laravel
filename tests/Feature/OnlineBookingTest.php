@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\OrganizationRole;
+use App\Mail\MissedOnlineBookingAlertMail;
 use App\Mail\NewOnlineBookingAlertMail;
 use App\Mail\OnlineBookingClientMail;
 use App\Models\Appointment;
@@ -13,6 +14,7 @@ use App\Models\Organization;
 use App\Models\QrCard;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
+use App\Notifications\MissedOnlineBookingNotification;
 use App\Notifications\NewOnlineBookingNotification;
 use App\Services\OnlineBooking\AvailabilityService;
 use App\Services\OnlineBooking\BookingSlugService;
@@ -563,6 +565,8 @@ class OnlineBookingTest extends TestCase
             'show_prices' => true,
             'require_email' => false,
             'link_intake_form' => true,
+            'notify_missed_bookings' => true,
+            'missed_grace_minutes' => 30,
             'notification_email' => 'frontdesk@clinic.ph',
             'custom_reply_template' => null,
             'confirmation_note' => null,
@@ -794,5 +798,526 @@ class OnlineBookingTest extends TestCase
         // 10:30–11:30 is blocked by the pending 10:00–10:30 bufferConflict (15m buffer); 11:00–12:00 is open
         $this->assertFalse(collect($pickerSlots)->firstWhere('start', '10:30')['available']);
         $this->assertTrue(collect($pickerSlots)->firstWhere('start', '11:00')['available']);
+    }
+
+    public function test_describe_conflict_touching_slots_buffer_1x_hard_overlap_and_multiday_label(): void
+    {
+        [$org, $owner] = $this->createOrgWithOwner();
+        $service = $this->createService($org, ['default_duration_minutes' => 30]);
+        $setting = $this->createEnabledSetting($org, 'conflict-math', [
+            'allow_overlapping_bookings' => false,
+            'max_concurrent_bookings' => 1,
+            'buffer_minutes' => 0,
+        ]);
+
+        $day = $this->nextOpenWeekday();
+        app(OrganizationContext::class)->run($org->id, static function () use ($service, $day): void {
+            Appointment::query()->create([
+                'service_catalog_item_id' => $service->id,
+                'client_name' => 'Existing 930',
+                'client_phone' => '+63 917 500 0001',
+                'title' => 'Consultation',
+                'scheduled_start_at' => $day->setTime(9, 30)->utc(),
+                'scheduled_end_at' => $day->setTime(10, 0)->utc(),
+                'booking_type' => Appointment::BOOKING_SCHEDULED,
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $availability = app(AvailabilityService::class);
+
+        // 1. Touching 9:00–9:30 vs 9:30–10:00 with buffer=0 -> no conflict
+        $touchingZeroBuffer = $availability->describeConflict(
+            $org,
+            $setting,
+            $day->setTime(9, 0)->utc(),
+            $day->setTime(9, 30)->utc(),
+        );
+        $this->assertFalse($touchingZeroBuffer['has_conflict']);
+        $this->assertSame('none', $touchingZeroBuffer['conflict_type']);
+        $this->assertNull($touchingZeroBuffer['conflict_message']);
+        $this->assertNull($touchingZeroBuffer['conflict_gap_minutes']);
+
+        // 2. Touching 9:00–9:30 vs 9:30–10:00 with buffer=15 -> buffer conflict with 0 gap
+        $setting->forceFill(['buffer_minutes' => 15])->save();
+        $touchingWithBuffer = $availability->describeConflict(
+            $org,
+            $setting,
+            $day->setTime(9, 0)->utc(),
+            $day->setTime(9, 30)->utc(),
+        );
+        $this->assertTrue($touchingWithBuffer['has_conflict']);
+        $this->assertSame('buffer', $touchingWithBuffer['conflict_type']);
+        $this->assertSame(0, $touchingWithBuffer['conflict_gap_minutes']);
+        $this->assertStringContainsString('15-min buffer', (string) $touchingWithBuffer['conflict_message']);
+
+        // 3. Exactly 15 min apart (9:00–9:30 vs 9:45–10:15) with buffer=15 -> none (proves 1x buffer, not 2x)
+        $exactlyOneBufferApart = $availability->describeConflict(
+            $org,
+            $setting,
+            $day->setTime(9, 45)->utc(),
+            $day->setTime(10, 15)->utc(),
+        );
+        // Existing appointment is 9:30–10:00, so compare 10:15–10:45 (15m gap after 10:00)
+        $this->assertTrue($exactlyOneBufferApart['has_conflict']); // 9:45–10:15 genuinely overlaps 9:30–10:00
+        $oneBufferAfter = $availability->describeConflict(
+            $org,
+            $setting,
+            $day->setTime(10, 15)->utc(),
+            $day->setTime(10, 45)->utc(),
+        );
+        $this->assertFalse($oneBufferAfter['has_conflict']);
+        $this->assertSame('none', $oneBufferAfter['conflict_type']);
+
+        // 4. True overlap 9:15–9:45 vs 9:30–10:00 -> overlap with negative gap (-15)
+        $hardOverlap = $availability->describeConflict(
+            $org,
+            $setting,
+            $day->setTime(9, 15)->utc(),
+            $day->setTime(9, 45)->utc(),
+        );
+        $this->assertTrue($hardOverlap['has_conflict']);
+        $this->assertSame('overlap', $hardOverlap['conflict_type']);
+        $this->assertSame(-15, $hardOverlap['conflict_gap_minutes']);
+        $this->assertStringContainsString('Overlaps with', (string) $hardOverlap['conflict_message']);
+
+        // 5. Multi-day booking shows explicit end date in time_label and surfaces overlap in index
+        $multiDayEnd = $day->addDays(3);
+        OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-MLTD',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Multi Day',
+            'client_phone' => '+63 917 500 0009',
+            'requested_start_at' => $day->setTime(9, 0)->utc(),
+            'requested_end_at' => $multiDayEnd->setTime(9, 30)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->get('/workspace/online-booking?status=pending')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('workspace/online-booking/index')
+                ->where('requests.data.0.conflict_type', 'overlap')
+                ->where('requests.data.0.time_label', $day->setTime(9, 0)->format('g:i A').' – '.$multiDayEnd->setTime(9, 30)->format('M j, g:i A'))
+            );
+    }
+
+    public function test_process_missed_command_expiry_past_due_idempotency_dry_run_and_recovery_actions(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        [$orgA, $ownerA] = $this->createOrgWithOwner('Org A', 'org-a');
+        [$orgB, $ownerB] = $this->createOrgWithOwner('Org B', 'org-b');
+        $serviceA = $this->createService($orgA, ['default_duration_minutes' => 30]);
+        $serviceB = $this->createService($orgB, ['default_duration_minutes' => 30]);
+
+        $this->createEnabledSetting($orgA, 'missed-org-a', [
+            'missed_grace_minutes' => 30,
+            'notify_missed_bookings' => true,
+            'notification_email' => 'ops-a@clinic.ph',
+        ]);
+        $this->createEnabledSetting($orgB, 'missed-org-b', [
+            'missed_grace_minutes' => 30,
+            'notify_missed_bookings' => false,
+            'notification_email' => 'ops-b@clinic.ph',
+        ]);
+
+        $nowLocal = CarbonImmutable::now('Asia/Manila');
+
+        // 1. Pending request ended 180 min ago (> 30 min grace, isolated from other test windows) -> expires
+        $stalePending = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-EXP1',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Late Pending',
+            'client_phone' => '+63 917 600 0001',
+            'client_email' => 'customer-never-emailed@example.com',
+            'requested_start_at' => $nowLocal->subMinutes(210)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(180)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        // 2. Pending request ended 10 min ago (< 30 min grace) -> NOT expired yet
+        $withinGracePending = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-GRC1',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Grace Pending',
+            'client_phone' => '+63 917 600 0002',
+            'requested_start_at' => $nowLocal->subMinutes(40)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(10)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        // 3. Past-due confirmed booking with scheduled appointment -> keeps status, notifies once
+        $pastDueAppt = app(OrganizationContext::class)->run($orgA->id, static fn (): Appointment => Appointment::query()->create([
+            'service_catalog_item_id' => $serviceA->id,
+            'client_name' => 'Past Due Confirmed',
+            'client_phone' => '+63 917 600 0003',
+            'title' => 'Consultation',
+            'scheduled_start_at' => $nowLocal->subMinutes(90)->utc(),
+            'scheduled_end_at' => $nowLocal->subMinutes(60)->utc(),
+            'booking_type' => Appointment::BOOKING_SCHEDULED,
+            'status' => Appointment::STATUS_SCHEDULED,
+        ]));
+
+        $pastDueConfirmed = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-PSD1',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'appointment_id' => $pastDueAppt->id,
+            'client_name' => 'Past Due Confirmed',
+            'client_phone' => '+63 917 600 0003',
+            'client_email' => 'confirmed-customer@example.com',
+            'requested_start_at' => $nowLocal->subMinutes(90)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(60)->utc(),
+            'status' => OnlineBookingRequest::STATUS_CONFIRMED,
+        ]);
+
+        // 4. Past-due confirmed booking whose linked appointment is already completed -> ignored
+        $completedAppt = app(OrganizationContext::class)->run($orgA->id, static fn (): Appointment => Appointment::query()->create([
+            'service_catalog_item_id' => $serviceA->id,
+            'client_name' => 'Already Done',
+            'client_phone' => '+63 917 600 0004',
+            'title' => 'Consultation',
+            'scheduled_start_at' => $nowLocal->subMinutes(120)->utc(),
+            'scheduled_end_at' => $nowLocal->subMinutes(90)->utc(),
+            'booking_type' => Appointment::BOOKING_SCHEDULED,
+            'status' => Appointment::STATUS_COMPLETED,
+        ]));
+
+        $alreadyCompletedBooking = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-CMP1',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'appointment_id' => $completedAppt->id,
+            'client_name' => 'Already Done',
+            'client_phone' => '+63 917 600 0004',
+            'requested_start_at' => $nowLocal->subMinutes(120)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(90)->utc(),
+            'status' => OnlineBookingRequest::STATUS_CONFIRMED,
+        ]);
+
+        // 5. Org B stale pending (notify_missed_bookings = false) -> isolated from --org=orgA
+        $orgBPending = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgB->id,
+            'reference_code' => 'FLX-2612-ORGB',
+            'service_id' => $serviceB->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Org B Late',
+            'client_phone' => '+63 917 600 0005',
+            'requested_start_at' => $nowLocal->subMinutes(90)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(60)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        // Dry run makes zero writes and sends zero mail/notifications
+        $this->artisan('online-booking:process-missed', ['--dry-run' => true, '--org' => $orgA->id])
+            ->assertSuccessful();
+
+        $this->assertSame(OnlineBookingRequest::STATUS_PENDING, $stalePending->fresh()?->status);
+        $this->assertNull($pastDueConfirmed->fresh()?->missed_notified_at);
+        Mail::assertNothingQueued();
+        Notification::assertNothingSent();
+
+        // Real run scoped to Org A
+        $this->artisan('online-booking:process-missed', ['--org' => $orgA->id])
+            ->assertSuccessful();
+
+        $stalePending->refresh();
+        $withinGracePending->refresh();
+        $pastDueConfirmed->refresh();
+        $alreadyCompletedBooking->refresh();
+        $orgBPending->refresh();
+
+        $this->assertSame(OnlineBookingRequest::STATUS_EXPIRED, $stalePending->status);
+        $this->assertNotNull($stalePending->expired_at);
+        $this->assertNotNull($stalePending->missed_notified_at);
+        $this->assertSame(OnlineBookingRequest::STATUS_PENDING, $withinGracePending->status);
+
+        // Past-due confirmed keeps status (NOT auto-marked no_show) and stamps missed_notified_at
+        $this->assertSame(OnlineBookingRequest::STATUS_CONFIRMED, $pastDueConfirmed->status);
+        $this->assertNotNull($pastDueConfirmed->missed_notified_at);
+        $this->assertSame(Appointment::STATUS_SCHEDULED, $pastDueAppt->fresh()?->status);
+
+        // Completed linked appointment ignored
+        $this->assertNull($alreadyCompletedBooking->missed_notified_at);
+
+        // Org B untouched due to --org scoping
+        $this->assertSame(OnlineBookingRequest::STATUS_PENDING, $orgBPending->status);
+
+        // Slot occupied by expired request is now free in AvailabilityService
+        $this->assertFalse(app(AvailabilityService::class)->hasOverlapConflict(
+            $orgA->id,
+            $stalePending->requested_start_at->utc(),
+            $stalePending->requested_end_at->utc(),
+            1,
+        ));
+
+        // Org A received 2 notifications & 2 queued emails (1 expired + 1 past_due); customers never emailed
+        Notification::assertSentToTimes($ownerA, MissedOnlineBookingNotification::class, 2);
+        Notification::assertNotSentTo($ownerB, MissedOnlineBookingNotification::class);
+        Mail::assertQueued(MissedOnlineBookingAlertMail::class, 2);
+        Mail::assertQueued(MissedOnlineBookingAlertMail::class, static fn (MissedOnlineBookingAlertMail $mail): bool => $mail->hasTo('ops-a@clinic.ph') && $mail->queue === null);
+        Mail::assertNotQueued(OnlineBookingClientMail::class);
+
+        // 2nd run is idempotent for Org A and respects notify_missed_bookings=false for Org B
+        $this->artisan('online-booking:process-missed')->assertSuccessful();
+        $this->assertSame(OnlineBookingRequest::STATUS_EXPIRED, $orgBPending->fresh()?->status);
+        Notification::assertSentToTimes($ownerA, MissedOnlineBookingNotification::class, 2);
+        Notification::assertNotSentTo($ownerB, MissedOnlineBookingNotification::class);
+        Mail::assertQueued(MissedOnlineBookingAlertMail::class, 2);
+
+        // Confirming an expired booking returns 422
+        $this->actingAs($ownerA)
+            ->postJson("/workspace/online-booking/requests/{$stalePending->id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['booking']);
+
+        // Recovery action: mark-no-show updates linked appointment and clears is_past_due
+        $this->actingAs($ownerA)
+            ->postJson("/workspace/online-booking/requests/{$pastDueConfirmed->id}/mark-no-show", [
+                'staff_note' => 'Client did not arrive.',
+            ])
+            ->assertOk();
+        $this->assertSame(Appointment::STATUS_NO_SHOW, $pastDueAppt->fresh()?->status);
+
+        // Recovery action: complete updates another past-due booking's linked appointment
+        $completeAppt = app(OrganizationContext::class)->run($orgA->id, static fn (): Appointment => Appointment::query()->create([
+            'service_catalog_item_id' => $serviceA->id,
+            'client_name' => 'Walked In Late',
+            'client_phone' => '+63 917 600 0006',
+            'title' => 'Consultation',
+            'scheduled_start_at' => $nowLocal->subMinutes(90)->utc(),
+            'scheduled_end_at' => $nowLocal->subMinutes(60)->utc(),
+            'booking_type' => Appointment::BOOKING_SCHEDULED,
+            'status' => Appointment::STATUS_SCHEDULED,
+        ]));
+
+        $completeBooking = OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-FIN1',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'appointment_id' => $completeAppt->id,
+            'client_name' => 'Walked In Late',
+            'client_phone' => '+63 917 600 0006',
+            'requested_start_at' => $nowLocal->subMinutes(90)->utc(),
+            'requested_end_at' => $nowLocal->subMinutes(60)->utc(),
+            'status' => OnlineBookingRequest::STATUS_CONFIRMED,
+        ]);
+
+        $this->actingAs($ownerB)
+            ->postJson("/workspace/online-booking/requests/{$completeBooking->id}/complete")
+            ->assertNotFound();
+
+        $this->actingAs($ownerA)
+            ->postJson("/workspace/online-booking/requests/{$completeBooking->id}/complete")
+            ->assertOk();
+        $this->assertSame(Appointment::STATUS_COMPLETED, $completeAppt->fresh()?->status);
+
+        // Ensure is_past_due is cleared on past_due tab after recovery
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=past_due')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('counts.past_due', 0)
+                ->has('requests.data', 0)
+            );
+    }
+
+    public function test_online_booking_table_pagination_filters_sorting_and_tenant_isolation(): void
+    {
+        [$orgA, $ownerA] = $this->createOrgWithOwner('Table Org A', 'table-org-a');
+        [$orgB] = $this->createOrgWithOwner('Table Org B', 'table-org-b');
+        $serviceA = $this->createService($orgA);
+        $serviceB = $this->createService($orgB);
+        $this->createEnabledSetting($orgA, 'table-org-a');
+        $this->createEnabledSetting($orgB, 'table-org-b');
+
+        $baseDay = $this->nextOpenWeekday();
+
+        // 15 records in Org A: 10 pending, 2 expired, 2 past-due confirmed, 1 declined
+        for ($i = 1; $i <= 10; $i++) {
+            OnlineBookingRequest::query()->create([
+                'organization_id' => $orgA->id,
+                'reference_code' => sprintf('FLX-2612-P%03d', $i),
+                'service_id' => $serviceA->id,
+                'service_name_snapshot' => $i === 1 ? 'Root Canal Special' : 'Consultation',
+                'service_price_minor' => 50000,
+                'duration_minutes' => 30,
+                'client_name' => sprintf('Pending Client %02d', $i),
+                'client_phone' => sprintf('+63 917 700 %04d', $i),
+                'requested_start_at' => $baseDay->addDays($i)->setTime(10, 0)->utc(),
+                'requested_end_at' => $baseDay->addDays($i)->setTime(10, 30)->utc(),
+                'status' => OnlineBookingRequest::STATUS_PENDING,
+                'source_channel' => $i <= 3 ? 'fb' : 'direct',
+            ]);
+        }
+
+        for ($i = 1; $i <= 2; $i++) {
+            OnlineBookingRequest::query()->create([
+                'organization_id' => $orgA->id,
+                'reference_code' => sprintf('FLX-2612-E%03d', $i),
+                'service_id' => $serviceA->id,
+                'service_name_snapshot' => 'Consultation',
+                'service_price_minor' => 50000,
+                'duration_minutes' => 30,
+                'client_name' => "Expired Client {$i}",
+                'client_phone' => "+63 917 710 000{$i}",
+                'requested_start_at' => CarbonImmutable::now('Asia/Manila')->subHours(4)->utc(),
+                'requested_end_at' => CarbonImmutable::now('Asia/Manila')->subHours(3)->utc(),
+                'status' => OnlineBookingRequest::STATUS_EXPIRED,
+                'expired_at' => now(),
+                'source_channel' => 'ig',
+            ]);
+        }
+
+        for ($i = 1; $i <= 2; $i++) {
+            OnlineBookingRequest::query()->create([
+                'organization_id' => $orgA->id,
+                'reference_code' => sprintf('FLX-2612-D%03d', $i),
+                'service_id' => $serviceA->id,
+                'service_name_snapshot' => 'Consultation',
+                'service_price_minor' => 50000,
+                'duration_minutes' => 30,
+                'client_name' => "Past Due Client {$i}",
+                'client_phone' => "+63 917 720 000{$i}",
+                'requested_start_at' => CarbonImmutable::now('Asia/Manila')->subHours(3)->utc(),
+                'requested_end_at' => CarbonImmutable::now('Asia/Manila')->subHours(2)->utc(),
+                'status' => OnlineBookingRequest::STATUS_CONFIRMED,
+                'source_channel' => 'sms',
+            ]);
+        }
+
+        OnlineBookingRequest::query()->create([
+            'organization_id' => $orgA->id,
+            'reference_code' => 'FLX-2612-X001',
+            'service_id' => $serviceA->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Declined Client',
+            'client_phone' => '+63 917 730 0001',
+            'requested_start_at' => $baseDay->setTime(11, 0)->utc(),
+            'requested_end_at' => $baseDay->setTime(11, 30)->utc(),
+            'status' => OnlineBookingRequest::STATUS_DECLINED,
+            'source_channel' => 'direct',
+        ]);
+
+        // Org B record must never appear in Org A's table or counts
+        OnlineBookingRequest::query()->create([
+            'organization_id' => $orgB->id,
+            'reference_code' => 'FLX-2612-Z999',
+            'service_id' => $serviceB->id,
+            'service_name_snapshot' => 'Secret Org B Service',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Secret Org B Client',
+            'client_phone' => '+63 917 999 0001',
+            'requested_start_at' => $baseDay->setTime(11, 0)->utc(),
+            'requested_end_at' => $baseDay->setTime(11, 30)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        // Page 1 of status=all with per_page=10 returns 10 rows and full DB counts across all 15
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&per_page=10&page=1')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 10)
+                ->where('requests.total', 15)
+                ->where('requests.currentPage', 1)
+                ->where('requests.lastPage', 2)
+                ->where('counts.all', 15)
+                ->where('counts.pending', 10)
+                ->where('counts.expired', 2)
+                ->where('counts.past_due', 2)
+                ->where('counts.declined', 1)
+            );
+
+        // Page 2 returns remaining 5 rows
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&per_page=10&page=2')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 5)
+                ->where('requests.currentPage', 2)
+            );
+
+        // Search filter matches service name case-insensitively
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&search=root%20canal')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', 'FLX-2612-P001')
+            );
+
+        // status=expired filter
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=expired')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 2)
+            );
+
+        // status=past_due filter
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=past_due')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 2)
+                ->where('requests.data.0.is_past_due', true)
+            );
+
+        // source=fb filter
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&source=fb')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 3)
+            );
+
+        // Invalid sort/dir safely falls back to allowlisted defaults
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=pending&sort=client_name;DROP%20TABLE&dir=sideways')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.sort', 'requested_start_at')
+                ->where('filters.dir', 'asc')
+            );
+
+        // Valid sort=client_name&dir=desc orders deterministically
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=pending&sort=client_name&dir=desc')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('requests.data.0.client_name', 'Pending Client 10')
+                ->where('filters.sort', 'client_name')
+                ->where('filters.dir', 'desc')
+            );
     }
 }
