@@ -3,12 +3,14 @@ import {
     Building2,
     LayoutGrid,
     Mail,
+    MailPlus,
     Send,
     Settings,
     Users,
 } from 'lucide-react';
 import { index as adminEmailTemplatesIndex } from '@/actions/App/Http/Controllers/Admin/AdminEmailTemplateController';
 import { index as adminIndex } from '@/actions/App/Http/Controllers/Admin/AdminOrganizationController';
+import { index as adminOutreachIndex } from '@/actions/App/Http/Controllers/Admin/AdminOutreachController';
 import { index as adminSentMailIndex } from '@/actions/App/Http/Controllers/Admin/AdminSentMailController';
 import { index as adminUsersIndex } from '@/actions/App/Http/Controllers/Admin/AdminUserController';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -54,6 +56,11 @@ export function AdminSidebar() {
                     title: 'Sent Mail',
                     href: adminSentMailIndex(),
                     icon: Send,
+                },
+                {
+                    title: 'Outreach',
+                    href: adminOutreachIndex(),
+                    icon: MailPlus,
                 },
             ],
         },

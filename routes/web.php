@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminEmailTemplateController;
 use App\Http\Controllers\Admin\AdminOrganizationController;
+use App\Http\Controllers\Admin\AdminOutreachController;
 use App\Http\Controllers\Admin\AdminSentMailController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\BrandingLogoController;
@@ -123,6 +124,24 @@ Route::middleware(['auth', 'super-admin', 'forbid.impersonating'])
         Route::post('sent-mail/{communicationLog}/resend', [AdminSentMailController::class, 'resend'])
             ->middleware('throttle:10,1')
             ->name('sent-mail.resend');
+        Route::get('outreach', [AdminOutreachController::class, 'index'])->name('outreach.index');
+        Route::post('outreach/parse', [AdminOutreachController::class, 'parse'])->name('outreach.parse');
+        Route::post('outreach/test', [AdminOutreachController::class, 'sendTest'])
+            ->middleware('throttle:10,1')
+            ->name('outreach.test');
+        Route::post('outreach/campaigns', [AdminOutreachController::class, 'storeCampaign'])->name('outreach.campaigns.store');
+        Route::get('outreach/campaigns/{campaign}', [AdminOutreachController::class, 'showCampaign'])->name('outreach.campaigns.show');
+        Route::get('outreach/campaigns/{campaign}/progress', [AdminOutreachController::class, 'campaignProgress'])->name('outreach.campaigns.progress');
+        Route::post('outreach/campaigns/{campaign}/cancel', [AdminOutreachController::class, 'cancelCampaign'])->name('outreach.campaigns.cancel');
+        Route::post('outreach/campaigns/{campaign}/retry-failed', [AdminOutreachController::class, 'retryFailed'])->name('outreach.campaigns.retry-failed');
+        Route::post('outreach/senders', [AdminOutreachController::class, 'storeSender'])->name('outreach.senders.store');
+        Route::patch('outreach/senders/{sender}', [AdminOutreachController::class, 'updateSender'])->name('outreach.senders.update');
+        Route::delete('outreach/senders/{sender}', [AdminOutreachController::class, 'destroySender'])->name('outreach.senders.destroy');
+        Route::post('outreach/templates', [AdminOutreachController::class, 'storeTemplate'])->name('outreach.templates.store');
+        Route::patch('outreach/templates/{template}', [AdminOutreachController::class, 'updateTemplate'])->name('outreach.templates.update');
+        Route::delete('outreach/templates/{template}', [AdminOutreachController::class, 'destroyTemplate'])->name('outreach.templates.destroy');
+        Route::post('outreach/suppressions', [AdminOutreachController::class, 'storeSuppression'])->name('outreach.suppressions.store');
+        Route::delete('outreach/suppressions/{suppression}', [AdminOutreachController::class, 'destroySuppression'])->name('outreach.suppressions.destroy');
         Route::post('organizations', [AdminOrganizationController::class, 'store'])->name('organizations.store');
         Route::post('organizations/{organization}/impersonate', [ImpersonationController::class, 'start'])->name('organizations.impersonate');
         Route::post('organizations/{organization}/resend-credentials', [AdminOrganizationController::class, 'resendCredentials'])->name('organizations.resend-credentials');
