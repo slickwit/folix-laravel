@@ -1407,4 +1407,104 @@ class OnlineBookingTest extends TestCase
                 })
             );
     }
+
+    public function test_online_booking_date_presets_range_filter_timezone_boundary_and_org_isolation(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 10:00:00', 'Asia/Manila'));
+
+        [$orgA, $ownerA] = $this->createOrgWithOwner('Date Filter A', 'date-filter-a');
+        [$orgB] = $this->createOrgWithOwner('Date Filter B', 'date-filter-b');
+        $serviceA = $this->createService($orgA);
+        $serviceB = $this->createService($orgB);
+        $this->createEnabledSetting($orgA, 'date-filter-a');
+        $this->createEnabledSetting($orgB, 'date-filter-b');
+
+        $makeRequest = static function (Organization $org, ServiceCatalogItem $service, string $ref, string $startLocal): OnlineBookingRequest {
+            $start = CarbonImmutable::parse($startLocal, 'Asia/Manila')->utc();
+
+            return OnlineBookingRequest::query()->create([
+                'organization_id' => $org->id,
+                'reference_code' => $ref,
+                'service_id' => $service->id,
+                'service_name_snapshot' => 'Consultation',
+                'service_price_minor' => 50000,
+                'duration_minutes' => 30,
+                'client_name' => $ref,
+                'client_phone' => '+63 917 800 0000',
+                'requested_start_at' => $start,
+                'requested_end_at' => $start->addMinutes(30),
+                'status' => OnlineBookingRequest::STATUS_PENDING,
+            ]);
+        };
+
+        $makeRequest($orgA, $serviceA, 'FLX-PAST', '2026-12-28 23:30:00');
+        // 00:30 Asia/Manila Dec 29 is 2026-12-28 16:30 UTC -> must match Today in Asia/Manila!
+        $makeRequest($orgA, $serviceA, 'FLX-TODAY', '2026-12-29 00:30:00');
+        $makeRequest($orgA, $serviceA, 'FLX-TOMORROW', '2026-12-30 10:00:00');
+        $makeRequest($orgA, $serviceA, 'FLX-DAY6', '2027-01-04 18:00:00');
+        $makeRequest($orgA, $serviceA, 'FLX-DAY10', '2027-01-08 09:00:00');
+        // Org B record on Today must never appear
+        $makeRequest($orgB, $serviceB, 'FLX-ORGB', '2026-12-29 11:00:00');
+
+        // today
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=today')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'today')
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', 'FLX-TODAY')
+            );
+
+        // tomorrow
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=tomorrow')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'tomorrow')
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', 'FLX-TOMORROW')
+            );
+
+        // next_7_days (Dec 29 .. Jan 4 inclusive)
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=next_7_days')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'next_7_days')
+                ->has('requests.data', 3)
+            );
+
+        // past
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=past')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'past')
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', 'FLX-PAST')
+            );
+
+        // custom range overrides date_preset
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=today&date_from=2026-12-30&date_to=2027-01-05')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'all')
+                ->where('filters.dateFrom', '2026-12-30')
+                ->where('filters.dateTo', '2027-01-05')
+                ->has('requests.data', 2)
+            );
+
+        // invalid date values are safely ignored
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking?status=all&date_preset=bogus&date_from=not-a-date&date_to=2026-99-99')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('filters.datePreset', 'all')
+                ->where('filters.dateFrom', '')
+                ->where('filters.dateTo', '')
+                ->has('requests.data', 5)
+            );
+    }
 }

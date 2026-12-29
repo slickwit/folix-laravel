@@ -136,6 +136,9 @@ type OnlineBookingPageProps = {
     filters: {
         status: string;
         source: string;
+        datePreset: string;
+        dateFrom: string;
+        dateTo: string;
         search: string;
         perPage: number;
         sort: string;
@@ -161,6 +164,21 @@ const SOURCE_OPTIONS = [
     { value: 'qr', label: 'QR Card' },
     { value: 'direct', label: 'Direct' },
 ] as const;
+
+const DATE_PRESET_OPTIONS = [
+    { value: 'all', label: 'All dates' },
+    { value: 'today', label: 'Today' },
+    { value: 'tomorrow', label: 'Tomorrow' },
+    { value: 'next_7_days', label: 'Next 7 days' },
+    { value: 'past', label: 'Past dates' },
+] as const;
+
+const DATE_PRESET_LABELS: Record<string, string> = {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    next_7_days: 'Next 7 days',
+    past: 'Past dates',
+};
 
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pending',
@@ -291,6 +309,8 @@ export default function OnlineBookingIndexPage({
     const [busyId, setBusyId] = useState<string | null>(null);
     const [isFetching, setIsFetching] = useState(false);
     const [searchInput, setSearchInput] = useState(filters.search);
+    const [dateFromInput, setDateFromInput] = useState(filters.dateFrom);
+    const [dateToInput, setDateToInput] = useState(filters.dateTo);
 
     useEffect(() => {
         setIsEnabled(initialSetting.is_enabled);
@@ -303,6 +323,11 @@ export default function OnlineBookingIndexPage({
     useEffect(() => {
         setSearchInput(filters.search);
     }, [filters.search]);
+
+    useEffect(() => {
+        setDateFromInput(filters.dateFrom);
+        setDateToInput(filters.dateTo);
+    }, [filters.dateFrom, filters.dateTo]);
 
     const [rescheduleTarget, setRescheduleTarget] =
         useState<OnlineBookingRequestItem | null>(null);
@@ -358,6 +383,9 @@ export default function OnlineBookingIndexPage({
         overrides: Partial<{
             status: string;
             source: string;
+            date_preset: string;
+            date_from: string;
+            date_to: string;
             search: string;
             per_page: number;
             sort: string;
@@ -366,6 +394,9 @@ export default function OnlineBookingIndexPage({
     ): Record<string, string | number> {
         const nextStatus = overrides.status ?? filters.status;
         const nextSource = overrides.source ?? filters.source;
+        const nextDatePreset = overrides.date_preset ?? filters.datePreset;
+        const nextDateFrom = overrides.date_from ?? dateFromInput;
+        const nextDateTo = overrides.date_to ?? dateToInput;
         const nextSearch = overrides.search ?? searchInput;
         const nextPerPage = overrides.per_page ?? filters.perPage;
         const nextSort = overrides.sort ?? filters.sort;
@@ -376,6 +407,20 @@ export default function OnlineBookingIndexPage({
         };
         if (nextSource && nextSource !== 'all') {
             query.source = nextSource;
+        }
+        if (nextDateFrom) {
+            query.date_from = nextDateFrom;
+        }
+        if (nextDateTo) {
+            query.date_to = nextDateTo;
+        }
+        if (
+            !nextDateFrom &&
+            !nextDateTo &&
+            nextDatePreset &&
+            nextDatePreset !== 'all'
+        ) {
+            query.date_preset = nextDatePreset;
         }
         if (nextSearch.trim() !== '') {
             query.search = nextSearch.trim();
@@ -397,6 +442,9 @@ export default function OnlineBookingIndexPage({
         overrides: Partial<{
             status: string;
             source: string;
+            date_preset: string;
+            date_from: string;
+            date_to: string;
             search: string;
             per_page: number;
             sort: string;
@@ -457,9 +505,14 @@ export default function OnlineBookingIndexPage({
 
     function clearFilters() {
         setSearchInput('');
+        setDateFromInput('');
+        setDateToInput('');
         visitWithFilters({
             search: '',
             source: 'all',
+            date_preset: 'all',
+            date_from: '',
+            date_to: '',
             status: 'all',
         });
     }
@@ -482,6 +535,36 @@ export default function OnlineBookingIndexPage({
             label: 'Source',
             value: SOURCE_LABELS[filters.source] ?? filters.source,
             onRemove: () => visitWithFilters({ source: 'all' }),
+        });
+    }
+    if (filters.datePreset !== 'all') {
+        activeFilterChips.push({
+            key: 'date_preset',
+            label: 'Date',
+            value: DATE_PRESET_LABELS[filters.datePreset] ?? filters.datePreset,
+            onRemove: () => visitWithFilters({ date_preset: 'all' }),
+        });
+    }
+    if (filters.dateFrom !== '') {
+        activeFilterChips.push({
+            key: 'date_from',
+            label: 'From',
+            value: filters.dateFrom,
+            onRemove: () => {
+                setDateFromInput('');
+                visitWithFilters({ date_from: '' });
+            },
+        });
+    }
+    if (filters.dateTo !== '') {
+        activeFilterChips.push({
+            key: 'date_to',
+            label: 'To',
+            value: filters.dateTo,
+            onRemove: () => {
+                setDateToInput('');
+                visitWithFilters({ date_to: '' });
+            },
         });
     }
 
@@ -785,7 +868,7 @@ export default function OnlineBookingIndexPage({
                                             visitWithFilters({ source: value })
                                         }
                                     >
-                                        <SelectTrigger className="h-9 w-[150px] text-xs">
+                                        <SelectTrigger className="h-9 w-[140px] text-xs">
                                             <SelectValue placeholder="Source" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -799,6 +882,74 @@ export default function OnlineBookingIndexPage({
                                             ))}
                                         </SelectContent>
                                     </Select>
+
+                                    <Select
+                                        value={
+                                            dateFromInput || dateToInput
+                                                ? 'all'
+                                                : filters.datePreset
+                                        }
+                                        onValueChange={(value) => {
+                                            setDateFromInput('');
+                                            setDateToInput('');
+                                            visitWithFilters({
+                                                date_preset: value,
+                                                date_from: '',
+                                                date_to: '',
+                                            });
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            aria-label="Date preset filter"
+                                            className="h-9 w-[140px] text-xs"
+                                        >
+                                            <SelectValue placeholder="All dates" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {DATE_PRESET_OPTIONS.map(
+                                                (option) => (
+                                                    <SelectItem
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        {option.label}
+                                                    </SelectItem>
+                                                ),
+                                            )}
+                                        </SelectContent>
+                                    </Select>
+
+                                    <Input
+                                        id="online-booking-date-from"
+                                        type="date"
+                                        aria-label="From booking date"
+                                        value={dateFromInput}
+                                        onChange={(event) => {
+                                            const next = event.target.value;
+                                            setDateFromInput(next);
+                                            visitWithFilters({
+                                                date_preset: 'all',
+                                                date_from: next,
+                                            });
+                                        }}
+                                        className="h-9 min-w-[136px] text-xs sm:w-[148px] dark:[color-scheme:dark]"
+                                    />
+
+                                    <Input
+                                        id="online-booking-date-to"
+                                        type="date"
+                                        aria-label="To booking date"
+                                        value={dateToInput}
+                                        onChange={(event) => {
+                                            const next = event.target.value;
+                                            setDateToInput(next);
+                                            visitWithFilters({
+                                                date_preset: 'all',
+                                                date_to: next,
+                                            });
+                                        }}
+                                        className="h-9 min-w-[136px] text-xs sm:w-[148px] dark:[color-scheme:dark]"
+                                    />
                                 </TableFilterBar>
 
                                 {activeFilterChips.length > 0 && (

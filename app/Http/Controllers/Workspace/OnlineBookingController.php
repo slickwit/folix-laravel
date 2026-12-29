@@ -60,6 +60,31 @@ class OnlineBookingController extends Controller
             $sourceFilter = 'all';
         }
 
+        $allowedDatePresets = ['all', 'today', 'tomorrow', 'next_7_days', 'past'];
+        $datePreset = strtolower(trim((string) $request->query('date_preset', 'all')));
+        if (! in_array($datePreset, $allowedDatePresets, true)) {
+            $datePreset = 'all';
+        }
+
+        $parseDateFilter = static function (string $raw) use ($timezone): ?CarbonImmutable {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) !== 1) {
+                return null;
+            }
+            $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $raw, $timezone);
+            if (! $parsed instanceof CarbonImmutable || $parsed->format('Y-m-d') !== $raw) {
+                return null;
+            }
+
+            return $parsed;
+        };
+
+        $dateFromLocal = $parseDateFilter(trim((string) $request->query('date_from', '')));
+        $dateToLocal = $parseDateFilter(trim((string) $request->query('date_to', '')));
+
+        if ($dateFromLocal !== null || $dateToLocal !== null) {
+            $datePreset = 'all';
+        }
+
         $search = trim((string) $request->query('search', ''));
         $perPage = TablePagination::resolvePerPage($request, 10);
 
@@ -135,6 +160,32 @@ class OnlineBookingController extends Controller
 
         if ($sourceFilter !== 'all') {
             $query->where('source_channel', $sourceFilter);
+        }
+
+        if ($dateFromLocal !== null || $dateToLocal !== null) {
+            if ($dateFromLocal !== null) {
+                $query->where('requested_start_at', '>=', $dateFromLocal->startOfDay()->utc());
+            }
+            if ($dateToLocal !== null) {
+                $query->where('requested_start_at', '<=', $dateToLocal->endOfDay()->utc());
+            }
+        } elseif ($datePreset === 'today') {
+            $query->whereBetween('requested_start_at', [
+                $todayLocal->startOfDay()->utc(),
+                $todayLocal->endOfDay()->utc(),
+            ]);
+        } elseif ($datePreset === 'tomorrow') {
+            $query->whereBetween('requested_start_at', [
+                $tomorrowLocal->startOfDay()->utc(),
+                $tomorrowLocal->endOfDay()->utc(),
+            ]);
+        } elseif ($datePreset === 'next_7_days') {
+            $query->whereBetween('requested_start_at', [
+                $todayLocal->startOfDay()->utc(),
+                $todayLocal->addDays(6)->endOfDay()->utc(),
+            ]);
+        } elseif ($datePreset === 'past') {
+            $query->where('requested_start_at', '<', $todayLocal->startOfDay()->utc());
         }
 
         if ($search !== '') {
@@ -301,6 +352,9 @@ class OnlineBookingController extends Controller
             'filters' => [
                 'status' => $statusFilter,
                 'source' => $sourceFilter,
+                'datePreset' => $datePreset,
+                'dateFrom' => $dateFromLocal?->format('Y-m-d') ?? '',
+                'dateTo' => $dateToLocal?->format('Y-m-d') ?? '',
                 'search' => $search,
                 'perPage' => $perPage,
                 'sort' => $sort,
