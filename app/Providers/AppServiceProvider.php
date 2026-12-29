@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\CommunicationLogService;
 use App\Services\EmailTemplateService;
 use App\Services\ImpersonationService;
+use App\Services\OnlineBooking\SubmitOnlineBookingService;
 use App\Support\OrganizationContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Logout;
@@ -89,6 +90,29 @@ class AppServiceProvider extends ServiceProvider
             $key = $actor instanceof User ? 'user:'.$actor->id : 'ip:'.($request->ip() ?: 'unknown');
 
             return Limit::perMinute(5)->by('admin-email-test:'.$key);
+        });
+
+        RateLimiter::for('online-booking-read', function (Request $request): Limit {
+            $slug = strtolower(trim((string) $request->route('slug', '')));
+
+            return Limit::perMinute(60)->by('ob-read:'.$slug.'|'.($request->ip() ?: 'unknown'));
+        });
+
+        RateLimiter::for('online-booking-submit', function (Request $request): array {
+            $slug = strtolower(trim((string) $request->route('slug', '')));
+            $limits = [
+                Limit::perMinutes(10, 8)->by('ob-ip:'.$slug.'|'.($request->ip() ?: 'unknown')),
+            ];
+
+            $rawPhone = $request->input('client_phone');
+            if (is_string($rawPhone)) {
+                $canonicalPhone = SubmitOnlineBookingService::canonicalPhoneDigits($rawPhone);
+                if (strlen($canonicalPhone) >= 7) {
+                    $limits[] = Limit::perMinutes(10, 3)->by('ob-phone:'.$slug.'|'.hash('sha256', $canonicalPhone));
+                }
+            }
+
+            return $limits;
         });
 
         ResetPassword::toMailUsing(static function (object $notifiable, string $token) {

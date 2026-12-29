@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\BrandingLogoController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\OrganizationInvitationController;
+use App\Http\Controllers\PublicBookingController;
 use App\Http\Controllers\PublicIntakeController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TrialActivationController;
@@ -29,6 +30,7 @@ use App\Http\Controllers\Workspace\IntakeSubmissionPrintController;
 use App\Http\Controllers\Workspace\IntakeSubmissionSignatureController;
 use App\Http\Controllers\Workspace\InventoryController;
 use App\Http\Controllers\Workspace\NotificationController;
+use App\Http\Controllers\Workspace\OnlineBookingController;
 use App\Http\Controllers\Workspace\PaymentController;
 use App\Http\Controllers\Workspace\PaymentExportController;
 use App\Http\Controllers\Workspace\PaymentPrintController;
@@ -74,6 +76,21 @@ Route::middleware('intake.form')->group(function () {
     Route::post('intake/{intakeForm:public_token}', [PublicIntakeController::class, 'store'])
         ->middleware('throttle:public-intake')
         ->name('intake.store');
+});
+
+Route::prefix('book')->name('public.booking.')->group(function () {
+    Route::get('{slug}', [PublicBookingController::class, 'show'])
+        ->middleware('throttle:online-booking-read')
+        ->name('show');
+    Route::get('{slug}/slots', [PublicBookingController::class, 'slots'])
+        ->middleware('throttle:online-booking-read')
+        ->name('slots');
+    Route::post('{slug}', [PublicBookingController::class, 'store'])
+        ->middleware('throttle:online-booking-submit')
+        ->name('store');
+    Route::get('{slug}/calendar/{referenceCode}.ics', [PublicBookingController::class, 'downloadIcs'])
+        ->middleware(['signed', 'throttle:online-booking-read'])
+        ->name('ics');
 });
 
 Route::post('impersonation/leave', [ImpersonationController::class, 'leave'])
@@ -154,6 +171,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             Route::post('appointments/{appointment}/link-client', [AppointmentController::class, 'linkClient'])->name('appointments.link-client');
             Route::post('appointments/send-reminders/bulk', [AppointmentController::class, 'sendBulkReminders'])->name('appointments.send-reminders.bulk');
             Route::post('appointments/{appointment}/send-reminder', [AppointmentController::class, 'sendReminder'])->name('appointments.send-reminder');
+
+            Route::prefix('online-booking')->name('online-booking.')->group(function () {
+                Route::get('/', [OnlineBookingController::class, 'index'])->name('index');
+                Route::get('slots', [OnlineBookingController::class, 'slots'])->name('slots');
+                Route::get('check-slug', [OnlineBookingController::class, 'checkSlug'])->name('check-slug');
+                Route::patch('settings', [OnlineBookingController::class, 'updateSettings'])->name('settings.update');
+                Route::patch('services', [OnlineBookingController::class, 'updateServices'])->name('services.update');
+                Route::post('requests/{onlineBookingRequest}/confirm', [OnlineBookingController::class, 'confirm'])->name('requests.confirm');
+                Route::post('requests/{onlineBookingRequest}/reschedule', [OnlineBookingController::class, 'reschedule'])->name('requests.reschedule');
+                Route::post('requests/{onlineBookingRequest}/decline', [OnlineBookingController::class, 'decline'])->name('requests.decline');
+            });
 
             Route::get('check-ins', [CheckInController::class, 'index'])->name('check-ins.index');
             Route::get('check-ins/print', [CheckInController::class, 'print'])->name('check-ins.print');

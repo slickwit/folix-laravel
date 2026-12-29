@@ -1,0 +1,487 @@
+<?php
+
+namespace App\Http\Controllers\Workspace;
+
+use App\Enums\WorkspacePermission;
+use App\Http\Controllers\Controller;
+use App\Models\Appointment;
+use App\Models\OnlineBookingRequest;
+use App\Models\OnlineBookingSetting;
+use App\Models\ServiceCatalogItem;
+use App\Models\User;
+use App\Services\OnlineBooking\AvailabilityService;
+use App\Services\OnlineBooking\BookingSlugService;
+use App\Services\OnlineBooking\OnlineBookingManagementService;
+use App\Support\WorkspaceOrganization;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class OnlineBookingController extends Controller
+{
+    public function index(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        AvailabilityService $availability,
+        OnlineBookingManagementService $management,
+    ): Response {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $todayLocal = CarbonImmutable::now($timezone)->startOfDay();
+        $tomorrowLocal = $todayLocal->addDay();
+
+        $statusFilter = strtolower(trim((string) $request->query('status', 'pending')));
+        if (! in_array($statusFilter, ['all', ...OnlineBookingRequest::STATUSES], true)) {
+            $statusFilter = 'pending';
+        }
+
+        $countsRaw = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->all();
+
+        $counts = [
+            'pending' => (int) ($countsRaw[OnlineBookingRequest::STATUS_PENDING] ?? 0),
+            'confirmed' => (int) ($countsRaw[OnlineBookingRequest::STATUS_CONFIRMED] ?? 0),
+            'rescheduled' => (int) ($countsRaw[OnlineBookingRequest::STATUS_RESCHEDULED] ?? 0),
+            'declined' => (int) ($countsRaw[OnlineBookingRequest::STATUS_DECLINED] ?? 0),
+            'cancelled' => (int) ($countsRaw[OnlineBookingRequest::STATUS_CANCELLED] ?? 0),
+            'all' => array_sum(array_map('intval', $countsRaw)),
+        ];
+
+        $query = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            ->orderBy('requested_start_at')
+            ->limit(100);
+
+        if ($statusFilter !== 'all') {
+            $query->where('status', $statusFilter);
+        }
+
+        $requests = $query->get()->map(static function (OnlineBookingRequest $booking) use (
+            $organization,
+            $setting,
+            $availability,
+            $management,
+            $timezone,
+            $todayLocal,
+            $tomorrowLocal,
+        ): array {
+            $startLocal = $booking->requested_start_at->setTimezone($timezone);
+            $endLocal = $booking->requested_end_at->setTimezone($timezone);
+
+            $dayTag = $startLocal->isSameDay($todayLocal)
+                ? 'Today'
+                : ($startLocal->isSameDay($tomorrowLocal) ? 'Tomorrow' : null);
+
+            $hasConflict = $booking->status === OnlineBookingRequest::STATUS_PENDING
+                && $availability->hasOverlapConflict(
+                    $organization->id,
+                    $booking->requested_start_at->utc(),
+                    $booking->requested_end_at->utc(),
+                    $setting->max_concurrent_bookings,
+                    ignoreBookingRequestId: $booking->id,
+                );
+
+            return [
+                'id' => $booking->id,
+                'reference_code' => $booking->reference_code,
+                'service_id' => $booking->service_id,
+                'service_name' => $booking->service_name_snapshot,
+                'service_price_minor' => $booking->service_price_minor,
+                'duration_minutes' => $booking->duration_minutes,
+                'appointment_id' => $booking->appointment_id,
+                'client_name' => $booking->client_name,
+                'client_phone' => $booking->client_phone,
+                'client_email' => $booking->client_email,
+                'client_notes' => $booking->client_notes,
+                'requested_date' => $startLocal->format('Y-m-d'),
+                'requested_time' => $startLocal->format('H:i'),
+                'date_label' => $startLocal->format('D, M j, Y'),
+                'time_label' => $startLocal->format('g:i A').' – '.$endLocal->format('g:i A'),
+                'day_tag' => $dayTag,
+                'status' => $booking->status,
+                'staff_note' => $booking->staff_note,
+                'source_channel' => $booking->source_channel,
+                'has_conflict' => $hasConflict,
+                'created_at' => $booking->created_at?->toIso8601String(),
+                'handled_at' => $booking->handled_at?->toIso8601String(),
+                'replies' => $management->buildReplySnippets($organization, $setting, $booking),
+            ];
+        })->values()->all();
+
+        $services = ServiceCatalogItem::query()
+            ->orderByDesc('is_active')
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get()
+            ->map(static fn (ServiceCatalogItem $item): array => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'category' => $item->category,
+                'is_active' => (bool) $item->is_active,
+                'default_price_minor' => (int) $item->default_price_minor,
+                'default_duration_minutes' => $item->default_duration_minutes,
+                'is_bookable_online' => (bool) $item->is_bookable_online,
+                'booking_duration_minutes' => $item->booking_duration_minutes,
+            ])
+            ->values()
+            ->all();
+
+        $bookingUrl = route('public.booking.show', ['slug' => $setting->slug]);
+
+        return Inertia::render('workspace/online-booking/index', [
+            'setting' => [
+                'is_enabled' => (bool) $setting->is_enabled,
+                'slug' => $setting->slug,
+                'booking_mode' => $setting->booking_mode,
+                'headline' => $setting->headline ?? 'Book your visit online',
+                'welcome_message' => $setting->welcome_message ?? '',
+                'accent_color' => $setting->accent_color ?: OnlineBookingSetting::DEFAULT_ACCENT_COLOR,
+                'weekly_hours' => $setting->resolvedWeeklyHours(),
+                'blocked_dates' => $setting->resolvedBlockedDates(),
+                'slot_interval_minutes' => (int) $setting->slot_interval_minutes,
+                'default_duration_minutes' => (int) $setting->default_duration_minutes,
+                'buffer_minutes' => (int) $setting->buffer_minutes,
+                'max_concurrent_bookings' => (int) $setting->max_concurrent_bookings,
+                'min_lead_time_minutes' => (int) $setting->min_lead_time_minutes,
+                'max_advance_days' => (int) $setting->max_advance_days,
+                'show_prices' => (bool) $setting->show_prices,
+                'require_email' => (bool) $setting->require_email,
+                'link_intake_form' => (bool) $setting->link_intake_form,
+                'notification_email' => $setting->notification_email ?? '',
+                'custom_reply_template' => $setting->custom_reply_template ?? '',
+                'confirmation_note' => $setting->confirmation_note ?? '',
+            ],
+            'bookingUrl' => $bookingUrl,
+            'requests' => $requests,
+            'counts' => $counts,
+            'statusFilter' => $statusFilter,
+            'services' => $services,
+            'canManageSettings' => $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
+            'initialTab' => in_array($request->query('tab'), ['requests', 'share', 'settings'], true)
+                ? (string) $request->query('tab')
+                : 'requests',
+            'timezone' => $timezone,
+            'currency' => $organization->default_currency ?: 'PHP',
+            'organizationName' => $organization->name,
+        ]);
+    }
+
+    public function slots(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        AvailabilityService $availability,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Appointment::class, $organization]);
+
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'service_id' => ['nullable', 'string', 'max:36'],
+            'ignore_request_id' => ['nullable', 'string', 'max:36'],
+        ]);
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+        $service = isset($validated['service_id']) && is_string($validated['service_id']) && $validated['service_id'] !== ''
+            ? ServiceCatalogItem::query()->find($validated['service_id'])
+            : null;
+
+        $ignoreRequest = isset($validated['ignore_request_id']) && is_string($validated['ignore_request_id']) && $validated['ignore_request_id'] !== ''
+            ? OnlineBookingRequest::query()
+                ->where('organization_id', $organization->id)
+                ->find($validated['ignore_request_id'])
+            : null;
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $dateLocal = CarbonImmutable::createFromFormat('Y-m-d', $validated['date'], $timezone);
+        if (! $dateLocal instanceof CarbonImmutable) {
+            return response()->json(['slots' => []], 422);
+        }
+
+        $slots = $availability->getSlotsForDate(
+            $organization,
+            $setting,
+            $service,
+            $dateLocal->startOfDay(),
+            ignoreBookingRequestId: $ignoreRequest?->id,
+            ignoreAppointmentId: $ignoreRequest?->appointment_id,
+            bypassEnabledCheck: true,
+        );
+
+        return response()->json(['slots' => $slots]);
+    }
+
+    public function checkSlug(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
+            403,
+        );
+
+        $slug = (string) $request->query('slug', '');
+
+        return response()->json($slugService->check($slug, $organization->id));
+    }
+
+    public function updateSettings(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
+            403,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        $validated = $request->validate([
+            'is_enabled' => ['required', 'boolean'],
+            'slug' => ['required', 'string', 'min:3', 'max:50'],
+            'booking_mode' => ['required', 'string', Rule::in(OnlineBookingSetting::BOOKING_MODES)],
+            'headline' => ['nullable', 'string', 'max:140'],
+            'welcome_message' => ['nullable', 'string', 'max:1000'],
+            'accent_color' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'weekly_hours' => ['required', 'array'],
+            'weekly_hours.*.enabled' => ['required', 'boolean'],
+            'weekly_hours.*.start' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'weekly_hours.*.end' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'weekly_hours.*.break_start' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'weekly_hours.*.break_end' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'blocked_dates' => ['nullable', 'array'],
+            'blocked_dates.*' => ['date_format:Y-m-d'],
+            'slot_interval_minutes' => ['required', 'integer', Rule::in(OnlineBookingSetting::SLOT_INTERVALS)],
+            'default_duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
+            'buffer_minutes' => ['required', 'integer', 'min:0', 'max:120'],
+            'max_concurrent_bookings' => ['required', 'integer', 'min:1', 'max:50'],
+            'min_lead_time_minutes' => ['required', 'integer', 'min:0', 'max:10080'],
+            'max_advance_days' => ['required', 'integer', 'min:1', 'max:180'],
+            'show_prices' => ['required', 'boolean'],
+            'require_email' => ['required', 'boolean'],
+            'link_intake_form' => ['required', 'boolean'],
+            'notification_email' => ['nullable', 'email', 'max:190'],
+            'custom_reply_template' => ['nullable', 'string', 'max:600'],
+            'confirmation_note' => ['nullable', 'string', 'max:600'],
+        ]);
+
+        $slugCheck = $slugService->check((string) $validated['slug'], $organization->id);
+        if (! $slugCheck['available']) {
+            throw ValidationException::withMessages([
+                'slug' => $slugCheck['reason'] ?? 'This booking link is unavailable.',
+            ]);
+        }
+
+        $setting->forceFill([
+            'is_enabled' => (bool) $validated['is_enabled'],
+            'slug' => $slugCheck['slug'],
+            'booking_mode' => $validated['booking_mode'],
+            'headline' => isset($validated['headline']) && trim((string) $validated['headline']) !== '' ? trim((string) $validated['headline']) : null,
+            'welcome_message' => isset($validated['welcome_message']) && trim((string) $validated['welcome_message']) !== '' ? trim((string) $validated['welcome_message']) : null,
+            'accent_color' => strtolower((string) $validated['accent_color']),
+            'weekly_hours' => $validated['weekly_hours'],
+            'blocked_dates' => array_values(array_unique($validated['blocked_dates'] ?? [])),
+            'slot_interval_minutes' => (int) $validated['slot_interval_minutes'],
+            'default_duration_minutes' => (int) $validated['default_duration_minutes'],
+            'buffer_minutes' => (int) $validated['buffer_minutes'],
+            'max_concurrent_bookings' => (int) $validated['max_concurrent_bookings'],
+            'min_lead_time_minutes' => (int) $validated['min_lead_time_minutes'],
+            'max_advance_days' => (int) $validated['max_advance_days'],
+            'show_prices' => (bool) $validated['show_prices'],
+            'require_email' => (bool) $validated['require_email'],
+            'link_intake_form' => (bool) $validated['link_intake_form'],
+            'notification_email' => isset($validated['notification_email']) && trim((string) $validated['notification_email']) !== '' ? strtolower(trim((string) $validated['notification_email'])) : null,
+            'custom_reply_template' => isset($validated['custom_reply_template']) && trim((string) $validated['custom_reply_template']) !== '' ? trim((string) $validated['custom_reply_template']) : null,
+            'confirmation_note' => isset($validated['confirmation_note']) && trim((string) $validated['confirmation_note']) !== '' ? trim((string) $validated['confirmation_note']) : null,
+        ])->save();
+
+        return response()->json([
+            'message' => 'Online booking settings saved.',
+            'slug' => $setting->slug,
+            'bookingUrl' => route('public.booking.show', ['slug' => $setting->slug]),
+        ]);
+    }
+
+    public function updateServices(
+        Request $request,
+        WorkspaceOrganization $workspace,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && (
+                $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization)
+                || $user->hasWorkspacePermission(WorkspacePermission::ServiceCatalogManage, $organization)
+            ),
+            403,
+        );
+
+        $validated = $request->validate([
+            'services' => ['required', 'array'],
+            'services.*.id' => ['required', 'string', 'max:36'],
+            'services.*.is_bookable_online' => ['required', 'boolean'],
+            'services.*.booking_duration_minutes' => ['nullable', 'integer', 'min:5', 'max:480'],
+        ]);
+
+        foreach ($validated['services'] as $row) {
+            ServiceCatalogItem::query()
+                ->whereKey($row['id'])
+                ->update([
+                    'is_bookable_online' => (bool) $row['is_bookable_online'],
+                    'booking_duration_minutes' => isset($row['booking_duration_minutes'])
+                        ? (int) $row['booking_duration_minutes']
+                        : null,
+                ]);
+        }
+
+        return response()->json([
+            'message' => 'Service online visibility updated.',
+        ]);
+    }
+
+    public function confirm(
+        Request $request,
+        string $onlineBookingRequest,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        OnlineBookingManagementService $management,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $booking = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->findOrFail($onlineBookingRequest);
+
+        $validated = $request->validate([
+            'client_id' => ['nullable', 'string', 'max:36'],
+            'staff_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $updated = $management->confirm(
+            $organization,
+            $booking,
+            $user,
+            isset($validated['client_id']) && is_string($validated['client_id']) ? $validated['client_id'] : null,
+            isset($validated['staff_note']) && is_string($validated['staff_note']) ? $validated['staff_note'] : null,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        return response()->json([
+            'message' => "Booking {$updated->reference_code} confirmed.",
+            'status' => $updated->status,
+            'appointment_id' => $updated->appointment_id,
+            'replies' => $management->buildReplySnippets($organization, $setting, $updated),
+        ]);
+    }
+
+    public function reschedule(
+        Request $request,
+        string $onlineBookingRequest,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        OnlineBookingManagementService $management,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $booking = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->findOrFail($onlineBookingRequest);
+
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'time' => ['required', 'regex:/^\d{2}:\d{2}$/'],
+            'staff_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $updated = $management->reschedule(
+            $organization,
+            $booking,
+            $user,
+            (string) $validated['date'],
+            (string) $validated['time'],
+            isset($validated['staff_note']) && is_string($validated['staff_note']) ? $validated['staff_note'] : null,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        return response()->json([
+            'message' => "Booking {$updated->reference_code} rescheduled.",
+            'status' => $updated->status,
+            'appointment_id' => $updated->appointment_id,
+            'replies' => $management->buildReplySnippets($organization, $setting, $updated),
+        ]);
+    }
+
+    public function decline(
+        Request $request,
+        string $onlineBookingRequest,
+        WorkspaceOrganization $workspace,
+        BookingSlugService $slugService,
+        OnlineBookingManagementService $management,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        $user = $request->user();
+        abort_unless(
+            $user instanceof User && $user->hasWorkspacePermission(WorkspacePermission::AppointmentsManage, $organization),
+            403,
+        );
+
+        $booking = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->findOrFail($onlineBookingRequest);
+
+        $validated = $request->validate([
+            'staff_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $updated = $management->decline(
+            $organization,
+            $booking,
+            $user,
+            isset($validated['staff_note']) && is_string($validated['staff_note']) ? $validated['staff_note'] : null,
+        );
+
+        $setting = $slugService->ensureSettingsForOrganization($organization);
+
+        return response()->json([
+            'message' => "Booking {$updated->reference_code} declined.",
+            'status' => $updated->status,
+            'replies' => $management->buildReplySnippets($organization, $setting, $updated),
+        ]);
+    }
+}
