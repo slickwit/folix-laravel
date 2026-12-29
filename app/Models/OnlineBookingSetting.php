@@ -20,8 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $headline
  * @property string|null $welcome_message
  * @property string $accent_color
- * @property array<string, array{enabled?: bool, start?: string, end?: string, break_start?: string|null, break_end?: string|null}> $weekly_hours
- * @property list<string>|null $blocked_dates
+ * @property array<string, mixed>|null $weekly_hours
+ * @property array<int, mixed>|null $blocked_dates
  * @property int $slot_interval_minutes
  * @property int $default_duration_minutes
  * @property int $buffer_minutes
