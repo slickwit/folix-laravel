@@ -42,6 +42,7 @@ import { TableFilterBar } from '@/components/data-table/table-filter-bar';
 import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
 import { useTableDensity } from '@/components/data-table/use-table-density';
 import { BookingSettingsTab } from '@/components/online-booking/booking-settings-tab';
+import { BookingSetupChecklist } from '@/components/online-booking/booking-setup-checklist';
 import { BookingShareKit } from '@/components/online-booking/booking-share-kit';
 import {
     bookingStatusClass,
@@ -51,6 +52,7 @@ import {
     type OnlineBookingRequestItem,
     type OnlineBookingServiceRow,
     type OnlineBookingSettingData,
+    type OnlineBookingSetupChecklist,
 } from '@/components/online-booking/online-booking-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -130,6 +132,8 @@ type OnlineBookingPageProps = {
     };
     statusFilter: string;
     services: OnlineBookingServiceRow[];
+    setupChecklist: OnlineBookingSetupChecklist;
+    organizationId: string;
     canManageSettings: boolean;
     initialTab: 'requests' | 'share' | 'settings';
     timezone: string;
@@ -165,6 +169,8 @@ export default function OnlineBookingIndexPage({
     counts,
     filters,
     services,
+    setupChecklist,
+    organizationId,
     canManageSettings,
     initialTab,
     currency,
@@ -183,7 +189,50 @@ export default function OnlineBookingIndexPage({
 
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const [activeTab, setActiveTab] = useState(initialTab);
+    const [shareVisited, setShareVisited] = useState<boolean>(() => {
+        if (typeof window === 'undefined') {
+            return false;
+        }
+        try {
+            return (
+                window.localStorage.getItem(
+                    `folix:online-booking:share-visited:${organizationId}`,
+                ) === '1'
+            );
+        } catch {
+            return false;
+        }
+    });
     const [bookingUrl, setBookingUrl] = useState(initialBookingUrl);
+
+    function markShareVisited() {
+        setShareVisited(true);
+        try {
+            window.localStorage.setItem(
+                `folix:online-booking:share-visited:${organizationId}`,
+                '1',
+            );
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
+    function handleJumpToStep(
+        tab: 'settings' | 'share',
+        sectionId: string | null,
+    ) {
+        setActiveTab(tab);
+        if (tab === 'share') {
+            markShareVisited();
+        }
+        if (sectionId) {
+            window.setTimeout(() => {
+                document
+                    .getElementById(sectionId)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 60);
+        }
+    }
     const [isEnabled, setIsEnabled] = useState(initialSetting.is_enabled);
     const [draftState, setDraftState] = useState<{
         dirty: boolean;
@@ -583,11 +632,25 @@ export default function OnlineBookingIndexPage({
                     </div>
                 </div>
 
+                {canManageSettings && (
+                    <BookingSetupChecklist
+                        organizationId={organizationId}
+                        checklist={setupChecklist}
+                        shareVisited={shareVisited}
+                        onJumpToStep={handleJumpToStep}
+                        onMarkShared={markShareVisited}
+                    />
+                )}
+
                 <Tabs
                     value={activeTab}
-                    onValueChange={(value) =>
-                        setActiveTab(value as typeof activeTab)
-                    }
+                    onValueChange={(value) => {
+                        const next = value as typeof activeTab;
+                        setActiveTab(next);
+                        if (next === 'share') {
+                            markShareVisited();
+                        }
+                    }}
                     className="space-y-5"
                 >
                     <TabsList>
@@ -1318,7 +1381,13 @@ export default function OnlineBookingIndexPage({
                                             'setting',
                                             'bookingUrl',
                                             'services',
+                                            'setupChecklist',
                                         ],
+                                    });
+                                }}
+                                onServicesSaved={() => {
+                                    router.reload({
+                                        only: ['services', 'setupChecklist'],
                                     });
                                 }}
                             />

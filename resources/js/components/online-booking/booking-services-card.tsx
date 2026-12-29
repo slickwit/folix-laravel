@@ -1,6 +1,8 @@
+import { Link } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
+    ExternalLink,
     Eye,
     EyeOff,
     Loader2,
@@ -30,6 +32,9 @@ type BookingServicesCardProps = {
     currency: string;
     isDirty: boolean;
     saving: boolean;
+    sectionId?: string;
+    stepNumber?: number;
+    serviceCatalogUrl?: string;
     onChangeServices: (next: OnlineBookingServiceRow[]) => void;
     onSaveServices: () => void;
 };
@@ -44,6 +49,9 @@ export function BookingServicesCard({
     currency,
     isDirty,
     saving,
+    sectionId,
+    stepNumber,
+    serviceCatalogUrl,
     onChangeServices,
     onSaveServices,
 }: BookingServicesCardProps) {
@@ -130,21 +138,34 @@ export function BookingServicesCard({
         setPage(1);
     }
 
+    const activeBookableCount = useMemo(
+        () =>
+            services.filter((item) => item.is_active && item.is_bookable_online)
+                .length,
+        [services],
+    );
+
     return (
-        <Card className="border-border/80">
+        <Card id={sectionId} className="scroll-mt-24 border-border/80">
             <CardHeader className="space-y-4 border-b border-dashed border-border/70 pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
+                            {stepNumber !== undefined && (
+                                <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                                    {stepNumber}
+                                </span>
+                            )}
                             <CardTitle className="text-base">
-                                Service Online Visibility
+                                {stepNumber !== undefined
+                                    ? 'Bookable Services'
+                                    : 'Service Online Visibility'}
                             </CardTitle>
                             <Badge
                                 variant="outline"
                                 className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 tabular-nums dark:text-emerald-300"
                             >
-                                {bookableTotal} of {services.length} bookable
-                                online
+                                {activeBookableCount} active bookable
                             </Badge>
                             {isDirty && (
                                 <Badge
@@ -160,18 +181,35 @@ export function BookingServicesCard({
                             booking page and optionally override duration.
                         </CardDescription>
                     </div>
-                    <Button
-                        type="button"
-                        size="sm"
-                        disabled={saving || !isDirty || services.length === 0}
-                        onClick={onSaveServices}
-                        className="bg-emerald-600 text-white hover:bg-emerald-700"
-                    >
-                        {saving && (
-                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                    <div className="flex flex-wrap items-center gap-2">
+                        {serviceCatalogUrl && (
+                            <Button
+                                asChild
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                            >
+                                <Link href={serviceCatalogUrl}>
+                                    <ExternalLink className="mr-1.5 size-3.5" />
+                                    Services
+                                </Link>
+                            </Button>
                         )}
-                        Save Services
-                    </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={
+                                saving || !isDirty || services.length === 0
+                            }
+                            onClick={onSaveServices}
+                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
+                            {saving && (
+                                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                            )}
+                            Save Services
+                        </Button>
+                    </div>
                 </div>
 
                 {services.length > 0 && (

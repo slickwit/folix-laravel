@@ -11,6 +11,7 @@ use App\Models\ServiceCatalogItem;
 use App\Models\User;
 use App\Services\OnlineBooking\AvailabilityService;
 use App\Services\OnlineBooking\BookingSlugService;
+use App\Services\OnlineBooking\OnlineBookingChecklistService;
 use App\Services\OnlineBooking\OnlineBookingManagementService;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
@@ -32,6 +33,7 @@ class OnlineBookingController extends Controller
         BookingSlugService $slugService,
         AvailabilityService $availability,
         OnlineBookingManagementService $management,
+        OnlineBookingChecklistService $checklistService,
     ): Response {
         $organization = $workspace->requireModel();
         $user = $request->user();
@@ -306,6 +308,8 @@ class OnlineBookingController extends Controller
             ],
             'statusFilter' => $statusFilter,
             'services' => $services,
+            'setupChecklist' => $checklistService->build($organization, $setting),
+            'organizationId' => $organization->id,
             'canManageSettings' => $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),
             'initialTab' => in_array($request->query('tab'), ['requests', 'share', 'settings'], true)
                 ? (string) $request->query('tab')

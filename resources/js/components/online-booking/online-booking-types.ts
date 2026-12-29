@@ -99,6 +99,27 @@ export type BookingSlotOption = {
     available: boolean;
 };
 
+export type OnlineBookingChecklistStep = {
+    key: string;
+    label: string;
+    detail: string;
+    required: boolean;
+    completed: boolean;
+    tab: 'settings' | 'share';
+    sectionId: string | null;
+};
+
+export type OnlineBookingSetupChecklist = {
+    completedCount: number;
+    totalRequiredCount: number;
+    isReady: boolean;
+    bookableServicesCount: number;
+    activeServicesCount: number;
+    openDaysCount: number;
+    hasReceivedBookings: boolean;
+    steps: OnlineBookingChecklistStep[];
+};
+
 export const WEEKDAY_LABELS: Array<{ key: string; label: string }> = [
     { key: 'mon', label: 'Monday' },
     { key: 'tue', label: 'Tuesday' },

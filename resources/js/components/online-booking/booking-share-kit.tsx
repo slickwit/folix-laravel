@@ -57,6 +57,7 @@ export function BookingShareKit({
             text:
                 customReplyTemplate.trim() !== ''
                     ? customReplyTemplate
+                          .replaceAll('{business}', organizationName)
                           .replaceAll('{clinic}', organizationName)
                           .replaceAll('{link}', smsUrl)
                     : `Hi! You can pick a service and book your visit at ${organizationName} online here: ${smsUrl}`,
