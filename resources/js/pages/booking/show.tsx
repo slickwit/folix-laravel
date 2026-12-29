@@ -5,6 +5,7 @@ import {
     CalendarPlus,
     Check,
     CheckCircle2,
+    ChevronDown,
     ChevronLeft,
     ChevronRight,
     Clock,
@@ -16,6 +17,7 @@ import {
     Phone,
     Search,
     Sparkles,
+    X,
 } from 'lucide-react';
 import {
     useCallback,
@@ -194,6 +196,7 @@ export default function PublicBookingShow({
     todayStatus,
 }: PublicBookingShowProps) {
     const accent = setting?.accentColor || '#059669';
+    const slug = setting?.slug ?? '';
     const showPrices = setting?.showPrices ?? true;
     const requireEmail = setting?.requireEmail ?? false;
     const isInstant = setting?.bookingMode === 'instant';
@@ -201,6 +204,10 @@ export default function PublicBookingShow({
 
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [serviceSearch, setServiceSearch] = useState('');
+    const [selectedCategory, setSelectedCategory] = useState<string>('__all__');
+    const [collapsedCategories, setCollapsedCategories] = useState<
+        Record<string, boolean>
+    >({});
     const [selectedServiceId, setSelectedServiceId] = useState<string | null>(
         services.length === 1 ? services[0].id : null,
     );
@@ -242,23 +249,40 @@ export default function PublicBookingShow({
         [selectedServiceId, services],
     );
 
+    const serviceCategories = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const svc of services) {
+            const label = svc.category?.trim() || 'General';
+            counts.set(label, (counts.get(label) ?? 0) + 1);
+        }
+        return Array.from(counts.entries()).map(([name, count]) => ({
+            name,
+            count,
+        }));
+    }, [services]);
+
     const filteredServices = useMemo(() => {
         const q = serviceSearch.trim().toLowerCase();
-        if (!q) {
-            return services;
-        }
-        return services.filter(
-            (service) =>
+        return services.filter((service) => {
+            const cat = service.category?.trim() || 'General';
+            if (selectedCategory !== '__all__' && cat !== selectedCategory) {
+                return false;
+            }
+            if (!q) {
+                return true;
+            }
+            return (
                 service.name.toLowerCase().includes(q) ||
-                (service.category ?? '').toLowerCase().includes(q) ||
-                (service.description ?? '').toLowerCase().includes(q),
-        );
-    }, [serviceSearch, services]);
+                cat.toLowerCase().includes(q) ||
+                (service.description ?? '').toLowerCase().includes(q)
+            );
+        });
+    }, [selectedCategory, serviceSearch, services]);
 
     const groupedServices = useMemo(() => {
         const groups = new Map<string, PublicService[]>();
         for (const service of filteredServices) {
-            const key = service.category?.trim() || 'Services';
+            const key = service.category?.trim() || 'General';
             const current = groups.get(key) ?? [];
             current.push(service);
             groups.set(key, current);
@@ -297,7 +321,7 @@ export default function PublicBookingShow({
             serviceId: string | null,
             includeDates = false,
         ) => {
-            if (!setting?.slug || !date) {
+            if (!slug || !date) {
                 return;
             }
             setLoadingSlots(true);
@@ -311,7 +335,7 @@ export default function PublicBookingShow({
                     params.set('include_dates', '1');
                 }
                 const response = await fetch(
-                    `/book/${encodeURIComponent(setting.slug)}/slots?${params.toString()}`,
+                    `/book/${encodeURIComponent(slug)}/slots?${params.toString()}`,
                     { headers: { Accept: 'application/json' } },
                 );
                 if (!response.ok) {
@@ -336,7 +360,7 @@ export default function PublicBookingShow({
                 setLoadingSlots(false);
             }
         },
-        [setting?.slug],
+        [slug],
     );
 
     useEffect(() => {
@@ -873,11 +897,11 @@ export default function PublicBookingShow({
                                     <h2 className="text-base font-semibold text-slate-900">
                                         1. Pick a service
                                     </h2>
-                                    {services.length > 5 && (
+                                    {services.length > 3 && (
                                         <div className="relative">
                                             <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-slate-400" />
                                             <input
-                                                type="search"
+                                                type="text"
                                                 value={serviceSearch}
                                                 onChange={(e) =>
                                                     setServiceSearch(
@@ -885,11 +909,104 @@ export default function PublicBookingShow({
                                                     )
                                                 }
                                                 placeholder="Search services..."
-                                                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-sm text-slate-900 outline-none focus:border-slate-400 focus:bg-white sm:w-52"
+                                                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pr-8 pl-8 text-sm text-slate-900 outline-none focus:border-slate-400 focus:bg-white sm:w-56"
                                             />
+                                            {serviceSearch && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Clear search"
+                                                    onClick={() =>
+                                                        setServiceSearch('')
+                                                    }
+                                                    className="absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                                >
+                                                    <X className="size-3.5" />
+                                                </button>
+                                            )}
                                         </div>
                                     )}
                                 </div>
+
+                                {services.length > 0 &&
+                                    serviceCategories.length >= 2 && (
+                                        <div className="mt-3.5 flex gap-1.5 overflow-x-auto pb-1">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setSelectedCategory(
+                                                        '__all__',
+                                                    )
+                                                }
+                                                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                                    selectedCategory ===
+                                                    '__all__'
+                                                        ? 'text-white shadow-2xs'
+                                                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+                                                }`}
+                                                style={
+                                                    selectedCategory ===
+                                                    '__all__'
+                                                        ? {
+                                                              backgroundColor:
+                                                                  accent,
+                                                          }
+                                                        : undefined
+                                                }
+                                            >
+                                                All
+                                                <span
+                                                    className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                                                        selectedCategory ===
+                                                        '__all__'
+                                                            ? 'bg-white/20 text-white'
+                                                            : 'bg-white text-slate-600'
+                                                    }`}
+                                                >
+                                                    {services.length}
+                                                </span>
+                                            </button>
+                                            {serviceCategories.map((cat) => {
+                                                const active =
+                                                    selectedCategory ===
+                                                    cat.name;
+                                                return (
+                                                    <button
+                                                        key={cat.name}
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setSelectedCategory(
+                                                                cat.name,
+                                                            )
+                                                        }
+                                                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                                            active
+                                                                ? 'text-white shadow-2xs'
+                                                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+                                                        }`}
+                                                        style={
+                                                            active
+                                                                ? {
+                                                                      backgroundColor:
+                                                                          accent,
+                                                                  }
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        {cat.name}
+                                                        <span
+                                                            className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                                                                active
+                                                                    ? 'bg-white/20 text-white'
+                                                                    : 'bg-white text-slate-600'
+                                                            }`}
+                                                        >
+                                                            {cat.count}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
 
                                 {services.length === 0 ? (
                                     <div className="mt-5 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
@@ -917,93 +1034,225 @@ export default function PublicBookingShow({
                                         )}
                                     </div>
                                 ) : filteredServices.length === 0 ? (
-                                    <p className="mt-6 text-center text-sm text-slate-500">
-                                        No matching services found.
-                                    </p>
-                                ) : (
-                                    <div className="mt-4 space-y-5">
-                                        {groupedServices.map(
-                                            ([category, items]) => (
-                                                <div
-                                                    key={category}
-                                                    className="space-y-2"
+                                    <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center">
+                                        <p className="text-sm font-medium text-slate-700">
+                                            No matching services found.
+                                        </p>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setServiceSearch('');
+                                                setSelectedCategory('__all__');
+                                            }}
+                                            className="mt-2.5 inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                        >
+                                            Clear filters
+                                        </button>
+                                    </div>
+                                ) : selectedCategory !== '__all__' ||
+                                  filteredServices.length <= 8 ? (
+                                    <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                        {filteredServices.map((service) => {
+                                            const isSelected =
+                                                selectedServiceId ===
+                                                service.id;
+                                            const showCategoryBadge =
+                                                selectedCategory ===
+                                                    '__all__' &&
+                                                serviceCategories.length >= 2 &&
+                                                Boolean(
+                                                    service.category?.trim(),
+                                                );
+
+                                            return (
+                                                <button
+                                                    key={service.id}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handlePickService(
+                                                            service,
+                                                        )
+                                                    }
+                                                    className={`flex min-h-[72px] w-full flex-col justify-between gap-2.5 rounded-xl border p-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50/70 ${
+                                                        isSelected
+                                                            ? 'ring-1 ring-emerald-500/30'
+                                                            : 'border-slate-200'
+                                                    }`}
+                                                    style={
+                                                        isSelected
+                                                            ? {
+                                                                  borderColor:
+                                                                      accent,
+                                                              }
+                                                            : undefined
+                                                    }
                                                 >
-                                                    {groupedServices.length >
-                                                        1 && (
-                                                        <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                                                            {category}
-                                                        </p>
-                                                    )}
-                                                    <div className="space-y-2">
-                                                        {items.map(
-                                                            (service) => {
-                                                                const isSelected =
-                                                                    selectedServiceId ===
-                                                                    service.id;
-                                                                return (
-                                                                    <button
-                                                                        key={
-                                                                            service.id
-                                                                        }
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            handlePickService(
-                                                                                service,
-                                                                            )
-                                                                        }
-                                                                        className={`flex min-h-[60px] w-full items-center justify-between gap-3 rounded-xl border p-4 text-left transition-all hover:bg-slate-50 ${
-                                                                            isSelected
-                                                                                ? 'border-emerald-500 ring-1 ring-emerald-500/30'
-                                                                                : 'border-slate-200'
-                                                                        }`}
-                                                                        style={
-                                                                            isSelected
-                                                                                ? {
-                                                                                      borderColor:
-                                                                                          accent,
-                                                                                  }
-                                                                                : undefined
-                                                                        }
-                                                                    >
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <p className="text-sm font-semibold text-slate-900">
-                                                                                {
-                                                                                    service.name
-                                                                                }
-                                                                            </p>
-                                                                            {service.description && (
-                                                                                <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
-                                                                                    {
-                                                                                        service.description
-                                                                                    }
-                                                                                </p>
-                                                                            )}
-                                                                            <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                                                                                <Clock className="size-3" />
-                                                                                {
-                                                                                    service.durationMinutes
-                                                                                }{' '}
-                                                                                min
-                                                                            </span>
-                                                                        </div>
-                                                                        <div className="flex shrink-0 items-center gap-2">
-                                                                            {showPrices && (
-                                                                                <span className="text-sm font-semibold text-slate-900 tabular-nums">
-                                                                                    {formatCurrency(
-                                                                                        service.priceMinor,
-                                                                                        currency,
-                                                                                    )}
-                                                                                </span>
-                                                                            )}
-                                                                            <ChevronRight className="size-4 text-slate-400" />
-                                                                        </div>
-                                                                    </button>
-                                                                );
-                                                            },
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-start justify-between gap-2">
+                                                            <p className="text-sm leading-snug font-semibold text-slate-900">
+                                                                {service.name}
+                                                            </p>
+                                                            <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                                                        </div>
+                                                        {service.description && (
+                                                            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                                                {
+                                                                    service.description
+                                                                }
+                                                            </p>
                                                         )}
                                                     </div>
-                                                </div>
-                                            ),
+                                                    <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+                                                                <Clock className="size-3" />
+                                                                {
+                                                                    service.durationMinutes
+                                                                }{' '}
+                                                                min
+                                                            </span>
+                                                            {showCategoryBadge && (
+                                                                <span className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                                                                    {service.category?.trim()}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        {showPrices && (
+                                                            <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                                                                {formatCurrency(
+                                                                    service.priceMinor,
+                                                                    currency,
+                                                                )}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="mt-4 space-y-3">
+                                        {groupedServices.map(
+                                            ([category, items]) => {
+                                                const isCollapsed =
+                                                    collapsedCategories[
+                                                        category
+                                                    ] === true;
+                                                return (
+                                                    <div
+                                                        key={category}
+                                                        className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50/40"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setCollapsedCategories(
+                                                                    (prev) => ({
+                                                                        ...prev,
+                                                                        [category]:
+                                                                            !prev[
+                                                                                category
+                                                                            ],
+                                                                    }),
+                                                                )
+                                                            }
+                                                            className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-slate-100/70"
+                                                        >
+                                                            <span className="text-xs font-semibold text-slate-700">
+                                                                {category}{' '}
+                                                                <span className="font-normal text-slate-400 tabular-nums">
+                                                                    (
+                                                                    {
+                                                                        items.length
+                                                                    }
+                                                                    )
+                                                                </span>
+                                                            </span>
+                                                            <ChevronDown
+                                                                className={`size-4 text-slate-400 transition-transform ${
+                                                                    isCollapsed
+                                                                        ? '-rotate-90'
+                                                                        : ''
+                                                                }`}
+                                                            />
+                                                        </button>
+                                                        {!isCollapsed && (
+                                                            <div className="grid grid-cols-1 gap-2.5 border-t border-slate-200/80 bg-white p-3 sm:grid-cols-2">
+                                                                {items.map(
+                                                                    (
+                                                                        service,
+                                                                    ) => {
+                                                                        const isSelected =
+                                                                            selectedServiceId ===
+                                                                            service.id;
+                                                                        return (
+                                                                            <button
+                                                                                key={
+                                                                                    service.id
+                                                                                }
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    handlePickService(
+                                                                                        service,
+                                                                                    )
+                                                                                }
+                                                                                className={`flex min-h-[70px] w-full flex-col justify-between gap-2 rounded-xl border p-3.5 text-left transition-all hover:border-slate-300 hover:bg-slate-50/70 ${
+                                                                                    isSelected
+                                                                                        ? 'ring-1 ring-emerald-500/30'
+                                                                                        : 'border-slate-200'
+                                                                                }`}
+                                                                                style={
+                                                                                    isSelected
+                                                                                        ? {
+                                                                                              borderColor:
+                                                                                                  accent,
+                                                                                          }
+                                                                                        : undefined
+                                                                                }
+                                                                            >
+                                                                                <div className="min-w-0">
+                                                                                    <div className="flex items-start justify-between gap-2">
+                                                                                        <p className="text-sm leading-snug font-semibold text-slate-900">
+                                                                                            {
+                                                                                                service.name
+                                                                                            }
+                                                                                        </p>
+                                                                                        <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-400" />
+                                                                                    </div>
+                                                                                    {service.description && (
+                                                                                        <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                                                                                            {
+                                                                                                service.description
+                                                                                            }
+                                                                                        </p>
+                                                                                    )}
+                                                                                </div>
+                                                                                <div className="flex items-center justify-between gap-2">
+                                                                                    <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
+                                                                                        <Clock className="size-3" />
+                                                                                        {
+                                                                                            service.durationMinutes
+                                                                                        }{' '}
+                                                                                        min
+                                                                                    </span>
+                                                                                    {showPrices && (
+                                                                                        <span className="text-sm font-semibold text-slate-900 tabular-nums">
+                                                                                            {formatCurrency(
+                                                                                                service.priceMinor,
+                                                                                                currency,
+                                                                                            )}
+                                                                                        </span>
+                                                                                    )}
+                                                                                </div>
+                                                                            </button>
+                                                                        );
+                                                                    },
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            },
                                         )}
                                     </div>
                                 )}

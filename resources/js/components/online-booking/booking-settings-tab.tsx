@@ -16,9 +16,9 @@ import {
     updateServices as updateServicesRoute,
     updateSettings as updateSettingsRoute,
 } from '@/actions/App/Http/Controllers/Workspace/OnlineBookingController';
+import { BookingServicesCard } from '@/components/online-booking/booking-services-card';
 import {
     ACCENT_SWATCHES,
-    formatBookingMoney,
     WEEKDAY_LABELS,
     type OnlineBookingServiceRow,
     type OnlineBookingSettingData,
@@ -1081,160 +1081,15 @@ export function BookingSettingsTab({
                 </div>
             </form>
 
-            <Card className="border-border/80">
-                <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-border/70 pb-4">
-                    <div>
-                        <CardTitle className="text-base">
-                            Service Online Visibility
-                        </CardTitle>
-                        <CardDescription>
-                            Choose which catalog services appear on your public
-                            booking page and optionally override duration.
-                        </CardDescription>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        {isServicesDirty && (
-                            <Badge
-                                variant="outline"
-                                className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                            >
-                                Unsaved
-                            </Badge>
-                        )}
-                        <Button
-                            type="button"
-                            size="sm"
-                            disabled={
-                                savingServices ||
-                                !isServicesDirty ||
-                                services.length === 0
-                            }
-                            onClick={() => void handleSaveServices()}
-                        >
-                            {savingServices && (
-                                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                            )}
-                            Save Services
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                    {services.length === 0 ? (
-                        <p className="px-6 py-8 text-center text-xs text-muted-foreground">
-                            No services in your catalog yet. Add services in
-                            Service Catalog first.
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="border-b border-dashed border-border/70 bg-muted/25 text-xs text-muted-foreground">
-                                    <tr>
-                                        <th className="px-4 py-3 font-medium">
-                                            Service
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Rate
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Duration Override (min)
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-medium">
-                                            Bookable Online
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-dashed divide-border/70">
-                                    {services.map((svc) => (
-                                        <tr
-                                            key={svc.id}
-                                            className="transition-colors hover:bg-muted/35"
-                                        >
-                                            <td className="px-4 py-3">
-                                                <p className="font-medium">
-                                                    {svc.name}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground">
-                                                    {svc.category ??
-                                                        'Uncategorized'}
-                                                    {!svc.is_active
-                                                        ? ' · Inactive in catalog'
-                                                        : ''}
-                                                </p>
-                                            </td>
-                                            <td className="px-4 py-3 text-xs tabular-nums">
-                                                {formatBookingMoney(
-                                                    svc.default_price_minor,
-                                                    currency,
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <Input
-                                                    type="number"
-                                                    min={5}
-                                                    max={480}
-                                                    placeholder={String(
-                                                        svc.default_duration_minutes ??
-                                                            form.default_duration_minutes,
-                                                    )}
-                                                    value={
-                                                        svc.booking_duration_minutes ??
-                                                        ''
-                                                    }
-                                                    onChange={(e) => {
-                                                        const val =
-                                                            e.target.value.trim();
-                                                        setServices((prev) =>
-                                                            prev.map((item) =>
-                                                                item.id ===
-                                                                svc.id
-                                                                    ? {
-                                                                          ...item,
-                                                                          booking_duration_minutes:
-                                                                              val ===
-                                                                              ''
-                                                                                  ? null
-                                                                                  : Number(
-                                                                                        val,
-                                                                                    ),
-                                                                      }
-                                                                    : item,
-                                                            ),
-                                                        );
-                                                    }}
-                                                    className="h-8 w-24 text-xs tabular-nums"
-                                                />
-                                            </td>
-                                            <td className="px-4 py-3 text-right">
-                                                <Switch
-                                                    checked={
-                                                        svc.is_bookable_online
-                                                    }
-                                                    onCheckedChange={(
-                                                        checked,
-                                                    ) =>
-                                                        setServices((prev) =>
-                                                            prev.map((item) =>
-                                                                item.id ===
-                                                                svc.id
-                                                                    ? {
-                                                                          ...item,
-                                                                          is_bookable_online:
-                                                                              checked,
-                                                                      }
-                                                                    : item,
-                                                            ),
-                                                        )
-                                                    }
-                                                />
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+            <BookingServicesCard
+                services={services}
+                defaultDurationMinutes={form.default_duration_minutes}
+                currency={currency}
+                isDirty={isServicesDirty}
+                saving={savingServices}
+                onChangeServices={setServices}
+                onSaveServices={() => void handleSaveServices()}
+            />
 
             {isAnyDirty && (
                 <div
