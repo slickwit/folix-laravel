@@ -664,9 +664,10 @@ final class WorkspaceDocumentationService
             ],
         ];
 
-        $tourCount = 7 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
+        $tourCount = 8 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
         $tourNames = [
             'Receive a '.$client,
+            'Set Up & Run Online Booking',
             'Record & Manage Payments',
             'Create & Print Desk QR Cards',
             'Set Up Service Catalog & Auto-Fill',
@@ -953,7 +954,7 @@ final class WorkspaceDocumentationService
         bool $counterCheckoutActive,
         bool $communicationLogActive,
     ): array {
-        $tourCount = 7 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
+        $tourCount = 8 + ($retailInventoryActive ? 1 : 0) + ($counterCheckoutActive ? 1 : 0);
 
         $owner = [
             'Complete the Setup Wizard: choose your business type, timezone, logo (PNG/JPG/WebP up to 2 MB, or SVG up to 512 KB), slogan visibility toggles, business address, and contact email.',
