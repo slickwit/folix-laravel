@@ -12,8 +12,10 @@ use App\Models\User;
 use App\Services\OnlineBooking\AvailabilityService;
 use App\Services\OnlineBooking\BookingSlugService;
 use App\Services\OnlineBooking\OnlineBookingManagementService;
+use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,12 +42,34 @@ class OnlineBookingController extends Controller
 
         $setting = $slugService->ensureSettingsForOrganization($organization);
         $timezone = $organization->timezone ?: 'Asia/Manila';
+        $nowUtc = CarbonImmutable::now('UTC');
         $todayLocal = CarbonImmutable::now($timezone)->startOfDay();
         $tomorrowLocal = $todayLocal->addDay();
 
+        $allowedStatuses = ['all', 'past_due', ...OnlineBookingRequest::STATUSES];
         $statusFilter = strtolower(trim((string) $request->query('status', 'pending')));
-        if (! in_array($statusFilter, ['all', ...OnlineBookingRequest::STATUSES], true)) {
+        if (! in_array($statusFilter, $allowedStatuses, true)) {
             $statusFilter = 'pending';
+        }
+
+        $allowedSources = ['all', ...OnlineBookingRequest::SOURCE_CHANNELS];
+        $sourceFilter = strtolower(trim((string) $request->query('source', 'all')));
+        if (! in_array($sourceFilter, $allowedSources, true)) {
+            $sourceFilter = 'all';
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        $perPage = TablePagination::resolvePerPage($request, 10);
+
+        $allowedSorts = ['requested_start_at', 'created_at', 'client_name', 'status'];
+        $sort = strtolower(trim((string) $request->query('sort', 'requested_start_at')));
+        if (! in_array($sort, $allowedSorts, true)) {
+            $sort = 'requested_start_at';
+        }
+
+        $dir = strtolower(trim((string) $request->query('dir', 'asc')));
+        if (! in_array($dir, ['asc', 'desc'], true)) {
+            $dir = 'asc';
         }
 
         $countsRaw = OnlineBookingRequest::query()
@@ -55,33 +79,90 @@ class OnlineBookingController extends Controller
             ->pluck('total', 'status')
             ->all();
 
+        $closedAppointmentStatuses = [
+            Appointment::STATUS_COMPLETED,
+            Appointment::STATUS_CANCELLED,
+            Appointment::STATUS_NO_SHOW,
+        ];
+
+        $pastDueCount = OnlineBookingRequest::query()
+            ->where('organization_id', $organization->id)
+            ->whereIn('status', [
+                OnlineBookingRequest::STATUS_CONFIRMED,
+                OnlineBookingRequest::STATUS_RESCHEDULED,
+            ])
+            ->where('requested_end_at', '<=', $nowUtc)
+            ->where(static function (Builder $sub) use ($closedAppointmentStatuses): void {
+                $sub->whereNull('appointment_id')
+                    ->orWhereHas('appointment', static function (Builder $apptQuery) use ($closedAppointmentStatuses): void {
+                        $apptQuery->whereNotIn('status', $closedAppointmentStatuses);
+                    });
+            })
+            ->count();
+
         $counts = [
             'pending' => (int) ($countsRaw[OnlineBookingRequest::STATUS_PENDING] ?? 0),
             'confirmed' => (int) ($countsRaw[OnlineBookingRequest::STATUS_CONFIRMED] ?? 0),
             'rescheduled' => (int) ($countsRaw[OnlineBookingRequest::STATUS_RESCHEDULED] ?? 0),
+            'expired' => (int) ($countsRaw[OnlineBookingRequest::STATUS_EXPIRED] ?? 0),
             'declined' => (int) ($countsRaw[OnlineBookingRequest::STATUS_DECLINED] ?? 0),
             'cancelled' => (int) ($countsRaw[OnlineBookingRequest::STATUS_CANCELLED] ?? 0),
+            'past_due' => $pastDueCount,
             'all' => array_sum(array_map('intval', $countsRaw)),
         ];
 
         $query = OnlineBookingRequest::query()
-            ->where('organization_id', $organization->id)
-            ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
-            ->orderBy('requested_start_at')
-            ->limit(100);
+            ->with('appointment:id,status')
+            ->where('organization_id', $organization->id);
 
-        if ($statusFilter !== 'all') {
+        if ($statusFilter === 'past_due') {
+            $query->whereIn('status', [
+                OnlineBookingRequest::STATUS_CONFIRMED,
+                OnlineBookingRequest::STATUS_RESCHEDULED,
+            ])
+                ->where('requested_end_at', '<=', $nowUtc)
+                ->where(static function (Builder $sub) use ($closedAppointmentStatuses): void {
+                    $sub->whereNull('appointment_id')
+                        ->orWhereHas('appointment', static function (Builder $apptQuery) use ($closedAppointmentStatuses): void {
+                            $apptQuery->whereNotIn('status', $closedAppointmentStatuses);
+                        });
+                });
+        } elseif ($statusFilter !== 'all') {
             $query->where('status', $statusFilter);
         }
 
-        $requests = $query->get()->map(static function (OnlineBookingRequest $booking) use (
+        if ($sourceFilter !== 'all') {
+            $query->where('source_channel', $sourceFilter);
+        }
+
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $like = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($like): void {
+                $sub->where('reference_code', 'ilike', $like)
+                    ->orWhere('client_name', 'ilike', $like)
+                    ->orWhere('client_phone', 'ilike', $like)
+                    ->orWhere('client_email', 'ilike', $like)
+                    ->orWhere('service_name_snapshot', 'ilike', $like);
+            });
+        }
+
+        $paginator = $query
+            ->orderBy($sort, $dir)
+            ->orderBy('id', 'asc')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $requestsData = $paginator->getCollection()->map(static function (OnlineBookingRequest $booking) use (
             $organization,
             $setting,
             $availability,
             $management,
             $timezone,
+            $nowUtc,
             $todayLocal,
             $tomorrowLocal,
+            $closedAppointmentStatuses,
         ): array {
             $startLocal = $booking->requested_start_at->setTimezone($timezone);
             $endLocal = $booking->requested_end_at->setTimezone($timezone);
@@ -110,6 +191,17 @@ class OnlineBookingController extends Controller
                 ? $startLocal->format('g:i A').' – '.$endLocal->format('g:i A')
                 : $startLocal->format('g:i A').' – '.$endLocal->format('M j, g:i A');
 
+            $appointmentStatus = $booking->relationLoaded('appointment') && $booking->appointment !== null
+                ? $booking->appointment->status
+                : null;
+
+            $isPastDue = in_array($booking->status, [
+                OnlineBookingRequest::STATUS_CONFIRMED,
+                OnlineBookingRequest::STATUS_RESCHEDULED,
+            ], true)
+                && $booking->requested_end_at->utc()->lte($nowUtc)
+                && ($appointmentStatus === null || ! in_array($appointmentStatus, $closedAppointmentStatuses, true));
+
             return [
                 'id' => $booking->id,
                 'reference_code' => $booking->reference_code,
@@ -118,6 +210,9 @@ class OnlineBookingController extends Controller
                 'service_price_minor' => $booking->service_price_minor,
                 'duration_minutes' => $booking->duration_minutes,
                 'appointment_id' => $booking->appointment_id,
+                'appointment_status' => $appointmentStatus,
+                'is_past_due' => $isPastDue,
+                'expired_at' => $booking->expired_at?->toIso8601String(),
                 'client_name' => $booking->client_name,
                 'client_phone' => $booking->client_phone,
                 'client_email' => $booking->client_email,
@@ -139,6 +234,18 @@ class OnlineBookingController extends Controller
                 'replies' => $management->buildReplySnippets($organization, $setting, $booking),
             ];
         })->values()->all();
+
+        $requests = [
+            'data' => $requestsData,
+            'currentPage' => $paginator->currentPage(),
+            'lastPage' => $paginator->lastPage(),
+            'perPage' => $paginator->perPage(),
+            'total' => $paginator->total(),
+            'from' => $paginator->firstItem(),
+            'to' => $paginator->lastItem(),
+            'prevPageUrl' => $paginator->previousPageUrl(),
+            'nextPageUrl' => $paginator->nextPageUrl(),
+        ];
 
         $services = ServiceCatalogItem::query()
             ->orderByDesc('is_active')
@@ -189,6 +296,14 @@ class OnlineBookingController extends Controller
             'bookingUrl' => $bookingUrl,
             'requests' => $requests,
             'counts' => $counts,
+            'filters' => [
+                'status' => $statusFilter,
+                'source' => $sourceFilter,
+                'search' => $search,
+                'perPage' => $perPage,
+                'sort' => $sort,
+                'dir' => $dir,
+            ],
             'statusFilter' => $statusFilter,
             'services' => $services,
             'canManageSettings' => $user->hasWorkspacePermission(WorkspacePermission::OrganizationManage, $organization),

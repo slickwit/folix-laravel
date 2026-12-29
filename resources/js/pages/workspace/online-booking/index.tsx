@@ -1,6 +1,9 @@
 import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
     CalendarClock,
     CalendarDays,
     Check,
@@ -8,22 +11,36 @@ import {
     Copy,
     ExternalLink,
     Globe,
+    Info,
     Loader2,
+    Mail,
     MessageSquare,
+    MoreHorizontal,
     Settings,
     Share2,
+    StickyNote,
+    UserX,
     XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { index as appointmentsIndex } from '@/actions/App/Http/Controllers/Workspace/AppointmentController';
 import {
+    complete as completeBookingRoute,
     confirm as confirmBookingRoute,
     decline as declineBookingRoute,
     index as onlineBookingIndex,
+    markNoShow as markNoShowBookingRoute,
     reschedule as rescheduleBookingRoute,
     slots as workspaceSlotsRoute,
 } from '@/actions/App/Http/Controllers/Workspace/OnlineBookingController';
+import {
+    TableActiveFilters,
+    type ActiveFilterChip,
+} from '@/components/data-table/table-active-filters';
+import { TableFilterBar } from '@/components/data-table/table-filter-bar';
+import { TablePaginationBar } from '@/components/data-table/table-pagination-bar';
+import { useTableDensity } from '@/components/data-table/use-table-density';
 import { BookingSettingsTab } from '@/components/online-booking/booking-settings-tab';
 import { BookingShareKit } from '@/components/online-booking/booking-share-kit';
 import {
@@ -46,24 +63,70 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { postJson } from '@/lib/csrf-fetch';
 import { buildSmsHref } from '@/lib/sms-link';
+
+type PaginatedRequests = {
+    data: OnlineBookingRequestItem[];
+    currentPage: number;
+    lastPage: number;
+    perPage: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    prevPageUrl: string | null;
+    nextPageUrl: string | null;
+};
 
 type OnlineBookingPageProps = {
     setting: OnlineBookingSettingData;
     bookingUrl: string;
-    requests: OnlineBookingRequestItem[];
+    requests: PaginatedRequests;
     counts: {
         pending: number;
         confirmed: number;
         rescheduled: number;
+        expired: number;
         declined: number;
         cancelled: number;
+        past_due: number;
         all: number;
+    };
+    filters: {
+        status: string;
+        source: string;
+        search: string;
+        perPage: number;
+        sort: string;
+        dir: 'asc' | 'desc';
     };
     statusFilter: string;
     services: OnlineBookingServiceRow[];
@@ -74,12 +137,33 @@ type OnlineBookingPageProps = {
     organizationName: string;
 };
 
+const SOURCE_OPTIONS = [
+    { value: 'all', label: 'All sources' },
+    { value: 'fb', label: 'Facebook' },
+    { value: 'ig', label: 'Instagram' },
+    { value: 'sms', label: 'SMS' },
+    { value: 'viber', label: 'Viber' },
+    { value: 'qr', label: 'QR Card' },
+    { value: 'direct', label: 'Direct' },
+] as const;
+
+const STATUS_LABELS: Record<string, string> = {
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    rescheduled: 'Rescheduled',
+    expired: 'Expired',
+    declined: 'Declined',
+    cancelled: 'Cancelled',
+    past_due: 'Past due',
+    all: 'All',
+};
+
 export default function OnlineBookingIndexPage({
     setting: initialSetting,
     bookingUrl: initialBookingUrl,
     requests,
     counts,
-    statusFilter,
+    filters,
     services,
     canManageSettings,
     initialTab,
@@ -97,6 +181,7 @@ export default function OnlineBookingIndexPage({
         });
     }, []);
 
+    const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const [activeTab, setActiveTab] = useState(initialTab);
     const [bookingUrl, setBookingUrl] = useState(initialBookingUrl);
     const [isEnabled, setIsEnabled] = useState(initialSetting.is_enabled);
@@ -108,6 +193,8 @@ export default function OnlineBookingIndexPage({
         draftEnabled: initialSetting.is_enabled,
     });
     const [busyId, setBusyId] = useState<string | null>(null);
+    const [isFetching, setIsFetching] = useState(false);
+    const [searchInput, setSearchInput] = useState(filters.search);
 
     useEffect(() => {
         setIsEnabled(initialSetting.is_enabled);
@@ -116,6 +203,10 @@ export default function OnlineBookingIndexPage({
     useEffect(() => {
         setBookingUrl(initialBookingUrl);
     }, [initialBookingUrl]);
+
+    useEffect(() => {
+        setSearchInput(filters.search);
+    }, [filters.search]);
 
     const [rescheduleTarget, setRescheduleTarget] =
         useState<OnlineBookingRequestItem | null>(null);
@@ -167,12 +258,135 @@ export default function OnlineBookingIndexPage({
         })();
     }, [reschedDate, rescheduleTarget]);
 
-    function changeStatusFilter(status: string) {
+    function buildQuery(
+        overrides: Partial<{
+            status: string;
+            source: string;
+            search: string;
+            per_page: number;
+            sort: string;
+            dir: 'asc' | 'desc';
+        }> = {},
+    ): Record<string, string | number> {
+        const nextStatus = overrides.status ?? filters.status;
+        const nextSource = overrides.source ?? filters.source;
+        const nextSearch = overrides.search ?? searchInput;
+        const nextPerPage = overrides.per_page ?? filters.perPage;
+        const nextSort = overrides.sort ?? filters.sort;
+        const nextDir = overrides.dir ?? filters.dir;
+
+        const query: Record<string, string | number> = {
+            status: nextStatus,
+        };
+        if (nextSource && nextSource !== 'all') {
+            query.source = nextSource;
+        }
+        if (nextSearch.trim() !== '') {
+            query.search = nextSearch.trim();
+        }
+        if (nextPerPage !== 10) {
+            query.per_page = nextPerPage;
+        }
+        if (nextSort !== 'requested_start_at') {
+            query.sort = nextSort;
+        }
+        if (nextDir !== 'asc') {
+            query.dir = nextDir;
+        }
+
+        return query;
+    }
+
+    function visitWithFilters(
+        overrides: Partial<{
+            status: string;
+            source: string;
+            search: string;
+            per_page: number;
+            sort: string;
+            dir: 'asc' | 'desc';
+        }>,
+    ) {
         router.get(
-            onlineBookingIndex.url({ query: { status } }),
+            onlineBookingIndex.url({ query: buildQuery(overrides) }),
             {},
-            { preserveState: true, preserveScroll: true },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
         );
+    }
+
+    function handlePageChange(url: string | null) {
+        if (!url) {
+            return;
+        }
+        router.get(
+            url,
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
+    }
+
+    function toggleSort(column: string) {
+        const nextDir: 'asc' | 'desc' =
+            filters.sort === column && filters.dir === 'asc' ? 'desc' : 'asc';
+        visitWithFilters({ sort: column, dir: nextDir });
+    }
+
+    function renderSortIcon(column: string) {
+        if (filters.sort !== column) {
+            return (
+                <ArrowUpDown
+                    aria-hidden="true"
+                    className="size-3.5 text-muted-foreground/60"
+                />
+            );
+        }
+
+        return filters.dir === 'asc' ? (
+            <ArrowUp aria-hidden="true" className="size-3.5 text-primary" />
+        ) : (
+            <ArrowDown aria-hidden="true" className="size-3.5 text-primary" />
+        );
+    }
+
+    function clearFilters() {
+        setSearchInput('');
+        visitWithFilters({
+            search: '',
+            source: 'all',
+            status: 'all',
+        });
+    }
+
+    const activeFilterChips: ActiveFilterChip[] = [];
+    if (filters.search !== '') {
+        activeFilterChips.push({
+            key: 'search',
+            label: 'Search',
+            value: `"${filters.search}"`,
+            onRemove: () => {
+                setSearchInput('');
+                visitWithFilters({ search: '' });
+            },
+        });
+    }
+    if (filters.source !== 'all') {
+        activeFilterChips.push({
+            key: 'source',
+            label: 'Source',
+            value: SOURCE_LABELS[filters.source] ?? filters.source,
+            onRemove: () => visitWithFilters({ source: 'all' }),
+        });
     }
 
     async function copyLink(text: string, label: string) {
@@ -192,10 +406,49 @@ export default function OnlineBookingIndexPage({
         );
         setBusyId(null);
         if (!result.ok) {
-            toast.error(result.message ?? 'Could not confirm booking.');
+            const firstErr = Object.values(result.errors)[0]?.[0];
+            toast.error(
+                firstErr ?? result.message ?? 'Could not confirm booking.',
+            );
             return;
         }
         toast.success(result.data?.message ?? 'Booking confirmed.');
+        router.reload({
+            only: ['requests', 'counts', 'workspaceOrganization'],
+        });
+    }
+
+    async function handleMarkNoShow(item: OnlineBookingRequestItem) {
+        setBusyId(item.id);
+        const result = await postJson<{ message: string }>(
+            markNoShowBookingRoute.url(item.id),
+            {},
+        );
+        setBusyId(null);
+        if (!result.ok) {
+            toast.error(result.message ?? 'Could not mark booking as no-show.');
+            return;
+        }
+        toast.success(result.data?.message ?? 'Booking marked as no-show.');
+        router.reload({
+            only: ['requests', 'counts', 'workspaceOrganization'],
+        });
+    }
+
+    async function handleMarkCompleted(item: OnlineBookingRequestItem) {
+        setBusyId(item.id);
+        const result = await postJson<{ message: string }>(
+            completeBookingRoute.url(item.id),
+            {},
+        );
+        setBusyId(null);
+        if (!result.ok) {
+            toast.error(
+                result.message ?? 'Could not mark booking as completed.',
+            );
+            return;
+        }
+        toast.success(result.data?.message ?? 'Booking marked as completed.');
         router.reload({
             only: ['requests', 'counts', 'workspaceOrganization'],
         });
@@ -216,7 +469,10 @@ export default function OnlineBookingIndexPage({
         );
         setBusyId(null);
         if (!result.ok) {
-            toast.error(result.message ?? 'Could not reschedule booking.');
+            const firstErr = Object.values(result.errors)[0]?.[0];
+            toast.error(
+                firstErr ?? result.message ?? 'Could not reschedule booking.',
+            );
             return;
         }
         toast.success(result.data?.message ?? 'Booking rescheduled.');
@@ -249,6 +505,18 @@ export default function OnlineBookingIndexPage({
             only: ['requests', 'counts', 'workspaceOrganization'],
         });
     }
+
+    const statusPills = [
+        { key: 'pending', label: `Pending (${counts.pending})` },
+        { key: 'confirmed', label: `Confirmed (${counts.confirmed})` },
+        { key: 'rescheduled', label: `Rescheduled (${counts.rescheduled})` },
+        { key: 'past_due', label: `Past due (${counts.past_due})` },
+        { key: 'expired', label: `Expired (${counts.expired})` },
+        { key: 'declined', label: `Declined (${counts.declined})` },
+        { key: 'all', label: `All (${counts.all})` },
+    ] as const;
+
+    const rows = requests.data;
 
     return (
         <>
@@ -351,39 +619,18 @@ export default function OnlineBookingIndexPage({
 
                     <TabsContent value="requests" className="mt-0 space-y-4">
                         <div className="flex flex-wrap gap-2">
-                            {(
-                                [
-                                    {
-                                        key: 'pending',
-                                        label: `Pending (${counts.pending})`,
-                                    },
-                                    {
-                                        key: 'confirmed',
-                                        label: `Confirmed (${counts.confirmed})`,
-                                    },
-                                    {
-                                        key: 'rescheduled',
-                                        label: `Rescheduled (${counts.rescheduled})`,
-                                    },
-                                    {
-                                        key: 'declined',
-                                        label: `Declined (${counts.declined})`,
-                                    },
-                                    {
-                                        key: 'all',
-                                        label: `All (${counts.all})`,
-                                    },
-                                ] as const
-                            ).map((pill) => (
+                            {statusPills.map((pill) => (
                                 <Button
                                     key={pill.key}
                                     size="sm"
                                     variant={
-                                        statusFilter === pill.key
+                                        filters.status === pill.key
                                             ? 'default'
                                             : 'outline'
                                     }
-                                    onClick={() => changeStatusFilter(pill.key)}
+                                    onClick={() =>
+                                        visitWithFilters({ status: pill.key })
+                                    }
                                     className="tabular-nums"
                                 >
                                     {pill.label}
@@ -391,293 +638,658 @@ export default function OnlineBookingIndexPage({
                             ))}
                         </div>
 
-                        {requests.length === 0 ? (
-                            <Card className="border-dashed border-border/80">
+                        <Card className="gap-0 overflow-hidden border-border/80 py-0">
+                            <div className="border-b border-border/70 p-3 sm:p-4">
+                                <TableFilterBar
+                                    searchValue={searchInput}
+                                    onSearchChange={setSearchInput}
+                                    onDebouncedSearch={(value) =>
+                                        visitWithFilters({ search: value })
+                                    }
+                                    searchPlaceholder="Search ref, client, phone, or service…"
+                                    searchAriaLabel="Search online bookings"
+                                    isLoading={isFetching}
+                                >
+                                    <Select
+                                        value={filters.source}
+                                        onValueChange={(value) =>
+                                            visitWithFilters({ source: value })
+                                        }
+                                    >
+                                        <SelectTrigger className="h-9 w-[150px] text-xs">
+                                            <SelectValue placeholder="Source" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {SOURCE_OPTIONS.map((option) => (
+                                                <SelectItem
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </TableFilterBar>
+
+                                {activeFilterChips.length > 0 && (
+                                    <div className="mt-3">
+                                        <TableActiveFilters
+                                            filters={activeFilterChips}
+                                            onClearAll={clearFilters}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+
+                            {rows.length === 0 ? (
                                 <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
                                     <CalendarDays className="size-8 text-muted-foreground/60" />
                                     <div>
                                         <p className="text-sm font-medium">
                                             No{' '}
-                                            {statusFilter === 'all'
+                                            {filters.status === 'all'
                                                 ? ''
-                                                : statusFilter}{' '}
-                                            booking requests yet
+                                                : (
+                                                      STATUS_LABELS[
+                                                          filters.status
+                                                      ] ?? filters.status
+                                                  ).toLowerCase()}{' '}
+                                            booking requests found
                                         </p>
                                         <p className="mt-1 text-xs text-muted-foreground">
-                                            Share your booking link on Facebook,
-                                            Instagram, Messenger, or Viber to
-                                            start receiving requests.
+                                            {activeFilterChips.length > 0
+                                                ? 'Try clearing your search or source filter.'
+                                                : 'Share your booking link on Facebook, Instagram, Messenger, or Viber to start receiving requests.'}
                                         </p>
                                     </div>
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() =>
-                                            void copyLink(
-                                                bookingUrl,
-                                                'Booking link',
-                                            )
-                                        }
-                                    >
-                                        <Copy className="mr-1.5 size-3.5" />
-                                        Copy Booking Link
-                                    </Button>
-                                </CardContent>
-                            </Card>
-                        ) : (
-                            <div className="space-y-3">
-                                {requests.map((item) => {
-                                    const smsHref = buildSmsHref(
-                                        item.client_phone,
-                                        item.replies.active_text,
-                                    );
-                                    const isBusy = busyId === item.id;
-
-                                    return (
-                                        <Card
-                                            key={item.id}
-                                            className="border-border/80 transition-colors hover:border-border"
+                                    {activeFilterChips.length > 0 ? (
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={clearFilters}
                                         >
-                                            <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-                                                <div className="min-w-0 flex-1 space-y-2">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-mono text-xs font-semibold text-muted-foreground">
-                                                            {
-                                                                item.reference_code
-                                                            }
-                                                        </span>
-                                                        <Badge
-                                                            variant="outline"
-                                                            className={`capitalize ${bookingStatusClass(item.status)}`}
+                                            Clear filters
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            onClick={() =>
+                                                void copyLink(
+                                                    bookingUrl,
+                                                    'Booking link',
+                                                )
+                                            }
+                                        >
+                                            <Copy className="mr-1.5 size-3.5" />
+                                            Copy Booking Link
+                                        </Button>
+                                    )}
+                                </CardContent>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead className="border-b border-border/70 bg-muted/35 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                            <tr>
+                                                <th
+                                                    className={`${headPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    Ref / Source
+                                                </th>
+                                                <th
+                                                    className={`${headPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            toggleSort(
+                                                                'client_name',
+                                                            )
+                                                        }
+                                                        className="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground"
+                                                    >
+                                                        Client
+                                                        {renderSortIcon(
+                                                            'client_name',
+                                                        )}
+                                                    </button>
+                                                </th>
+                                                <th
+                                                    className={`${headPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    Service
+                                                </th>
+                                                <th
+                                                    className={`${headPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            toggleSort(
+                                                                'requested_start_at',
+                                                            )
+                                                        }
+                                                        className="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground"
+                                                    >
+                                                        Schedule
+                                                        {renderSortIcon(
+                                                            'requested_start_at',
+                                                        )}
+                                                    </button>
+                                                </th>
+                                                <th
+                                                    className={`${headPaddingClass} whitespace-nowrap`}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            toggleSort('status')
+                                                        }
+                                                        className="inline-flex cursor-pointer items-center gap-1 uppercase hover:text-foreground"
+                                                    >
+                                                        Status
+                                                        {renderSortIcon(
+                                                            'status',
+                                                        )}
+                                                    </button>
+                                                </th>
+                                                <th
+                                                    className={`${headPaddingClass} text-right whitespace-nowrap`}
+                                                >
+                                                    Actions
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-border/60">
+                                            {rows.map((item) => {
+                                                const smsHref = buildSmsHref(
+                                                    item.client_phone,
+                                                    item.replies.active_text,
+                                                );
+                                                const isBusy =
+                                                    busyId === item.id;
+                                                const isPastDue = Boolean(
+                                                    item.is_past_due,
+                                                );
+                                                const isExpired =
+                                                    item.status === 'expired';
+                                                const isApptCompleted =
+                                                    item.appointment_status ===
+                                                    'completed';
+                                                const isApptNoShow =
+                                                    item.appointment_status ===
+                                                    'no_show';
+
+                                                return (
+                                                    <tr
+                                                        key={item.id}
+                                                        className="transition-colors hover:bg-muted/25"
+                                                    >
+                                                        {/* Ref / Source */}
+                                                        <td
+                                                            className={`${cellPaddingClass} align-top whitespace-nowrap`}
                                                         >
-                                                            {item.status}
-                                                        </Badge>
-                                                        {item.day_tag && (
-                                                            <Badge variant="secondary">
-                                                                {item.day_tag}
-                                                            </Badge>
-                                                        )}
-                                                        {item.source_channel && (
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="text-[10px]"
-                                                            >
-                                                                {SOURCE_LABELS[
-                                                                    item
-                                                                        .source_channel
-                                                                ] ??
-                                                                    item.source_channel}
-                                                            </Badge>
-                                                        )}
-                                                        {item.has_conflict && (
-                                                            <Badge
-                                                                variant="outline"
-                                                                className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                                                            >
-                                                                <AlertTriangle className="size-3" />
-                                                                Slot Conflict
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                                                        <p className="text-base font-semibold">
-                                                            {item.client_name}
-                                                        </p>
-                                                        <span className="font-mono text-xs text-muted-foreground">
-                                                            {item.client_phone}
-                                                        </span>
-                                                        {item.client_email && (
-                                                            <span className="text-xs text-muted-foreground">
-                                                                {
-                                                                    item.client_email
-                                                                }
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                                                        <span className="font-medium text-foreground">
-                                                            {item.service_name}
-                                                        </span>
-                                                        <span className="tabular-nums">
-                                                            {
-                                                                item.duration_minutes
-                                                            }{' '}
-                                                            min
-                                                        </span>
-                                                        <span className="tabular-nums">
-                                                            {formatBookingMoney(
-                                                                item.service_price_minor,
-                                                                currency,
-                                                            )}
-                                                        </span>
-                                                        <span>·</span>
-                                                        <span className="font-medium text-foreground tabular-nums">
-                                                            {item.date_label} ·{' '}
-                                                            {item.time_label}
-                                                        </span>
-                                                    </div>
-
-                                                    {item.client_notes && (
-                                                        <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                                                            {item.client_notes}
-                                                        </p>
-                                                    )}
-                                                </div>
-
-                                                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                                    {item.status ===
-                                                        'pending' && (
-                                                        <>
-                                                            <Button
-                                                                size="sm"
-                                                                disabled={
-                                                                    isBusy
-                                                                }
-                                                                onClick={() =>
-                                                                    void handleConfirm(
-                                                                        item,
-                                                                    )
-                                                                }
-                                                                className="bg-emerald-600 text-white hover:bg-emerald-700"
-                                                            >
-                                                                {isBusy ? (
-                                                                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                                                                ) : (
-                                                                    <CheckCircle2 className="mr-1.5 size-3.5" />
+                                                            <div className="flex flex-col items-start gap-1">
+                                                                <span className="font-mono text-xs font-semibold text-foreground">
+                                                                    {
+                                                                        item.reference_code
+                                                                    }
+                                                                </span>
+                                                                {item.source_channel && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="text-[10px]"
+                                                                    >
+                                                                        {SOURCE_LABELS[
+                                                                            item
+                                                                                .source_channel
+                                                                        ] ??
+                                                                            item.source_channel}
+                                                                    </Badge>
                                                                 )}
-                                                                Confirm
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                disabled={
-                                                                    isBusy
-                                                                }
-                                                                onClick={() => {
-                                                                    setRescheduleTarget(
-                                                                        item,
-                                                                    );
-                                                                    setReschedDate(
-                                                                        item.requested_date,
-                                                                    );
-                                                                    setReschedNote(
-                                                                        '',
-                                                                    );
-                                                                }}
-                                                            >
-                                                                <CalendarClock className="mr-1.5 size-3.5" />
-                                                                Reschedule
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                disabled={
-                                                                    isBusy
-                                                                }
-                                                                className="text-muted-foreground hover:text-destructive"
-                                                                onClick={() => {
-                                                                    setDeclineTarget(
-                                                                        item,
-                                                                    );
-                                                                    setDeclineNote(
-                                                                        '',
-                                                                    );
-                                                                }}
-                                                            >
-                                                                <XCircle className="mr-1.5 size-3.5" />
-                                                                Decline
-                                                            </Button>
-                                                        </>
-                                                    )}
+                                                            </div>
+                                                        </td>
 
-                                                    {item.status !==
-                                                        'pending' && (
-                                                        <>
-                                                            {smsHref && (
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                    asChild
-                                                                >
-                                                                    <a
-                                                                        href={
-                                                                            smsHref
+                                                        {/* Client */}
+                                                        <td
+                                                            className={`${cellPaddingClass} align-top`}
+                                                        >
+                                                            <div className="flex min-w-[160px] flex-col gap-0.5">
+                                                                <div className="flex items-center gap-1.5">
+                                                                    <span className="font-medium text-foreground">
+                                                                        {
+                                                                            item.client_name
                                                                         }
-                                                                    >
-                                                                        <MessageSquare className="mr-1.5 size-3.5" />
-                                                                        Send SMS
-                                                                    </a>
-                                                                </Button>
-                                                            )}
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() =>
-                                                                    void copyLink(
-                                                                        item
-                                                                            .replies
-                                                                            .active_text,
-                                                                        'Messenger / Viber reply',
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Check className="mr-1.5 size-3.5" />
-                                                                Copy Reply
-                                                            </Button>
-                                                            {(item.status ===
-                                                                'confirmed' ||
-                                                                item.status ===
-                                                                    'rescheduled') && (
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    onClick={() => {
-                                                                        setRescheduleTarget(
-                                                                            item,
-                                                                        );
-                                                                        setReschedDate(
-                                                                            item.requested_date,
-                                                                        );
-                                                                        setReschedNote(
-                                                                            '',
-                                                                        );
-                                                                    }}
-                                                                >
-                                                                    Reschedule
-                                                                </Button>
-                                                            )}
-                                                            {item.appointment_id && (
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="secondary"
-                                                                    asChild
-                                                                >
-                                                                    <Link
-                                                                        href={appointmentsIndex(
+                                                                    </span>
+                                                                    {item.client_notes && (
+                                                                        <Popover>
+                                                                            <PopoverTrigger
+                                                                                asChild
+                                                                            >
+                                                                                <button
+                                                                                    type="button"
+                                                                                    aria-label={`View note from ${item.client_name}`}
+                                                                                    className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+                                                                                >
+                                                                                    <StickyNote className="size-3.5 text-amber-500" />
+                                                                                </button>
+                                                                            </PopoverTrigger>
+                                                                            <PopoverContent
+                                                                                align="start"
+                                                                                className="w-64 text-xs"
+                                                                            >
+                                                                                <p className="mb-1 font-semibold text-foreground">
+                                                                                    Client
+                                                                                    note
+                                                                                </p>
+                                                                                <p className="whitespace-pre-wrap text-muted-foreground">
+                                                                                    {
+                                                                                        item.client_notes
+                                                                                    }
+                                                                                </p>
+                                                                            </PopoverContent>
+                                                                        </Popover>
+                                                                    )}
+                                                                </div>
+                                                                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                                                                    {
+                                                                        item.client_phone
+                                                                    }
+                                                                </span>
+                                                                {item.client_email && (
+                                                                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                                                                        <Mail className="size-3 shrink-0" />
+                                                                        <span className="max-w-[190px] truncate">
                                                                             {
-                                                                                query: {
-                                                                                    view: 'day',
-                                                                                    date: item.requested_date,
-                                                                                },
-                                                                            },
-                                                                        )}
+                                                                                item.client_email
+                                                                            }
+                                                                        </span>
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </td>
+
+                                                        {/* Service */}
+                                                        <td
+                                                            className={`${cellPaddingClass} align-top`}
+                                                        >
+                                                            <div className="flex min-w-[140px] flex-col gap-0.5">
+                                                                <span className="font-medium text-foreground">
+                                                                    {
+                                                                        item.service_name
+                                                                    }
+                                                                </span>
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    {
+                                                                        item.duration_minutes
+                                                                    }{' '}
+                                                                    min ·{' '}
+                                                                    {formatBookingMoney(
+                                                                        item.service_price_minor,
+                                                                        currency,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                        </td>
+
+                                                        {/* Schedule (conflicts live strictly here) */}
+                                                        <td
+                                                            className={`${cellPaddingClass} align-top whitespace-nowrap`}
+                                                        >
+                                                            <div className="flex flex-col items-start gap-1">
+                                                                <span className="text-xs font-medium text-foreground">
+                                                                    {
+                                                                        item.date_label
+                                                                    }
+                                                                </span>
+                                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                                    {
+                                                                        item.time_label
+                                                                    }
+                                                                </span>
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    {item.day_tag && (
+                                                                        <Badge
+                                                                            variant="secondary"
+                                                                            className="text-[10px]"
+                                                                        >
+                                                                            {
+                                                                                item.day_tag
+                                                                            }
+                                                                        </Badge>
+                                                                    )}
+                                                                    {item.conflict_type ===
+                                                                        'overlap' && (
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger
+                                                                                asChild
+                                                                            >
+                                                                                <Badge
+                                                                                    variant="outline"
+                                                                                    tabIndex={
+                                                                                        0
+                                                                                    }
+                                                                                    className="gap-1 border-amber-500/40 bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300"
+                                                                                >
+                                                                                    <AlertTriangle className="size-3" />
+                                                                                    Overlap
+                                                                                </Badge>
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent className="max-w-64">
+                                                                                {item.conflict_message ??
+                                                                                    'Overlaps another booking.'}
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    )}
+                                                                    {item.conflict_type ===
+                                                                        'buffer' && (
+                                                                        <Tooltip>
+                                                                            <TooltipTrigger
+                                                                                asChild
+                                                                            >
+                                                                                <Badge
+                                                                                    variant="outline"
+                                                                                    tabIndex={
+                                                                                        0
+                                                                                    }
+                                                                                    className="gap-1 border-sky-500/35 bg-sky-500/10 text-[10px] text-sky-700 dark:text-sky-300"
+                                                                                >
+                                                                                    <Info className="size-3" />
+                                                                                    Buffer
+                                                                                    gap
+                                                                                </Badge>
+                                                                            </TooltipTrigger>
+                                                                            <TooltipContent className="max-w-64">
+                                                                                {item.conflict_message ??
+                                                                                    'Inside your configured turnaround buffer.'}
+                                                                            </TooltipContent>
+                                                                        </Tooltip>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </td>
+
+                                                        {/* Status (strictly separate badges — never combined with ·) */}
+                                                        <td
+                                                            className={`${cellPaddingClass} align-top`}
+                                                        >
+                                                            <div className="flex flex-wrap items-center gap-1">
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className={`capitalize ${bookingStatusClass(item.status)}`}
+                                                                >
+                                                                    {
+                                                                        item.status
+                                                                    }
+                                                                </Badge>
+                                                                {isExpired && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-amber-500/35 bg-amber-500/10 text-[10px] font-medium text-amber-700 dark:text-amber-300"
                                                                     >
-                                                                        View
-                                                                        Schedule
-                                                                    </Link>
-                                                                </Button>
-                                                            )}
-                                                        </>
-                                                    )}
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    );
-                                })}
-                            </div>
-                        )}
+                                                                        Needs
+                                                                        rescheduling
+                                                                    </Badge>
+                                                                )}
+                                                                {isPastDue && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-amber-500/40 bg-amber-500/15 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                                                                    >
+                                                                        Past due
+                                                                    </Badge>
+                                                                )}
+                                                                {isApptCompleted && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
+                                                                    >
+                                                                        Completed
+                                                                    </Badge>
+                                                                )}
+                                                                {isApptNoShow && (
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="border-slate-500/30 bg-slate-500/10 text-[10px] text-slate-600 dark:text-slate-300"
+                                                                    >
+                                                                        No-Show
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
+                                                        </td>
+
+                                                        {/* Actions */}
+                                                        <td
+                                                            className={`${cellPaddingClass} text-right align-top whitespace-nowrap`}
+                                                        >
+                                                            <div className="inline-flex items-center justify-end gap-1.5">
+                                                                {item.status ===
+                                                                    'pending' && (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        disabled={
+                                                                            isBusy
+                                                                        }
+                                                                        onClick={() =>
+                                                                            void handleConfirm(
+                                                                                item,
+                                                                            )
+                                                                        }
+                                                                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                                                    >
+                                                                        {isBusy ? (
+                                                                            <Loader2 className="mr-1 size-3.5 animate-spin" />
+                                                                        ) : (
+                                                                            <CheckCircle2 className="mr-1 size-3.5" />
+                                                                        )}
+                                                                        Confirm
+                                                                    </Button>
+                                                                )}
+
+                                                                {(isExpired ||
+                                                                    isPastDue) && (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        disabled={
+                                                                            isBusy
+                                                                        }
+                                                                        onClick={() => {
+                                                                            setRescheduleTarget(
+                                                                                item,
+                                                                            );
+                                                                            setReschedDate(
+                                                                                item.requested_date,
+                                                                            );
+                                                                            setReschedNote(
+                                                                                '',
+                                                                            );
+                                                                        }}
+                                                                    >
+                                                                        <CalendarClock className="mr-1 size-3.5" />
+                                                                        Reschedule
+                                                                    </Button>
+                                                                )}
+
+                                                                <DropdownMenu>
+                                                                    <DropdownMenuTrigger
+                                                                        asChild
+                                                                    >
+                                                                        <Button
+                                                                            size="icon-sm"
+                                                                            variant="ghost"
+                                                                            aria-label={`More actions for ${item.reference_code}`}
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                        >
+                                                                            <MoreHorizontal className="size-4" />
+                                                                        </Button>
+                                                                    </DropdownMenuTrigger>
+                                                                    <DropdownMenuContent
+                                                                        align="end"
+                                                                        className="w-48"
+                                                                    >
+                                                                        {!isExpired &&
+                                                                            !isPastDue &&
+                                                                            (item.status ===
+                                                                                'pending' ||
+                                                                                item.status ===
+                                                                                    'confirmed' ||
+                                                                                item.status ===
+                                                                                    'rescheduled') && (
+                                                                                <DropdownMenuItem
+                                                                                    onSelect={() => {
+                                                                                        setRescheduleTarget(
+                                                                                            item,
+                                                                                        );
+                                                                                        setReschedDate(
+                                                                                            item.requested_date,
+                                                                                        );
+                                                                                        setReschedNote(
+                                                                                            '',
+                                                                                        );
+                                                                                    }}
+                                                                                >
+                                                                                    <CalendarClock className="mr-2 size-4" />
+                                                                                    Reschedule
+                                                                                </DropdownMenuItem>
+                                                                            )}
+
+                                                                        {smsHref && (
+                                                                            <DropdownMenuItem
+                                                                                asChild
+                                                                            >
+                                                                                <a
+                                                                                    href={
+                                                                                        smsHref
+                                                                                    }
+                                                                                >
+                                                                                    <MessageSquare className="mr-2 size-4" />
+                                                                                    {isExpired
+                                                                                        ? 'SMS Follow-Up'
+                                                                                        : 'Send SMS'}
+                                                                                </a>
+                                                                            </DropdownMenuItem>
+                                                                        )}
+
+                                                                        <DropdownMenuItem
+                                                                            onSelect={() =>
+                                                                                void copyLink(
+                                                                                    item
+                                                                                        .replies
+                                                                                        .active_text,
+                                                                                    isExpired
+                                                                                        ? 'Follow-up reply'
+                                                                                        : 'Messenger / Viber reply',
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Check className="mr-2 size-4" />
+                                                                            {isExpired
+                                                                                ? 'Copy Follow-Up Reply'
+                                                                                : 'Copy Reply'}
+                                                                        </DropdownMenuItem>
+
+                                                                        {isPastDue && (
+                                                                            <>
+                                                                                <DropdownMenuSeparator />
+                                                                                <DropdownMenuItem
+                                                                                    onSelect={() =>
+                                                                                        void handleMarkCompleted(
+                                                                                            item,
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <CheckCircle2 className="mr-2 size-4 text-emerald-500" />
+                                                                                    Mark
+                                                                                    Completed
+                                                                                </DropdownMenuItem>
+                                                                                <DropdownMenuItem
+                                                                                    onSelect={() =>
+                                                                                        void handleMarkNoShow(
+                                                                                            item,
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <UserX className="mr-2 size-4" />
+                                                                                    Mark
+                                                                                    No-Show
+                                                                                </DropdownMenuItem>
+                                                                            </>
+                                                                        )}
+
+                                                                        {item.appointment_id && (
+                                                                            <DropdownMenuItem
+                                                                                asChild
+                                                                            >
+                                                                                <Link
+                                                                                    href={appointmentsIndex(
+                                                                                        {
+                                                                                            query: {
+                                                                                                view: 'day',
+                                                                                                date: item.requested_date,
+                                                                                            },
+                                                                                        },
+                                                                                    )}
+                                                                                >
+                                                                                    <CalendarDays className="mr-2 size-4" />
+                                                                                    View
+                                                                                    Appointment
+                                                                                </Link>
+                                                                            </DropdownMenuItem>
+                                                                        )}
+
+                                                                        {(item.status ===
+                                                                            'pending' ||
+                                                                            isExpired) && (
+                                                                            <>
+                                                                                <DropdownMenuSeparator />
+                                                                                <DropdownMenuItem
+                                                                                    className="text-destructive focus:text-destructive"
+                                                                                    onSelect={() => {
+                                                                                        setDeclineTarget(
+                                                                                            item,
+                                                                                        );
+                                                                                        setDeclineNote(
+                                                                                            '',
+                                                                                        );
+                                                                                    }}
+                                                                                >
+                                                                                    <XCircle className="mr-2 size-4" />
+                                                                                    Decline
+                                                                                </DropdownMenuItem>
+                                                                            </>
+                                                                        )}
+                                                                    </DropdownMenuContent>
+                                                                </DropdownMenu>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+
+                            <TablePaginationBar
+                                currentPage={requests.currentPage}
+                                lastPage={requests.lastPage}
+                                total={requests.total}
+                                from={requests.from}
+                                to={requests.to}
+                                perPage={requests.perPage}
+                                onPerPageChange={(nextPerPage) =>
+                                    visitWithFilters({ per_page: nextPerPage })
+                                }
+                                onPageChange={handlePageChange}
+                                prevPageUrl={requests.prevPageUrl}
+                                nextPageUrl={requests.nextPageUrl}
+                                itemLabel="bookings"
+                            />
+                        </Card>
                     </TabsContent>
 
                     <TabsContent value="share" className="mt-0">
