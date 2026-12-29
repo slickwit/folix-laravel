@@ -446,9 +446,17 @@ class AdminOutreachTest extends TestCase
         $this->seed(OutreachDefaultsSeeder::class);
 
         $this->assertSame(3, OutreachSender::query()->count());
-        $this->assertSame(3, OutreachTemplate::query()->count());
+        $this->assertSame(4, OutreachTemplate::query()->count());
         $this->assertTrue(OutreachSender::query()->where('from_email', 'hello@folixdesk.com')->exists());
         $this->assertTrue(OutreachSender::query()->where('from_email', 'support@folixdesk.com')->exists());
+
+        $bisayaTemplate = OutreachTemplate::query()->where('name', 'Quick Local Intro (EN + Bisaya)')->first();
+        $this->assertNotNull($bisayaTemplate);
+        $this->assertSame(OutreachTemplateRenderer::DEFAULT_CTA_LABEL, $bisayaTemplate->cta_label);
+        $this->assertStringContainsString('{{business_name}}', $bisayaTemplate->body_text);
+        $this->assertStringContainsString('{{site_url}}', $bisayaTemplate->body_text);
+        $this->assertStringContainsString('Maayong adlaw!', $bisayaTemplate->body_text);
+        $this->assertStringContainsString("\n\nMaayong adlaw!", $bisayaTemplate->body_text);
 
         $admin = $this->createSuperAdmin();
         $sender = OutreachSender::query()->firstOrFail();
@@ -562,5 +570,218 @@ class AdminOutreachTest extends TestCase
         $mailerService = app(OutreachMailerService::class);
         $this->assertFalse($mailerService->usesLocalResendOverride());
         $this->assertSame('support@folixdesk.com', $mailerService->effectiveFromEmail($aliasSender));
+    }
+
+    public function test_outreach_email_renders_inline_cta_button_and_plain_text_without_trackers(): void
+    {
+        $renderer = app(OutreachTemplateRenderer::class);
+
+        $rendered = $renderer->render(
+            'Quick intro for {{business_name}}',
+            "Hi {{business_name}},\n\nTry it free for 30 days: {{site_url}}\n\nBest,\n{{sender_name}}",
+            [
+                'business_name' => 'Glow Salon',
+                'sender_name' => 'Kenneth Ryan Dy',
+                'site_url' => 'https://folixdesk.com',
+            ],
+            'Try Free for 30 Days',
+        );
+
+        $this->assertSame('Try Free for 30 Days', $rendered['cta_label']);
+        $this->assertSame('https://folixdesk.com', $rendered['cta_url']);
+
+        $mailable = new OutreachEmail(
+            fromEmail: 'kennethryandy@folixdesk.com',
+            fromName: 'Kenneth Ryan Dy',
+            replyToEmail: 'kennethryandy@folixdesk.com',
+            renderedSubject: $rendered['subject'],
+            plainTextBody: $rendered['text'],
+            safeHtmlBody: $rendered['html'],
+            ctaLabel: $rendered['cta_label'],
+            ctaUrl: $rendered['cta_url'],
+        );
+
+        $renderedMessage = $mailable->render();
+        $this->assertStringContainsString('background-color:#059669', $renderedMessage);
+        $this->assertStringContainsString('href="https://folixdesk.com"', $renderedMessage);
+        $this->assertStringContainsString('>Try Free for 30 Days</a>', $renderedMessage);
+        $this->assertStringContainsString('Hi Glow Salon,', $renderedMessage);
+        $this->assertStringNotContainsString('<img', Str::lower($renderedMessage));
+
+        $plainView = view('emails.outreach-text', ['plainTextBody' => $rendered['text']])->render();
+        $this->assertStringContainsString('https://folixdesk.com', $plainView);
+        $this->assertStringNotContainsString('background-color:#059669', $plainView);
+        $this->assertStringNotContainsString('<a ', $plainView);
+
+        // Blank cta_label omits the CTA button cleanly
+        $noButtonRendered = $renderer->render(
+            'Quick intro',
+            'Visit {{site_url}}',
+            ['site_url' => 'https://folixdesk.com'],
+            '   ',
+        );
+        $this->assertNull($noButtonRendered['cta_label']);
+
+        $noButtonMailable = new OutreachEmail(
+            fromEmail: 'kennethryandy@folixdesk.com',
+            fromName: 'Kenneth Ryan Dy',
+            replyToEmail: 'kennethryandy@folixdesk.com',
+            renderedSubject: $noButtonRendered['subject'],
+            plainTextBody: $noButtonRendered['text'],
+            safeHtmlBody: $noButtonRendered['html'],
+            ctaLabel: $noButtonRendered['cta_label'],
+            ctaUrl: $noButtonRendered['cta_url'],
+        );
+        $noButtonHtml = $noButtonMailable->render();
+        $this->assertStringNotContainsString('background-color:#059669', $noButtonHtml);
+        $this->assertStringContainsString('href="https://folixdesk.com"', $noButtonHtml);
+    }
+
+    public function test_outreach_email_escapes_xss_and_validates_site_url_scheme(): void
+    {
+        $renderer = app(OutreachTemplateRenderer::class);
+
+        $rendered = $renderer->render(
+            'Hi {{business_name}}',
+            "Hi {{business_name}},\n\n<img src=x onerror=alert(1)>\n{{site_url}}",
+            [
+                'business_name' => '<script>alert(1)</script> & "Clinic"',
+                'site_url' => 'javascript:alert(1)',
+            ],
+            'Try <b>"Now"</b> <script>x</script>',
+        );
+
+        $this->assertSame('https://folixdesk.com', $rendered['cta_url']);
+        $this->assertStringNotContainsString('javascript:', Str::lower($rendered['text']));
+        $this->assertStringNotContainsString('javascript:', Str::lower($rendered['html']));
+        $this->assertStringNotContainsString('<script>', $rendered['html']);
+        $this->assertStringNotContainsString('<img', Str::lower($rendered['html']));
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $rendered['html']);
+        $this->assertStringContainsString('&quot;Clinic&quot;', $rendered['html']);
+
+        $mailable = new OutreachEmail(
+            fromEmail: 'kennethryandy@folixdesk.com',
+            fromName: 'Kenneth Ryan Dy',
+            replyToEmail: 'kennethryandy@folixdesk.com',
+            renderedSubject: $rendered['subject'],
+            plainTextBody: $rendered['text'],
+            safeHtmlBody: $rendered['html'],
+            ctaLabel: $rendered['cta_label'],
+            ctaUrl: $rendered['cta_url'],
+        );
+
+        $html = $mailable->render();
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString('<img', Str::lower($html));
+        $this->assertStringNotContainsString('javascript:', Str::lower($html));
+        $this->assertStringContainsString('href="https://folixdesk.com"', $html);
+        $this->assertStringContainsString('&lt;b&gt;&quot;Now&quot;&lt;/b&gt; &lt;script&gt;x&lt;/script&gt;', $html);
+
+        // Direct defense-in-depth on OutreachEmail when passed an invalid ctaUrl
+        $unsafeUrlMailable = new OutreachEmail(
+            fromEmail: 'kennethryandy@folixdesk.com',
+            fromName: 'Kenneth Ryan Dy',
+            replyToEmail: 'kennethryandy@folixdesk.com',
+            renderedSubject: 'Test',
+            plainTextBody: 'Hello',
+            safeHtmlBody: '<p>Hello</p>',
+            ctaLabel: 'Click Me',
+            ctaUrl: 'javascript:alert(1)',
+        );
+        $unsafeHtml = $unsafeUrlMailable->render();
+        $this->assertStringNotContainsString('javascript:', Str::lower($unsafeHtml));
+        $this->assertStringNotContainsString('background-color:#059669', $unsafeHtml);
+    }
+
+    public function test_test_send_campaign_persistence_and_job_handle_optional_cta_label(): void
+    {
+        Mail::fake();
+        Bus::fake();
+
+        $admin = $this->createSuperAdmin();
+        $sender = $this->createDefaultSender();
+
+        $this->actingAs($admin)
+            ->postJson('/admin/outreach/test', [
+                'sender_id' => $sender->id,
+                'recipient_email' => 'admin@folixdesk.com',
+                'subject' => 'Intro for {{business_name}}',
+                'body_text' => 'Check {{site_url}}',
+                'cta_label' => 'Start Free Trial',
+            ])
+            ->assertOk();
+
+        Mail::assertSent(OutreachEmail::class, static function (OutreachEmail $mail): bool {
+            return $mail->ctaLabel === 'Start Free Trial'
+                && $mail->ctaUrl === 'https://folixdesk.com';
+        });
+
+        $this->actingAs($admin)
+            ->post('/admin/outreach/campaigns', [
+                'name' => 'CTA Campaign',
+                'sender_id' => $sender->id,
+                'subject' => 'Intro for {{business_name}}',
+                'body_text' => 'Check {{site_url}}',
+                'cta_label' => 'Try Free for 30 Days',
+                'delay_seconds' => 45,
+                'recipients' => [
+                    ['email' => 'cta@clinic.ph', 'business_name' => 'CTA Clinic'],
+                ],
+            ])
+            ->assertRedirect();
+
+        $campaign = OutreachCampaign::query()->where('name', 'CTA Campaign')->firstOrFail();
+        $this->assertSame('Try Free for 30 Days', $campaign->cta_label);
+
+        $recipientWithCta = OutreachRecipient::query()->where('campaign_id', $campaign->id)->firstOrFail();
+
+        // Backwards-compatible legacy campaign with null cta_label
+        $legacyCampaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Legacy Campaign',
+            'subject' => 'Legacy Subject',
+            'body_text' => 'Legacy body {{site_url}}',
+            'cta_label' => null,
+            'delay_seconds' => 45,
+            'status' => OutreachCampaign::STATUS_QUEUED,
+            'total_count' => 1,
+            'created_by' => $admin->id,
+        ]);
+        $legacyRecipient = OutreachRecipient::query()->create([
+            'campaign_id' => $legacyCampaign->id,
+            'email' => 'legacy@clinic.ph',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+
+        Mail::fake();
+        $mailerService = app(OutreachMailerService::class);
+        $renderer = app(OutreachTemplateRenderer::class);
+        $campaignService = app(OutreachCampaignService::class);
+
+        (new SendOutreachEmailJob($recipientWithCta->id))->handle($mailerService, $renderer, $campaignService);
+        (new SendOutreachEmailJob($legacyRecipient->id))->handle($mailerService, $renderer, $campaignService);
+
+        Mail::assertSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('cta@clinic.ph') && $mail->ctaLabel === 'Try Free for 30 Days');
+        Mail::assertSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('legacy@clinic.ph') && $mail->ctaLabel === null);
+
+        // Template CRUD persists cta_label
+        $tplResp = $this->actingAs($admin)->postJson('/admin/outreach/templates', [
+            'name' => 'Custom CTA Template',
+            'category' => OutreachTemplate::CATEGORY_CUSTOM,
+            'subject' => 'Hello',
+            'body_text' => 'Body {{site_url}}',
+            'cta_label' => 'Book a Demo',
+        ])->assertCreated()
+            ->assertJsonPath('template.cta_label', 'Book a Demo');
+
+        $tplId = (string) $tplResp->json('template.id');
+        $this->actingAs($admin)->patchJson("/admin/outreach/templates/{$tplId}", [
+            'name' => 'Custom CTA Template',
+            'category' => OutreachTemplate::CATEGORY_CUSTOM,
+            'subject' => 'Hello',
+            'body_text' => 'Body {{site_url}}',
+            'cta_label' => '',
+        ])->assertOk()
+            ->assertJsonPath('template.cta_label', null);
     }
 }
