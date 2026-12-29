@@ -187,22 +187,25 @@ export function BookingShareKit({
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 {templates.map((tpl) => (
-                    <Card key={tpl.key} className="border-border/80">
+                    <Card
+                        key={tpl.key}
+                        className="flex flex-col border-border/80"
+                    >
                         <CardHeader className="pb-3">
                             <CardTitle className="flex items-center gap-2 text-sm">
                                 <MessageSquare className="size-4 text-emerald-500" />
                                 {tpl.title}
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="min-h-28 rounded-lg border border-border/70 bg-muted/25 p-3 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
+                        <CardContent className="flex flex-1 flex-col gap-3">
+                            <div className="min-h-28 flex-1 rounded-lg border border-border/70 bg-muted/25 p-3 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
                                 {tpl.text}
                             </div>
                             <Button
                                 type="button"
                                 variant="secondary"
                                 size="sm"
-                                className="w-full"
+                                className="mt-auto w-full"
                                 onClick={() =>
                                     void copyText(tpl.key, tpl.text, tpl.title)
                                 }
@@ -219,7 +222,7 @@ export function BookingShareKit({
                 ))}
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <Card className="border-border/80">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-sm">
@@ -256,30 +259,87 @@ export function BookingShareKit({
                     </CardContent>
                 </Card>
 
-                <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
+                <Card className="border-border/80">
                     <CardHeader className="pb-2">
-                        <CardTitle className="flex items-center gap-2 text-sm">
-                            <QrCode className="size-4 text-emerald-500" />
-                            Printable &ldquo;Book Online&rdquo; QR Card
+                        <CardTitle className="text-sm">
+                            Instagram Bio &amp; Story Tip
                         </CardTitle>
-                        <CardDescription className="text-xs">
-                            Print an A6/A5/A4 desk standee so walk-in clients
-                            can scan and book their next visit.
-                        </CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <Button
-                            asChild
-                            className="bg-emerald-600 text-white hover:bg-emerald-700"
-                        >
-                            <Link href="/workspace/qr-studio?preset=booking">
-                                <QrCode className="mr-1.5 size-4" />
-                                Create &ldquo;Book Online&rdquo; QR Card
-                            </Link>
-                        </Button>
+                    <CardContent className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+                        <p>
+                            1. Tap{' '}
+                            <strong className="text-foreground">
+                                Edit Profile → Links
+                            </strong>{' '}
+                            on Instagram and paste your{' '}
+                            <strong className="text-foreground">
+                                Instagram Link
+                            </strong>
+                            .
+                        </p>
+                        <p>
+                            2. Add a{' '}
+                            <strong className="text-foreground">
+                                Link Sticker
+                            </strong>{' '}
+                            in Stories labeled{' '}
+                            <strong className="text-foreground">
+                                &ldquo;Book Slot&rdquo;
+                            </strong>{' '}
+                            so followers can book in 3 taps.
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-border/80">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-sm">
+                            Google Maps &ldquo;Booking Link&rdquo; Tip
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+                        <p>
+                            1. Open your{' '}
+                            <strong className="text-foreground">
+                                Google Business Profile
+                            </strong>{' '}
+                            and click{' '}
+                            <strong className="text-foreground">
+                                Edit profile → Bookings
+                            </strong>
+                            .
+                        </p>
+                        <p>
+                            2. Paste your booking link so local searchers on
+                            Google Maps can book directly without calling.
+                        </p>
                     </CardContent>
                 </Card>
             </div>
+
+            <Card className="border-emerald-500/25 bg-emerald-500/[0.04]">
+                <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-sm">
+                        <QrCode className="size-4 text-emerald-500" />
+                        Printable &ldquo;Book Online&rdquo; QR Card
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                        Print an A6/A5/A4 desk standee so walk-in clients can
+                        scan and book their next visit.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Button
+                        asChild
+                        className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    >
+                        <Link href="/workspace/qr-studio?preset=booking">
+                            <QrCode className="mr-1.5 size-4" />
+                            Create &ldquo;Book Online&rdquo; QR Card
+                        </Link>
+                    </Button>
+                </CardContent>
+            </Card>
         </div>
     );
 }
