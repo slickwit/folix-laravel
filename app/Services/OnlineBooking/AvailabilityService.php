@@ -87,8 +87,8 @@ final class AvailabilityService
 
         $occupied = $this->loadOccupiedIntervals(
             $organization->id,
-            $dayLocal->utc(),
-            $dayLocal->endOfDay()->utc(),
+            $dayLocal->subMinutes($buffer)->utc(),
+            $dayLocal->endOfDay()->addMinutes($buffer)->utc(),
             $ignoreBookingRequestId,
             $ignoreAppointmentId,
         );
@@ -106,12 +106,12 @@ final class AvailabilityService
                 && $slotEnd->gt($breakStart);
 
             if (! $overlapsBreak && $slotStart->gte($earliestAllowed)) {
-                $slotStartUtc = $slotStart->utc();
+                $effectiveStartUtc = $slotStart->subMinutes($buffer)->utc();
                 $effectiveEndUtc = $effectiveEnd->utc();
 
                 $overlapCount = 0;
                 foreach ($occupied as [$occStartUtc, $occEndUtc]) {
-                    if ($occStartUtc->lt($effectiveEndUtc) && $occEndUtc->gt($slotStartUtc)) {
+                    if ($occStartUtc->lt($effectiveEndUtc) && $occEndUtc->gt($effectiveStartUtc)) {
                         $overlapCount++;
                     }
                 }

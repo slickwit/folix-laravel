@@ -90,11 +90,12 @@ class OnlineBookingController extends Controller
                 ? 'Today'
                 : ($startLocal->isSameDay($tomorrowLocal) ? 'Tomorrow' : null);
 
+            $bufferMinutes = max(0, $setting->buffer_minutes);
             $hasConflict = $booking->status === OnlineBookingRequest::STATUS_PENDING
                 && $availability->hasOverlapConflict(
                     $organization->id,
-                    $booking->requested_start_at->utc(),
-                    $booking->requested_end_at->utc()->addMinutes(max(0, $setting->buffer_minutes)),
+                    $booking->requested_start_at->utc()->subMinutes($bufferMinutes),
+                    $booking->requested_end_at->utc()->addMinutes($bufferMinutes),
                     $setting->effectiveMaxConcurrentBookings(),
                     ignoreBookingRequestId: $booking->id,
                     ignoreAppointmentId: $booking->appointment_id,
@@ -226,6 +227,9 @@ class OnlineBookingController extends Controller
             ignoreBookingRequestId: $ignoreRequest?->id,
             ignoreAppointmentId: $ignoreRequest?->appointment_id,
             bypassEnabledCheck: true,
+            durationMinutesOverride: ($ignoreRequest !== null && $ignoreRequest->duration_minutes > 0)
+                ? $ignoreRequest->duration_minutes
+                : null,
         );
 
         return response()->json(['slots' => $slots]);

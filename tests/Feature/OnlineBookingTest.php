@@ -680,4 +680,119 @@ class OnlineBookingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', OnlineBookingRequest::STATUS_CONFIRMED);
     }
+
+    public function test_symmetric_buffer_minutes_and_reschedule_slots_duration_override(): void
+    {
+        Mail::fake();
+        Notification::fake();
+
+        [$org, $owner] = $this->createOrgWithOwner();
+        $service = $this->createService($org, ['default_duration_minutes' => 30]);
+        $setting = $this->createEnabledSetting($org, 'buffer-clinic', [
+            'allow_overlapping_bookings' => false,
+            'max_concurrent_bookings' => 1,
+            'slot_interval_minutes' => 30,
+            'default_duration_minutes' => 30,
+            'buffer_minutes' => 15,
+            'min_lead_time_minutes' => 0,
+        ]);
+
+        $day = $this->nextOpenWeekday();
+
+        // Existing appointment 09:00–10:00 with 15-min symmetric buffer blocks 10:00–10:30, leaves 10:30 open
+        app(OrganizationContext::class)->run($org->id, static function () use ($service, $day): void {
+            Appointment::query()->create([
+                'service_catalog_item_id' => $service->id,
+                'client_name' => 'Morning Client',
+                'client_phone' => '+63 917 400 0001',
+                'title' => 'Consultation',
+                'scheduled_start_at' => $day->setTime(9, 0)->utc(),
+                'scheduled_end_at' => $day->setTime(10, 0)->utc(),
+                'booking_type' => Appointment::BOOKING_SCHEDULED,
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $availability = app(AvailabilityService::class);
+        $slots = $availability->getSlotsForDate($org, $setting, $service, $day);
+        $this->assertFalse(collect($slots)->firstWhere('start', '10:00')['available']);
+        $this->assertTrue(collect($slots)->firstWhere('start', '10:30')['available']);
+
+        // Public POST /book/{slug} rejects 10:00 (violates 15-min after-buffer of 09:00–10:00)
+        $this->postJson('/book/buffer-clinic', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '10:00',
+            'client_name' => 'Too Close',
+            'client_phone' => '09174000002',
+        ])->assertStatus(422);
+
+        // Pending request sitting right inside the 15-min buffer cannot be confirmed
+        $bufferConflict = OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-BUF1',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Buffer Pending',
+            'client_phone' => '+63 917 400 0003',
+            'requested_start_at' => $day->setTime(10, 0)->utc(),
+            'requested_end_at' => $day->setTime(10, 30)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$bufferConflict->id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['booking']);
+
+        // Rescheduling onto 10:00 is blocked; 10:30 succeeds
+        $this->actingAs($owner)
+            ->postJson("/workspace/online-booking/requests/{$bufferConflict->id}/reschedule", [
+                'date' => $day->format('Y-m-d'),
+                'time' => '10:00',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['slot']);
+
+        // Reschedule slot picker respects the booking's stored duration_minutes (60m) even though service is 30m
+        $longBooking = OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-LNG1',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 60,
+            'client_name' => 'Long Booking',
+            'client_phone' => '+63 917 400 0004',
+            'requested_start_at' => $day->setTime(15, 0)->utc(),
+            'requested_end_at' => $day->setTime(16, 0)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        app(OrganizationContext::class)->run($org->id, static function () use ($service, $day): void {
+            Appointment::query()->create([
+                'service_catalog_item_id' => $service->id,
+                'client_name' => 'Early Afternoon Client',
+                'client_phone' => '+63 917 400 0005',
+                'title' => 'Consultation',
+                'scheduled_start_at' => $day->setTime(14, 0)->utc(),
+                'scheduled_end_at' => $day->setTime(14, 30)->utc(),
+                'booking_type' => Appointment::BOOKING_SCHEDULED,
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $pickerSlots = $this->actingAs($owner)
+            ->getJson("/workspace/online-booking/slots?date={$day->format('Y-m-d')}&service_id={$service->id}&ignore_request_id={$longBooking->id}")
+            ->assertOk()
+            ->json('slots');
+
+        // 13:00–14:00 (60m) touches 14:00–14:30 with 15m buffer -> blocked; 13:00–13:30 (30m) would have been open
+        $this->assertFalse(collect($pickerSlots)->firstWhere('start', '13:00')['available']);
+        // 10:30–11:30 is blocked by the pending 10:00–10:30 bufferConflict (15m buffer); 11:00–12:00 is open
+        $this->assertFalse(collect($pickerSlots)->firstWhere('start', '10:30')['available']);
+        $this->assertTrue(collect($pickerSlots)->firstWhere('start', '11:00')['available']);
+    }
 }

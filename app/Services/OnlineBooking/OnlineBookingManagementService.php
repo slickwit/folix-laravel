@@ -57,11 +57,12 @@ final class OnlineBookingManagementService
 
             $maxConcurrent = $setting !== null ? $setting->effectiveMaxConcurrentBookings() : 1;
             $bufferMinutes = $setting !== null ? max(0, $setting->buffer_minutes) : 0;
+            $effectiveStartUtc = $locked->requested_start_at->utc()->subMinutes($bufferMinutes);
             $effectiveEndUtc = $locked->requested_end_at->utc()->addMinutes($bufferMinutes);
 
             $hasConflict = $this->availability->hasOverlapConflict(
                 $organization->id,
-                $locked->requested_start_at->utc(),
+                $effectiveStartUtc,
                 $effectiveEndUtc,
                 $maxConcurrent,
                 ignoreBookingRequestId: $locked->id,
