@@ -175,7 +175,7 @@ final class AvailabilityService
     ): array {
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $todayLocal = CarbonImmutable::now($timezone)->startOfDay();
-        $totalDays = max(1, min(60, $days ?? $setting->max_advance_days));
+        $totalDays = max(1, min(180, $days ?? $setting->max_advance_days));
         $blockedLookup = array_fill_keys($setting->resolvedBlockedDates(), true);
         $weeklyHours = $setting->resolvedWeeklyHours();
 

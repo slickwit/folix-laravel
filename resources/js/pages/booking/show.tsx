@@ -23,10 +23,12 @@ import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
     type CSSProperties,
     type FormEvent,
 } from 'react';
+import { PublicMonthCalendar } from '@/components/online-booking/public-month-calendar';
 import { formatPhPhoneDisplay, formatPhPhoneInput } from '@/lib/format-phone';
 
 type PublicOrganization = {
@@ -51,6 +53,8 @@ type PublicSetting = {
     confirmationNote?: string | null;
     maxAdvanceDays?: number;
     minLeadTimeMinutes?: number;
+    todayDate?: string;
+    maxAdvanceDate?: string;
 };
 
 type PublicService = {
@@ -213,12 +217,22 @@ export default function PublicBookingShow({
     );
 
     const [dates, setDates] = useState<DateAvailability[]>(initialDates);
+    const todayDate =
+        setting?.todayDate ??
+        initialDates[0]?.date ??
+        new Intl.DateTimeFormat('en-CA', {
+            timeZone: organization?.timezone || 'Asia/Manila',
+        }).format(new Date());
+    const maxAdvanceDate =
+        setting?.maxAdvanceDate ??
+        initialDates[initialDates.length - 1]?.date ??
+        todayDate;
     const firstOpenDate =
         initialDates.find((item) => item.status === 'open')?.date ??
         initialDates[0]?.date ??
-        '';
+        todayDate;
     const [selectedDate, setSelectedDate] = useState<string>(firstOpenDate);
-    const [showMonthGrid, setShowMonthGrid] = useState(false);
+    const slotsPanelRef = useRef<HTMLDivElement | null>(null);
 
     const [slots, setSlots] = useState<TimeSlot[]>([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
@@ -567,7 +581,13 @@ export default function PublicBookingShow({
         >
             <Head title={`${organization.name} — Book Online`} />
 
-            <main className="mx-auto w-full max-w-xl space-y-4">
+            <main
+                className={`mx-auto w-full space-y-4 transition-[max-width] duration-200 ${
+                    !confirmed && step === 2
+                        ? 'max-w-xl md:max-w-3xl lg:max-w-4xl'
+                        : 'max-w-xl'
+                }`}
+            >
                 <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
                     <div
                         className="h-1.5 w-full"
@@ -1260,8 +1280,8 @@ export default function PublicBookingShow({
                         )}
 
                         {step === 2 && selectedService && (
-                            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-                                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
+                            <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
                                     <div className="min-w-0">
                                         <p className="truncate font-semibold text-slate-900">
                                             {selectedService.name}
@@ -1280,24 +1300,17 @@ export default function PublicBookingShow({
                                         className="shrink-0 font-semibold hover:underline"
                                         style={{ color: accent }}
                                     >
-                                        Change
+                                        Change service
                                     </button>
                                 </div>
 
-                                <div className="flex items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h2 className="text-base font-semibold text-slate-900">
                                         2. Pick date &amp; time
                                     </h2>
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowMonthGrid((prev) => !prev)
-                                        }
-                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                                    >
-                                        <Calendar className="size-3.5" />
-                                        {showMonthGrid ? 'Strip' : 'All Dates'}
-                                    </button>
+                                    <span className="text-xs text-slate-400">
+                                        Times shown in {organization.timezone}
+                                    </span>
                                 </div>
 
                                 {formError && (
@@ -1306,129 +1319,142 @@ export default function PublicBookingShow({
                                     </div>
                                 )}
 
-                                <div
-                                    className={
-                                        showMonthGrid
-                                            ? 'grid grid-cols-4 gap-2 sm:grid-cols-6'
-                                            : 'flex gap-2 overflow-x-auto pb-1'
-                                    }
-                                >
-                                    {dates.map((item) => {
-                                        const parts = parseDateParts(item.date);
-                                        const isSelected =
-                                            selectedDate === item.date;
-                                        const isDisabled =
-                                            item.status === 'closed';
-
-                                        return (
-                                            <button
-                                                key={item.date}
-                                                type="button"
-                                                disabled={isDisabled}
-                                                onClick={() => {
-                                                    setFormError(null);
-                                                    setSelectedDate(item.date);
-                                                }}
-                                                className={`flex min-h-[68px] shrink-0 flex-col items-center justify-center rounded-xl border px-3 py-2 text-center transition-all ${
-                                                    showMonthGrid
-                                                        ? 'w-full'
-                                                        : 'min-w-[64px]'
-                                                } ${
-                                                    isSelected
-                                                        ? 'border-transparent text-white shadow-sm'
-                                                        : isDisabled
-                                                          ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'
-                                                          : item.status ===
-                                                              'full'
-                                                            ? 'border-slate-200 bg-slate-50 text-slate-400'
-                                                            : 'border-slate-200 bg-white text-slate-800 hover:border-slate-300'
-                                                }`}
-                                                style={
-                                                    isSelected
-                                                        ? {
-                                                              backgroundColor:
-                                                                  accent,
-                                                          }
-                                                        : undefined
+                                <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.12fr_1fr] md:divide-x md:divide-slate-100">
+                                    <div className="min-w-0">
+                                        <PublicMonthCalendar
+                                            dates={dates}
+                                            selectedDate={selectedDate}
+                                            todayDate={todayDate}
+                                            maxAdvanceDate={maxAdvanceDate}
+                                            accentColor={accent}
+                                            onSelectDate={(nextDate) => {
+                                                setFormError(null);
+                                                setSelectedDate(nextDate);
+                                                if (
+                                                    typeof window !==
+                                                        'undefined' &&
+                                                    window.innerWidth < 768
+                                                ) {
+                                                    window.requestAnimationFrame(
+                                                        () => {
+                                                            slotsPanelRef.current?.scrollIntoView(
+                                                                {
+                                                                    behavior:
+                                                                        'smooth',
+                                                                    block: 'nearest',
+                                                                },
+                                                            );
+                                                        },
+                                                    );
                                                 }
-                                            >
-                                                <span className="text-[10px] font-medium uppercase opacity-80">
-                                                    {parts.dayName}
-                                                </span>
-                                                <span className="text-lg leading-tight font-bold tabular-nums">
-                                                    {parts.dayNumber}
-                                                </span>
-                                                <span className="text-[10px] opacity-80">
-                                                    {parts.monthShort}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
+                                            }}
+                                        />
+                                    </div>
 
-                                <div className="space-y-4 border-t border-slate-100 pt-4">
-                                    {loadingSlots ? (
-                                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                            {Array.from({ length: 8 }).map(
-                                                (_, i) => (
-                                                    <div
-                                                        key={i}
-                                                        className="h-11 animate-pulse rounded-xl bg-slate-100"
-                                                    />
-                                                ),
-                                            )}
-                                        </div>
-                                    ) : groupedSlots.length === 0 ? (
-                                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center">
-                                            <p className="text-sm font-medium text-slate-700">
-                                                No open slots on this date.
+                                    <div
+                                        ref={slotsPanelRef}
+                                        className="min-w-0 space-y-3.5 border-t border-slate-100 pt-4 md:border-t-0 md:pt-0 md:pl-6"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-sm font-semibold text-slate-900">
+                                                {selectedDate
+                                                    ? parseDateParts(
+                                                          selectedDate,
+                                                      ).fullLabel
+                                                    : 'Select a date'}
                                             </p>
-                                            {nextAvailable && (
-                                                <button
-                                                    type="button"
-                                                    onClick={
-                                                        handleJumpToNextAvailable
-                                                    }
-                                                    className="mt-3 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
-                                                    style={{
-                                                        backgroundColor: accent,
-                                                    }}
-                                                >
-                                                    <Sparkles className="size-3.5" />
-                                                    Next available:{' '}
-                                                    {nextAvailable.date_label},{' '}
-                                                    {nextAvailable.label}
-                                                </button>
-                                            )}
+                                            {!loadingSlots &&
+                                                groupedSlots.length > 0 && (
+                                                    <span className="text-xs text-slate-400 tabular-nums">
+                                                        {groupedSlots.reduce(
+                                                            (sum, g) =>
+                                                                sum +
+                                                                g.items.length,
+                                                            0,
+                                                        )}{' '}
+                                                        open
+                                                    </span>
+                                                )}
                                         </div>
-                                    ) : (
-                                        groupedSlots.map((group) => (
-                                            <div
-                                                key={group.key}
-                                                className="space-y-2"
-                                            >
-                                                <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                                                    {group.label}
-                                                </p>
-                                                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                                    {group.items.map((slot) => (
-                                                        <button
-                                                            key={slot.start}
-                                                            type="button"
-                                                            onClick={() =>
-                                                                handlePickSlot(
-                                                                    slot,
-                                                                )
-                                                            }
-                                                            className="flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 tabular-nums transition-all hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98]"
-                                                        >
-                                                            {slot.label}
-                                                        </button>
-                                                    ))}
-                                                </div>
+
+                                        {loadingSlots ? (
+                                            <div className="grid grid-cols-3 gap-2">
+                                                {Array.from({ length: 9 }).map(
+                                                    (_, i) => (
+                                                        <div
+                                                            key={i}
+                                                            className="h-11 animate-pulse rounded-xl bg-slate-100"
+                                                        />
+                                                    ),
+                                                )}
                                             </div>
-                                        ))
-                                    )}
+                                        ) : groupedSlots.length === 0 ? (
+                                            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-5 text-center">
+                                                <p className="text-sm font-medium text-slate-700">
+                                                    No open slots on this date.
+                                                </p>
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    Try another highlighted day
+                                                    on the calendar.
+                                                </p>
+                                                {nextAvailable && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            handleJumpToNextAvailable
+                                                        }
+                                                        className="mt-3.5 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                                                        style={{
+                                                            backgroundColor:
+                                                                accent,
+                                                        }}
+                                                    >
+                                                        <Sparkles className="size-3.5" />
+                                                        Next available:{' '}
+                                                        {
+                                                            nextAvailable.date_label
+                                                        }
+                                                        , {nextAvailable.label}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div className="max-h-[340px] space-y-4 overflow-y-auto pr-0.5">
+                                                {groupedSlots.map((group) => (
+                                                    <div
+                                                        key={group.key}
+                                                        className="space-y-2"
+                                                    >
+                                                        <p className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                                                            {group.label}
+                                                        </p>
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {group.items.map(
+                                                                (slot) => (
+                                                                    <button
+                                                                        key={
+                                                                            slot.start
+                                                                        }
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            handlePickSlot(
+                                                                                slot,
+                                                                            )
+                                                                        }
+                                                                        className="flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-800 tabular-nums transition-all hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98]"
+                                                                    >
+                                                                        {
+                                                                            slot.label
+                                                                        }
+                                                                    </button>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                             </section>
                         )}

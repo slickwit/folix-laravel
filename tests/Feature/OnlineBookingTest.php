@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class OnlineBookingTest extends TestCase
@@ -421,5 +422,43 @@ class OnlineBookingTest extends TestCase
 
         $response = $this->get('/book/paused-clinic');
         $this->assertStringNotContainsString('Private Patient', $response->getContent() ?: '');
+    }
+
+    public function test_available_dates_spans_multiple_month_boundaries_up_to_max_advance_days(): void
+    {
+        [$org] = $this->createOrgWithOwner();
+        $setting = $this->createEnabledSetting($org, 'multi-month-clinic', [
+            'max_advance_days' => 65,
+        ]);
+        $service = $this->createService($org);
+
+        $availability = app(AvailabilityService::class);
+        $dates = $availability->getAvailableDates($org, $setting, $service);
+
+        // Inclusive of today (offset 0) through +65 days => 66 entries spanning 3 calendar months
+        $this->assertCount(66, $dates);
+
+        $timezone = $org->timezone ?: 'Asia/Manila';
+        $expectedToday = CarbonImmutable::now($timezone)->startOfDay();
+        $expectedMax = $expectedToday->addDays(65);
+
+        $this->assertSame($expectedToday->format('Y-m-d'), $dates[0]['date']);
+        $this->assertSame($expectedMax->format('Y-m-d'), $dates[65]['date']);
+
+        $distinctMonths = array_unique(array_map(
+            static fn (array $row): string => substr($row['date'], 0, 7),
+            $dates,
+        ));
+        $this->assertGreaterThanOrEqual(3, count($distinctMonths));
+
+        // Verify public storefront prop carries full initialDates + exact org-timezone bounds
+        $this->get('/book/multi-month-clinic')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('booking/show')
+                ->where('setting.todayDate', $expectedToday->format('Y-m-d'))
+                ->where('setting.maxAdvanceDate', $expectedMax->format('Y-m-d'))
+                ->has('initialDates', 66)
+            );
     }
 }

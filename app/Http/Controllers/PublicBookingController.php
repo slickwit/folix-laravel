@@ -136,11 +136,15 @@ class PublicBookingController extends Controller
             ? $rawSource
             : null;
 
+        $maxAdvanceDays = max(1, (int) $setting->max_advance_days);
+        $todayDateStr = $nowLocal->format('Y-m-d');
+        $maxAdvanceDateStr = $nowLocal->startOfDay()->addDays($maxAdvanceDays)->format('Y-m-d');
+
         $initialDates = $availability->getAvailableDates(
             $organization,
             $setting,
             null,
-            min(30, max(7, $setting->max_advance_days)),
+            $maxAdvanceDays,
         );
 
         return Inertia::render('booking/show', [
@@ -155,8 +159,10 @@ class PublicBookingController extends Controller
                 'showPrices' => (bool) $setting->show_prices,
                 'requireEmail' => (bool) $setting->require_email,
                 'confirmationNote' => $setting->confirmation_note,
-                'maxAdvanceDays' => (int) $setting->max_advance_days,
+                'maxAdvanceDays' => $maxAdvanceDays,
                 'minLeadTimeMinutes' => (int) $setting->min_lead_time_minutes,
+                'todayDate' => $todayDateStr,
+                'maxAdvanceDate' => $maxAdvanceDateStr,
             ],
             'services' => $services,
             'initialDates' => $initialDates,
@@ -237,7 +243,7 @@ class PublicBookingController extends Controller
                 $organization,
                 $setting,
                 $service,
-                min(45, max(7, $setting->max_advance_days)),
+                max(1, (int) $setting->max_advance_days),
             );
         }
 
