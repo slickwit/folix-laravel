@@ -1320,4 +1320,91 @@ class OnlineBookingTest extends TestCase
                 ->where('filters.dir', 'desc')
             );
     }
+
+    public function test_setup_checklist_tracks_real_state_and_enforces_organization_isolation(): void
+    {
+        [$orgA, $ownerA] = $this->createOrgWithOwner('Checklist Org A', 'checklist-org-a');
+        [$orgB] = $this->createOrgWithOwner('Checklist Org B', 'checklist-org-b');
+
+        $closedHours = [];
+        foreach (OnlineBookingSetting::defaultWeeklyHours() as $day => $rule) {
+            $closedHours[$day] = [...$rule, 'enabled' => false];
+        }
+
+        // Org A starts paused, 0 open days, 0 bookable services, no requests
+        $settingA = $this->createEnabledSetting($orgA, 'checklist-org-a', [
+            'is_enabled' => false,
+            'weekly_hours' => $closedHours,
+            'notification_email' => null,
+        ]);
+
+        // Org B has active bookable services and booking requests -> must NEVER leak into Org A
+        $serviceB = $this->createService($orgB, ['is_active' => true, 'is_bookable_online' => true]);
+        $this->createEnabledSetting($orgB, 'checklist-org-b');
+        OnlineBookingRequest::query()->create([
+            'organization_id' => $orgB->id,
+            'reference_code' => 'FLX-2612-ISO1',
+            'service_id' => $serviceB->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Org B Client',
+            'client_phone' => '+63 917 999 1111',
+            'requested_start_at' => $this->nextOpenWeekday()->setTime(10, 0)->utc(),
+            'requested_end_at' => $this->nextOpenWeekday()->setTime(10, 30)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('organizationId', $orgA->id)
+                ->where('setupChecklist.totalRequiredCount', 5)
+                ->where('setupChecklist.completedCount', 2) // booking_link (org/owner email fallback) + mode_reviewed
+                ->where('setupChecklist.isReady', false)
+                ->where('setupChecklist.bookableServicesCount', 0)
+                ->where('setupChecklist.openDaysCount', 0)
+                ->where('setupChecklist.hasReceivedBookings', false)
+                ->where('setupChecklist.steps', function ($steps): bool {
+                    $byKey = collect($steps)->keyBy('key');
+
+                    return $byKey['booking_link']['completed'] === true
+                        && $byKey['mode_reviewed']['completed'] === true
+                        && $byKey['hours_configured']['completed'] === false
+                        && $byKey['services_ready']['completed'] === false
+                        && $byKey['go_live']['completed'] === false
+                        && $byKey['share_ready']['completed'] === false
+                        && $byKey['share_ready']['required'] === false;
+                })
+            );
+
+        // Enable 2 active bookable services + 1 inactive bookable service (must NOT count!)
+        $this->createService($orgA, ['name' => 'Active One', 'is_active' => true, 'is_bookable_online' => true]);
+        $this->createService($orgA, ['name' => 'Active Two', 'is_active' => true, 'is_bookable_online' => true]);
+        $this->createService($orgA, ['name' => 'Inactive Ignored', 'is_active' => false, 'is_bookable_online' => true]);
+
+        $settingA->forceFill([
+            'is_enabled' => true,
+            'weekly_hours' => OnlineBookingSetting::defaultWeeklyHours(),
+        ])->save();
+
+        $this->actingAs($ownerA)
+            ->get('/workspace/online-booking')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('setupChecklist.completedCount', 5)
+                ->where('setupChecklist.totalRequiredCount', 5)
+                ->where('setupChecklist.isReady', true)
+                ->where('setupChecklist.bookableServicesCount', 2)
+                ->where('setupChecklist.hasReceivedBookings', false)
+                ->where('setupChecklist.steps', function ($steps): bool {
+                    $byKey = collect($steps)->keyBy('key');
+
+                    return $byKey['services_ready']['detail'] === '2 services bookable'
+                        && $byKey['go_live']['completed'] === true
+                        && $byKey['share_ready']['completed'] === false;
+                })
+            );
+    }
 }

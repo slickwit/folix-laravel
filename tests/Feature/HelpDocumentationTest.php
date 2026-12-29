@@ -192,6 +192,15 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringContainsString('Mark Completed', $encoded);
         $this->assertStringContainsString('never auto-marks missed appointments as No-Show', $encoded);
         $this->assertStringContainsString('waiting queue is never polluted', $encoded);
+        $this->assertArrayHasKey('online_booking_workflow', $dentalDocs);
+        $this->assertCount(3, $dentalDocs['online_booking_workflow']);
+        $this->assertStringContainsString('One-Time Settings Setup (Steps 1–6)', $encoded);
+        $this->assertStringContainsString('Daily Booking Handling', $encoded);
+        $this->assertStringContainsString('Expired & Past-Due Recovery', $encoded);
+        $this->assertStringContainsString('Overlap', $encoded);
+        $this->assertStringContainsString('Buffer gap', $encoded);
+        $this->assertStringContainsString('Needs rescheduling', $encoded);
+        $this->assertStringContainsString('Go-Live Checklist', $encoded);
     }
 
     public function test_documentation_and_pdfs_include_retail_inventory_and_counter_checkout_when_active(): void
