@@ -232,6 +232,10 @@ class ScheduledAlertsTest extends TestCase
         $stored = $ownerHmo->fresh()?->notifications()->first();
         $this->assertNotNull($stored);
         $this->assertStringContainsString('1 pending third-party claim', (string) ($stored->data['body'] ?? ''));
+        $receivablesUrl = (string) ($stored->data['action_url'] ?? '');
+        $this->assertStringContainsString('status=pending', $receivablesUrl);
+        $this->assertStringContainsString('aging=over_14', $receivablesUrl);
+        $this->actingAs($ownerHmo)->get($receivablesUrl)->assertOk();
 
         $second = $dispatcher->dispatchAgedReceivables($orgHmo->id);
         $this->assertSame(0, $second['sent']);
@@ -280,6 +284,12 @@ class ScheduledAlertsTest extends TestCase
         $this->assertSame(0, $staff->fresh()?->notifications()->count());
         $this->assertSame(0, $emptyOwner->fresh()?->notifications()->count());
 
+        $digestStored = $owner->fresh()?->notifications()->first();
+        $this->assertNotNull($digestStored);
+        $digestUrl = (string) ($digestStored->data['action_url'] ?? '');
+        $this->assertStringContainsString('tab=overdue', $digestUrl);
+        $this->actingAs($owner)->get($digestUrl)->assertOk();
+
         $second = $dispatcher->dispatchFollowUpDigests($org->id);
         $this->assertSame(0, $second['sent']);
 
@@ -322,7 +332,12 @@ class ScheduledAlertsTest extends TestCase
             'answers' => ['full_name' => 'Juan Dela Cruz'],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        Notification::assertSentTo($ownerA, NewIntakeSubmissionNotification::class);
+        Notification::assertSentTo($ownerA, NewIntakeSubmissionNotification::class, function (NewIntakeSubmissionNotification $n): bool {
+            return str_contains($n->actionUrl(), 'inspect=');
+        });
+        $namedIntakeUrl = (new NewIntakeSubmissionNotification($orgA->id, '01TESTSUB', 'Juan Dela Cruz', 'New Client Intake'))->actionUrl();
+        $this->assertStringContainsString('inspect=01TESTSUB', $namedIntakeUrl);
+        $this->assertStringContainsString('Juan', $namedIntakeUrl);
         Notification::assertSentTo($staffA, NewIntakeSubmissionNotification::class);
         Notification::assertNotSentTo($ownerB, NewIntakeSubmissionNotification::class);
 
@@ -341,7 +356,9 @@ class ScheduledAlertsTest extends TestCase
             'password_confirmation' => 'StrongPass123!',
         ])->assertRedirect('/dashboard');
 
-        Notification::assertSentTo($ownerA, TeamInviteAcceptedNotification::class);
+        Notification::assertSentTo($ownerA, TeamInviteAcceptedNotification::class, function (TeamInviteAcceptedNotification $n): bool {
+            return str_contains($n->actionUrl(), 'highlight=');
+        });
         Notification::assertNotSentTo($ownerB, TeamInviteAcceptedNotification::class);
 
         // Suppress unused warnings.

@@ -1507,4 +1507,77 @@ class OnlineBookingTest extends TestCase
                 ->has('requests.data', 5)
             );
     }
+
+    public function test_online_booking_notifications_deep_link_to_exact_reference_code(): void
+    {
+        Mail::fake();
+
+        [$org, $owner] = $this->createOrgWithOwner('Focus Notif Org', 'focus-notif-org');
+        $service = $this->createService($org);
+        $this->createEnabledSetting($org, 'focus-notif-org');
+
+        $day = $this->nextOpenWeekday();
+
+        // 1. Submit a new request -> NewOnlineBookingNotification links straight to ref
+        $response = $this->postJson('/book/focus-notif-org', [
+            'service_id' => $service->id,
+            'date' => $day->format('Y-m-d'),
+            'time' => '10:00',
+            'client_name' => 'Focused Client',
+            'client_phone' => '09171112233',
+        ])->assertCreated();
+
+        $ref = (string) $response->json('booking.reference_code');
+        $storedNew = $owner->fresh()?->notifications()->first();
+        $this->assertNotNull($storedNew);
+        $newActionUrl = (string) ($storedNew->data['action_url'] ?? '');
+        $this->assertStringContainsString('status=all', $newActionUrl);
+        $this->assertStringContainsString('search='.$ref, $newActionUrl);
+        $this->assertStringContainsString("[{$ref}]", (string) ($storedNew->data['body'] ?? ''));
+
+        // Visiting action_url returns strictly that single booking row
+        $this->actingAs($owner)
+            ->get($newActionUrl)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', $ref)
+            );
+
+        // 2. Missed/expired notification also links straight to exact ref
+        $stale = OnlineBookingRequest::query()->create([
+            'organization_id' => $org->id,
+            'reference_code' => 'FLX-2612-MISS',
+            'service_id' => $service->id,
+            'service_name_snapshot' => 'Consultation',
+            'service_price_minor' => 50000,
+            'duration_minutes' => 30,
+            'client_name' => 'Missed Client',
+            'client_phone' => '+63 917 444 5555',
+            'requested_start_at' => CarbonImmutable::now('Asia/Manila')->subHours(3)->utc(),
+            'requested_end_at' => CarbonImmutable::now('Asia/Manila')->subHours(2)->utc(),
+            'status' => OnlineBookingRequest::STATUS_PENDING,
+        ]);
+        $this->assertNotNull($stale->id);
+
+        $this->artisan('online-booking:process-missed', ['--org' => $org->id])
+            ->assertSuccessful();
+
+        $storedMissed = $owner->fresh()?->notifications()
+            ->where('data->type_key', 'online_booking_missed')
+            ->first();
+        $this->assertNotNull($storedMissed);
+        $missedActionUrl = (string) ($storedMissed->data['action_url'] ?? '');
+        $this->assertStringContainsString('status=all', $missedActionUrl);
+        $this->assertStringContainsString('search=FLX-2612-MISS', $missedActionUrl);
+        $this->assertStringContainsString('[FLX-2612-MISS]', (string) ($storedMissed->data['body'] ?? ''));
+
+        $this->actingAs($owner)
+            ->get($missedActionUrl)
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('requests.data', 1)
+                ->where('requests.data.0.reference_code', 'FLX-2612-MISS')
+            );
+    }
 }

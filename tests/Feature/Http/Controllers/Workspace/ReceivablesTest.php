@@ -114,7 +114,15 @@ class ReceivablesTest extends TestCase
                 ->has('receivables.data', 2),
             );
 
-        // Filter by payer + aging over_30 + search
+        // Filter by payer + aging over_14 + over_30 + search
+        $this->actingAs($staff)
+            ->get(route('workspace.receivables.index', ['aging' => 'over_14']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->has('receivables.data', 1)
+                ->where('receivables.data.0.payerName', 'Maxicare'),
+            );
+
         $this->actingAs($staff)
             ->get(route('workspace.receivables.index', ['aging' => 'over_30']))
             ->assertOk()
