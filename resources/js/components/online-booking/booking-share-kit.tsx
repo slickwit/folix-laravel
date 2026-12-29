@@ -75,7 +75,7 @@ export function BookingShareKit({
     ];
 
     return (
-        <div className="space-y-6">
+        <div data-tour="ob-share-kit" className="space-y-6">
             <Card className="border-border/80">
                 <CardHeader className="border-b border-dashed border-border/70 pb-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">

@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Appointment;
 use App\Models\Client;
 use App\Models\CounterSale;
+use App\Models\OnlineBookingRequest;
+use App\Models\OnlineBookingSetting;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\QrCard;
@@ -46,6 +48,13 @@ class WorkflowController extends Controller
                 'counter_checkout_active' => $counterCheckoutActive,
                 'has_products' => $retailInventoryActive && Product::query()->exists(),
                 'has_counter_sales' => $counterCheckoutActive && CounterSale::query()->exists(),
+                'online_booking_live' => OnlineBookingSetting::query()
+                    ->where('organization_id', $organization->id)
+                    ->where('is_enabled', true)
+                    ->exists(),
+                'has_online_bookings' => OnlineBookingRequest::query()
+                    ->where('organization_id', $organization->id)
+                    ->exists(),
                 'user_role' => $isOwner ? 'owner' : 'staff',
             ],
         ]);

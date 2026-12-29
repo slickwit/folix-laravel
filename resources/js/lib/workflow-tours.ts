@@ -154,6 +154,112 @@ export function getVisibleWorkflowTours(
             ],
         },
         {
+            id: 'online-booking',
+            title: 'Set Up & Run Online Booking',
+            description: isOwner
+                ? 'Follow the exact setup order (Link, Mode, Hours, Services, Slot Rules, Alerts), share your link & QR standee, and handle incoming requests.'
+                : 'Filter incoming booking queues, spot Overlap vs. Buffer gap warnings, confirm or reschedule slots, and share ready-made booking links.',
+            category: 'operations',
+            audience: 'all',
+            durationLabel: isOwner ? '~3 min' : '~2 min',
+            steps: isOwner
+                ? [
+                      step(
+                          'ob-checklist',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-checklist"]',
+                          'Track Your Go-Live Checklist',
+                          'This checklist updates automatically from your real settings and services. Follow each step in order until all 5 required items turn green.',
+                      ),
+                      step(
+                          'ob-step-link',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-link"]',
+                          '1. Link, Alert Email & Go Live',
+                          'Confirm your public /book/ slug and notification email for team alerts. Keep the switch Paused until Steps 2–4 are ready, then toggle Live.',
+                      ),
+                      step(
+                          'ob-step-mode',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-mode"]',
+                          '2. Choose Booking Mode',
+                          'Pick Request to Book (recommended to start so your front desk reviews slots first) or Instant Confirm to book open slots straight onto Appointments.',
+                      ),
+                      step(
+                          'ob-step-hours',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-hours"]',
+                          '3. Hours, Breaks & Booking Window',
+                          'Enable open days, set midday breaks and blocked dates, and choose Max Advance Days for your public 7-column calendar.',
+                      ),
+                      step(
+                          'ob-step-services',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-services"]',
+                          '4. Enable Bookable Services',
+                          'Toggle which active services appear online and optionally override booking duration. Inactive services never show publicly.',
+                      ),
+                      step(
+                          'ob-step-rules',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-rules"]',
+                          '5. Slot Rules & Overlap Safety',
+                          'Leave Allow overlapping bookings OFF for strict no-double-booking (turn on only for multiple chairs, rooms, or staff). Set buffer minutes and lead time here.',
+                      ),
+                      step(
+                          'ob-step-alerts',
+                          '/workspace/online-booking?tab=settings',
+                          '[data-tour="ob-step-alerts"]',
+                          '6. Missed & Expired Alerts',
+                          'Pick the grace period and team alert toggle. Only your team is emailed—clients are never auto-emailed and confirmed bookings are never auto-marked No-Show.',
+                      ),
+                      step(
+                          'ob-share-kit',
+                          '/workspace/online-booking?tab=share',
+                          '[data-tour="ob-share-kit"]',
+                          'Share Link & Print QR Standee',
+                          'Copy channel-tagged links for Facebook, Instagram, SMS, or Viber, grab ready-made replies, and open QR Studio for a printable Book Online card.',
+                      ),
+                      step(
+                          'ob-requests-inbox',
+                          '/workspace/online-booking?tab=requests',
+                          '[data-tour="ob-requests-table"]',
+                          'Review & Recover Bookings',
+                          'New submissions land here. Check Overlap vs. Buffer gap warnings before confirming, reschedule or decline in one click, and recover Expired or Past due bookings.',
+                      ),
+                  ]
+                : [
+                      step(
+                          'ob-requests-pills',
+                          '/workspace/online-booking?tab=requests',
+                          '[data-tour="ob-status-pills"]',
+                          'Filter Booking Queues',
+                          'Switch between Pending, Confirmed, Rescheduled, Past due, Expired, and Declined queues with live counts.',
+                      ),
+                      step(
+                          'ob-requests-inbox',
+                          '/workspace/online-booking?tab=requests',
+                          '[data-tour="ob-requests-table"]',
+                          'Check Conflicts & Handle Requests',
+                          'Inspect the Schedule column for separate Overlap vs. Buffer gap warnings before confirming, or open a row menu for recovery actions.',
+                      ),
+                      step(
+                          'ob-requests-sample-actions',
+                          '/workspace/online-booking?tab=requests',
+                          '[data-tour="sample-ob-confirm-btn"]',
+                          '1-Click Actions & Client Replies',
+                          `Confirm requests directly onto Appointments, reschedule or decline with notes, and copy SMS / Messenger / Viber replies for the ${clientLower}.`,
+                      ),
+                      step(
+                          'ob-share-kit',
+                          '/workspace/online-booking?tab=share',
+                          '[data-tour="ob-share-kit"]',
+                          'Share Booking Links & Replies',
+                          'Copy tagged links and ready-made replies anytime you answer Messenger, Viber, or SMS inquiries.',
+                      ),
+                  ],
+        },
+        {
             id: 'record-payments',
             title: 'Record & Manage Payments',
             description: `Master balance tracking, discounts & SC/PWD auto-calculation, acknowledgment receipts, partial payments, confirmations${isOwner ? ', void/replace' : ''}${ctx.acceptsThirdPartyPayers ? `, and ${ctx.labels.receivables}` : ''}.`,

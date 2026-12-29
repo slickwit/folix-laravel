@@ -432,6 +432,7 @@ export function BookingSettingsTab({
                 {/* Step 1: Link & Go Live */}
                 <Card
                     id="booking-step-link"
+                    data-tour="ob-step-link"
                     className="scroll-mt-24 border-border/80"
                 >
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">
@@ -549,6 +550,7 @@ export function BookingSettingsTab({
                 {/* Step 2: Booking Mode */}
                 <Card
                     id="booking-step-mode"
+                    data-tour="ob-step-mode"
                     className="scroll-mt-24 border-border/80"
                 >
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">
@@ -619,6 +621,7 @@ export function BookingSettingsTab({
                 {/* Step 3: Hours, Breaks & Booking Window */}
                 <Card
                     id="booking-step-hours"
+                    data-tour="ob-step-hours"
                     className="scroll-mt-24 border-border/80"
                 >
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">
@@ -877,6 +880,7 @@ export function BookingSettingsTab({
                 {/* Step 4: Bookable Services */}
                 <BookingServicesCard
                     sectionId="booking-step-services"
+                    dataTour="ob-step-services"
                     stepNumber={4}
                     serviceCatalogUrl={serviceCatalogIndex.url()}
                     services={services}
@@ -891,6 +895,7 @@ export function BookingSettingsTab({
                 {/* Step 5: Slot Rules & Safety */}
                 <Card
                     id="booking-step-rules"
+                    data-tour="ob-step-rules"
                     className="scroll-mt-24 border-border/80"
                 >
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">
@@ -1075,6 +1080,7 @@ export function BookingSettingsTab({
                 {/* Step 6: Missed & Expired Alerts */}
                 <Card
                     id="booking-step-alerts"
+                    data-tour="ob-step-alerts"
                     className="scroll-mt-24 border-border/80"
                 >
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">

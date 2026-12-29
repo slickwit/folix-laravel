@@ -8,6 +8,7 @@ import {
     CalendarDays,
     Check,
     CheckCircle2,
+    Compass,
     Copy,
     ExternalLink,
     Globe,
@@ -94,7 +95,17 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { postJson } from '@/lib/csrf-fetch';
+import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { buildSmsHref } from '@/lib/sms-link';
+import {
+    getVerticalSampleService,
+    notifyTourSampleAction,
+    shouldShowTourSample,
+    TOUR_SAMPLE_CLIENT_NAME,
+    TOUR_SAMPLE_CLIENT_PHONE,
+} from '@/lib/workflow-sample-data';
+import { getWorkflowTourById } from '@/lib/workflow-tours';
+import { useWorkflowTourStore } from '@/stores/use-workflow-tour-store';
 
 type PaginatedRequests = {
     data: OnlineBookingRequestItem[];
@@ -186,6 +197,42 @@ export default function OnlineBookingIndexPage({
             ],
         });
     }, []);
+
+    const { organization, labels } = useWorkspaceOrganization();
+    const tourActive = useWorkflowTourStore((state) => state.tourActive);
+    const activeTourId = useWorkflowTourStore((state) => state.activeTourId);
+    const tourStepIndex = useWorkflowTourStore((state) => state.tourStepIndex);
+    const startTour = useWorkflowTourStore((state) => state.startTour);
+
+    const isOnlineBookingTour = tourActive && activeTourId === 'online-booking';
+    const currentRole: 'owner' | 'staff' =
+        organization?.currentRole === 'owner' ? 'owner' : 'staff';
+    const activeTourStep = isOnlineBookingTour
+        ? (getWorkflowTourById('online-booking', {
+              role: currentRole,
+              acceptsThirdPartyPayers:
+                  organization?.acceptsThirdPartyPayers !== false,
+              retailInventoryActive: Boolean(
+                  organization?.enabledModules?.includes('retail_inventory'),
+              ),
+              counterCheckoutActive: Boolean(
+                  organization?.enabledModules?.includes('counter_checkout'),
+              ),
+              labels,
+          })?.steps[tourStepIndex] ?? null)
+        : null;
+    const tourForcedTab: 'requests' | 'share' | 'settings' | null =
+        activeTourStep?.href.includes('tab=settings')
+            ? 'settings'
+            : activeTourStep?.href.includes('tab=share')
+              ? 'share'
+              : activeTourStep?.href.includes('tab=requests')
+                ? 'requests'
+                : null;
+    const showTourSample = shouldShowTourSample(tourActive, activeTourId, [
+        'online-booking',
+    ]);
+    const sampleService = getVerticalSampleService(organization?.presetKey);
 
     const { cellPaddingClass, headPaddingClass } = useTableDensity();
     const [activeTab, setActiveTab] = useState(initialTab);
@@ -610,6 +657,15 @@ export default function OnlineBookingIndexPage({
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startTour('online-booking')}
+                        >
+                            <Compass className="mr-1.5 size-3.5" />
+                            Walkthrough
+                        </Button>
+                        <Button
                             variant="outline"
                             size="sm"
                             onClick={() =>
@@ -637,13 +693,17 @@ export default function OnlineBookingIndexPage({
                         organizationId={organizationId}
                         checklist={setupChecklist}
                         shareVisited={shareVisited}
+                        forceExpanded={
+                            isOnlineBookingTour &&
+                            activeTourStep?.key === 'ob-checklist'
+                        }
                         onJumpToStep={handleJumpToStep}
                         onMarkShared={markShareVisited}
                     />
                 )}
 
                 <Tabs
-                    value={activeTab}
+                    value={tourForcedTab ?? activeTab}
                     onValueChange={(value) => {
                         const next = value as typeof activeTab;
                         setActiveTab(next);
@@ -681,7 +741,10 @@ export default function OnlineBookingIndexPage({
                     </TabsList>
 
                     <TabsContent value="requests" className="mt-0 space-y-4">
-                        <div className="flex flex-wrap gap-2">
+                        <div
+                            data-tour="ob-status-pills"
+                            className="flex flex-wrap gap-2"
+                        >
                             {statusPills.map((pill) => (
                                 <Button
                                     key={pill.key}
@@ -701,7 +764,10 @@ export default function OnlineBookingIndexPage({
                             ))}
                         </div>
 
-                        <Card className="gap-0 overflow-hidden border-border/80 py-0">
+                        <Card
+                            data-tour="ob-requests-table"
+                            className="gap-0 overflow-hidden border-border/80 py-0"
+                        >
                             <div className="border-b border-border/70 p-3 sm:p-4">
                                 <TableFilterBar
                                     searchValue={searchInput}
@@ -745,7 +811,7 @@ export default function OnlineBookingIndexPage({
                                 )}
                             </div>
 
-                            {rows.length === 0 ? (
+                            {rows.length === 0 && !showTourSample ? (
                                 <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
                                     <CalendarDays className="size-8 text-muted-foreground/60" />
                                     <div>
@@ -865,6 +931,102 @@ export default function OnlineBookingIndexPage({
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-border/60">
+                                            {showTourSample && (
+                                                <tr className="border-l-2 border-l-primary bg-primary/[0.03] align-middle">
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
+                                                        <div className="flex flex-col gap-1">
+                                                            <span className="font-mono text-xs font-medium text-foreground">
+                                                                FLX-2612-DEMO
+                                                            </span>
+                                                            <div className="flex flex-wrap items-center gap-1">
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="text-[10px]"
+                                                                >
+                                                                    Facebook
+                                                                </Badge>
+                                                                <Badge variant="tagAccent">
+                                                                    Tour Sample
+                                                                </Badge>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="text-sm font-medium text-foreground">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_NAME
+                                                                }
+                                                            </span>
+                                                            <span className="text-xs text-muted-foreground tabular-nums">
+                                                                {
+                                                                    TOUR_SAMPLE_CLIENT_PHONE
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={
+                                                            cellPaddingClass
+                                                        }
+                                                    >
+                                                        <span className="text-sm font-medium text-foreground">
+                                                            {
+                                                                sampleService.title
+                                                            }
+                                                        </span>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap tabular-nums`}
+                                                    >
+                                                        <div className="flex flex-col gap-0.5">
+                                                            <span className="text-sm font-medium text-foreground">
+                                                                Tomorrow
+                                                            </span>
+                                                            <span className="text-xs text-muted-foreground">
+                                                                10:00 AM – 10:30
+                                                                AM
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} whitespace-nowrap`}
+                                                    >
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={bookingStatusClass(
+                                                                'pending',
+                                                            )}
+                                                        >
+                                                            Pending
+                                                        </Badge>
+                                                    </td>
+                                                    <td
+                                                        className={`${cellPaddingClass} text-right whitespace-nowrap`}
+                                                    >
+                                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                data-tour="sample-ob-confirm-btn"
+                                                                className="bg-emerald-600 text-white hover:bg-emerald-700"
+                                                                onClick={
+                                                                    notifyTourSampleAction
+                                                                }
+                                                            >
+                                                                <CheckCircle2 className="mr-1 size-3.5" />
+                                                                Confirm
+                                                            </Button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )}
                                             {rows.map((item) => {
                                                 const smsHref = buildSmsHref(
                                                     item.client_phone,

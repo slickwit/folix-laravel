@@ -34,6 +34,7 @@ type BookingServicesCardProps = {
     saving: boolean;
     sectionId?: string;
     stepNumber?: number;
+    dataTour?: string;
     serviceCatalogUrl?: string;
     onChangeServices: (next: OnlineBookingServiceRow[]) => void;
     onSaveServices: () => void;
@@ -51,6 +52,7 @@ export function BookingServicesCard({
     saving,
     sectionId,
     stepNumber,
+    dataTour,
     serviceCatalogUrl,
     onChangeServices,
     onSaveServices,
@@ -146,7 +148,11 @@ export function BookingServicesCard({
     );
 
     return (
-        <Card id={sectionId} className="scroll-mt-24 border-border/80">
+        <Card
+            id={sectionId}
+            data-tour={dataTour}
+            className="scroll-mt-24 border-border/80"
+        >
             <CardHeader className="space-y-4 border-b border-dashed border-border/70 pb-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">

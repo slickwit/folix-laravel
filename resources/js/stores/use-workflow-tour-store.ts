@@ -5,6 +5,7 @@ export const WORKFLOW_TOUR_STORAGE_KEY = 'folix-workflow-tour';
 
 export type WorkflowTourId =
     | 'receive-client'
+    | 'online-booking'
     | 'record-payments'
     | 'qr-studio'
     | 'service-catalog'

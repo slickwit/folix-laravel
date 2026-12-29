@@ -4,6 +4,7 @@ import {
     CheckCircle2,
     Clock,
     Compass,
+    Globe,
     Layers,
     Package,
     Play,
@@ -53,6 +54,8 @@ type Readiness = {
     counter_checkout_active: boolean;
     has_products: boolean;
     has_counter_sales: boolean;
+    online_booking_live: boolean;
+    has_online_bookings: boolean;
     user_role: 'owner' | 'staff';
 };
 
@@ -62,6 +65,7 @@ type WorkflowsHubProps = {
 
 const TOUR_ICONS: Record<WorkflowTourId, typeof Compass> = {
     'receive-client': UserCheck,
+    'online-booking': Globe,
     'record-payments': Wallet,
     'qr-studio': QrCode,
     'service-catalog': Tags,
@@ -96,6 +100,10 @@ function hasEmptyDataForTour(
             return !readiness.has_products;
         case 'counter-checkout':
             return !readiness.has_products && !readiness.has_counter_sales;
+        case 'online-booking':
+            return (
+                !readiness.online_booking_live || !readiness.has_online_bookings
+            );
         default:
             return false;
     }
