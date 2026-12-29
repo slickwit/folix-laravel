@@ -7,6 +7,7 @@ use App\Enums\WorkspacePermission;
 use App\Models\Activity;
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Models\OnlineBookingSetting;
 use App\Models\Organization;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceRecord;
@@ -479,5 +480,290 @@ class AppointmentTest extends TestCase
                 ->exists(),
         );
         $this->assertTrue($clientCreatedLogged);
+    }
+
+    public function test_reconciliation_flags_respect_timezone_and_missed_grace_minutes_default_and_override(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 14:00:00', 'Asia/Manila'));
+
+        $context = app(OrganizationContext::class);
+        $orgDefault = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+        $ownerDefault = User::factory()->memberOf($orgDefault, OrganizationRole::Owner->value)->create();
+
+        // No OnlineBookingSetting row -> defaults to 30 min grace
+        $context->run($orgDefault->id, function (): void {
+            // Ended 35 min ago today -> isPastDue=true, isPastDate=false, isOlderRecord=false
+            Appointment::factory()->create([
+                'client_name' => 'Earlier Today Due',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-29 12:55:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-29 13:25:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+
+            // Ended 20 min ago today -> NOT past due under default 30 min grace
+            Appointment::factory()->create([
+                'client_name' => 'Earlier Today Grace',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-29 13:10:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-29 13:40:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+
+            // Checked in, in progress, completed, cancelled, no_show earlier -> NEVER isPastDue
+            foreach ([
+                Appointment::STATUS_CHECKED_IN,
+                Appointment::STATUS_IN_PROGRESS,
+                Appointment::STATUS_COMPLETED,
+                Appointment::STATUS_CANCELLED,
+                Appointment::STATUS_NO_SHOW,
+            ] as $status) {
+                Appointment::factory()->create([
+                    'client_name' => "Status {$status}",
+                    'scheduled_start_at' => CarbonImmutable::parse('2026-12-28 09:00:00', 'Asia/Manila')->utc(),
+                    'scheduled_end_at' => CarbonImmutable::parse('2026-12-28 09:30:00', 'Asia/Manila')->utc(),
+                    'status' => $status,
+                ]);
+            }
+
+            // Yesterday scheduled -> isPastDue=true, isPastDate=true, isOlderRecord=false
+            Appointment::factory()->create([
+                'client_name' => 'Yesterday Open',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-28 10:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-28 10:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+
+            // 31 days ago scheduled -> isPastDue=true, isPastDate=true, isOlderRecord=true
+            Appointment::factory()->create([
+                'client_name' => 'Older Open',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-11-28 10:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-11-28 10:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $this->actingAs($ownerDefault)
+            ->get(route('workspace.appointments.index', ['view' => 'all_time']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('reconciliation.missedGraceMinutes', 30)
+                ->where('reconciliation.pastDueCount', 3)
+                ->has('appointments', 9)
+                ->where('appointments', function ($rows): bool {
+                    $byName = collect($rows)->keyBy('clientName');
+
+                    return $byName['Earlier Today Due']['isPastDue'] === true
+                        && $byName['Earlier Today Due']['isPastDate'] === false
+                        && $byName['Earlier Today Due']['isOlderRecord'] === false
+                        && $byName['Earlier Today Grace']['isPastDue'] === false
+                        && $byName['Earlier Today Grace']['isPastDate'] === false
+                        && $byName['Yesterday Open']['isPastDue'] === true
+                        && $byName['Yesterday Open']['isPastDate'] === true
+                        && $byName['Yesterday Open']['isOlderRecord'] === false
+                        && $byName['Older Open']['isPastDue'] === true
+                        && $byName['Older Open']['isPastDate'] === true
+                        && $byName['Older Open']['isOlderRecord'] === true
+                        && $byName['Status checked_in']['isPastDue'] === false
+                        && $byName['Status in_progress']['isPastDue'] === false
+                        && $byName['Status completed']['isPastDue'] === false
+                        && $byName['Status cancelled']['isPastDue'] === false
+                        && $byName['Status no_show']['isPastDue'] === false;
+                }),
+            );
+
+        // Org with custom missed_grace_minutes = 45 treats 35-min-ended slot as NOT past due
+        $orgCustom = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+        $ownerCustom = User::factory()->memberOf($orgCustom, OrganizationRole::Owner->value)->create();
+        OnlineBookingSetting::query()->create([
+            'organization_id' => $orgCustom->id,
+            'is_enabled' => true,
+            'slug' => 'grace-custom-org',
+            'booking_mode' => OnlineBookingSetting::MODE_REQUEST,
+            'weekly_hours' => OnlineBookingSetting::defaultWeeklyHours(),
+            'missed_grace_minutes' => 45,
+        ]);
+
+        $context->run($orgCustom->id, function (): void {
+            Appointment::factory()->create([
+                'client_name' => 'Within Custom Grace',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-29 12:55:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-29 13:25:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        $this->actingAs($ownerCustom)
+            ->get(route('workspace.appointments.index', ['view' => 'day', 'date' => '2026-12-29']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('reconciliation.missedGraceMinutes', 45)
+                ->where('reconciliation.pastDueCount', 0)
+                ->where('appointments.0.isPastDue', false),
+            );
+    }
+
+    public function test_retroactive_reconciliation_transitions_audit_log_and_date_scoped_waiting_queue(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 14:00:00', 'Asia/Manila'));
+
+        $context = app(OrganizationContext::class);
+        $org = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+        $owner = User::factory()->memberOf($org, OrganizationRole::Owner->value)->create();
+
+        $originalStart = CarbonImmutable::parse('2026-12-26 10:00:00', 'Asia/Manila')->utc();
+        $originalEnd = CarbonImmutable::parse('2026-12-26 10:30:00', 'Asia/Manila')->utc();
+
+        [$pastComplete, $pastNoShow, $pastCancel, $pastCheckIn] = $context->run($org->id, function () use ($originalStart, $originalEnd): array {
+            $todayAppt = Appointment::factory()->create([
+                'client_name' => 'Today Live Client',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-29 15:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-29 15:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_CHECKED_IN,
+            ]);
+            unset($todayAppt);
+
+            return [
+                Appointment::factory()->create([
+                    'client_name' => 'Past Complete',
+                    'scheduled_start_at' => $originalStart,
+                    'scheduled_end_at' => $originalEnd,
+                    'status' => Appointment::STATUS_SCHEDULED,
+                ]),
+                Appointment::factory()->create([
+                    'client_name' => 'Past NoShow',
+                    'scheduled_start_at' => $originalStart,
+                    'scheduled_end_at' => $originalEnd,
+                    'status' => Appointment::STATUS_SCHEDULED,
+                ]),
+                Appointment::factory()->create([
+                    'client_name' => 'Past Cancel',
+                    'scheduled_start_at' => $originalStart,
+                    'scheduled_end_at' => $originalEnd,
+                    'status' => Appointment::STATUS_SCHEDULED,
+                ]),
+                Appointment::factory()->create([
+                    'client_name' => 'Past CheckIn',
+                    'scheduled_start_at' => $originalStart,
+                    'scheduled_end_at' => $originalEnd,
+                    'status' => Appointment::STATUS_SCHEDULED,
+                ]),
+            ];
+        });
+
+        // Direct scheduled -> completed on past date preserves scheduled times & logs retroactive audit
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.transition', $pastComplete), ['status' => Appointment::STATUS_COMPLETED])
+            ->assertRedirect();
+
+        $pastComplete->refresh();
+        $this->assertSame(Appointment::STATUS_COMPLETED, $pastComplete->status);
+        $this->assertSame($originalStart->toIso8601String(), $pastComplete->scheduled_start_at->utc()->toIso8601String());
+        $this->assertSame($originalEnd->toIso8601String(), $pastComplete->scheduled_end_at->utc()->toIso8601String());
+
+        $completeLog = $context->run($org->id, fn (): Activity => Activity::query()
+            ->where('subject_id', $pastComplete->id)
+            ->where('event', 'appointment_status_changed')
+            ->latest('id')
+            ->firstOrFail());
+        $this->assertTrue((bool) data_get($completeLog->properties, 'retroactive'));
+        $this->assertNotEmpty(data_get($completeLog->properties, 'reconciled_retroactively_at'));
+        $this->assertSame('2026-12-26', data_get($completeLog->properties, 'scheduled_date_local'));
+        $this->assertSame($owner->id, data_get($completeLog->properties, 'reconciled_by_user_id'));
+
+        // Direct retroactive no_show and cancelled
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.transition', $pastNoShow), ['status' => Appointment::STATUS_NO_SHOW])
+            ->assertRedirect();
+        $this->assertSame(Appointment::STATUS_NO_SHOW, $pastNoShow->fresh()?->status);
+
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.transition', $pastCancel), ['status' => Appointment::STATUS_CANCELLED])
+            ->assertRedirect();
+        $this->assertSame(Appointment::STATUS_CANCELLED, $pastCancel->fresh()?->status);
+
+        // Retroactively checking in a past-date appointment must NOT inflate todayAppointments (still 1)
+        $this->actingAs($owner)
+            ->post(route('workspace.appointments.transition', $pastCheckIn), ['status' => Appointment::STATUS_CHECKED_IN])
+            ->assertRedirect();
+        $this->assertSame(Appointment::STATUS_CHECKED_IN, $pastCheckIn->fresh()?->status);
+
+        $this->actingAs($owner)
+            ->get(route('workspace.appointments.index', ['view' => 'day', 'date' => '2026-12-29']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('workspaceOrganization.sidebarCounts.todayAppointments', 1),
+            );
+    }
+
+    public function test_past_due_filter_full_period_counts_and_org_isolation(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-29 14:00:00', 'Asia/Manila'));
+
+        $context = app(OrganizationContext::class);
+        $orgA = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+        $ownerA = User::factory()->memberOf($orgA, OrganizationRole::Owner->value)->create();
+        $orgB = Organization::factory()->create(['timezone' => 'Asia/Manila']);
+
+        $context->run($orgA->id, function (): void {
+            // Dec 27 (past date): 2 open scheduled + 1 completed + 1 cancelled = 4 total, 2 open
+            Appointment::factory()->count(2)->create([
+                'client_name' => 'Dec27 Open',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-27 09:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-27 09:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+            Appointment::factory()->create([
+                'client_name' => 'Dec27 Done',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-27 10:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-27 10:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_COMPLETED,
+            ]);
+            Appointment::factory()->create([
+                'client_name' => 'Dec27 Cancelled',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-27 11:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-27 11:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_CANCELLED,
+            ]);
+
+            // Dec 29 future -> NOT past due
+            Appointment::factory()->create([
+                'client_name' => 'Future Today',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-29 17:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-29 17:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        // Org B past due must stay completely isolated from Org A
+        $context->run($orgB->id, function (): void {
+            Appointment::factory()->create([
+                'client_name' => 'Secret Org B Past Due',
+                'scheduled_start_at' => CarbonImmutable::parse('2026-12-27 09:00:00', 'Asia/Manila')->utc(),
+                'scheduled_end_at' => CarbonImmutable::parse('2026-12-27 09:30:00', 'Asia/Manila')->utc(),
+                'status' => Appointment::STATUS_SCHEDULED,
+            ]);
+        });
+
+        // status=past_due returns only Org A's 2 past-due open scheduled rows
+        $this->actingAs($ownerA)
+            ->get(route('workspace.appointments.index', ['status' => 'past_due']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('filters.view', 'all_time')
+                ->where('reconciliation.pastDueCount', 2)
+                ->has('appointments', 2),
+            );
+
+        // Selecting Dec 27 with status=completed filter still reports full-day selectedDateOpenCount=2 & selectedDateTotalCount=4
+        $this->actingAs($ownerA)
+            ->get(route('workspace.appointments.index', ['view' => 'day', 'date' => '2026-12-27', 'status' => 'completed']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('reconciliation.isPastPeriod', true)
+                ->where('reconciliation.pastPeriodKind', 'day')
+                ->where('reconciliation.selectedDateOpenCount', 2)
+                ->where('reconciliation.selectedDateTotalCount', 4)
+                ->has('appointments', 1)
+                ->where('appointments.0.clientName', 'Dec27 Done'),
+            );
     }
 }

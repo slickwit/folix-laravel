@@ -188,6 +188,10 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringContainsString('Remember Me', $encoded);
         $this->assertStringContainsString('Resources → Workflows', $encoded);
         $this->assertStringContainsString('7 role-filtered', $encoded);
+        $this->assertStringContainsString('Past due', $encoded);
+        $this->assertStringContainsString('Mark Completed', $encoded);
+        $this->assertStringContainsString('never auto-marks missed appointments as No-Show', $encoded);
+        $this->assertStringContainsString('waiting queue is never polluted', $encoded);
     }
 
     public function test_documentation_and_pdfs_include_retail_inventory_and_counter_checkout_when_active(): void
