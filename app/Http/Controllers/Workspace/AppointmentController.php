@@ -14,12 +14,14 @@ use App\Models\Organization;
 use App\Models\ServiceCatalogItem;
 use App\Models\User;
 use App\Services\AppointmentReminderService;
+use App\Services\Appointments\AppointmentOverlapService;
 use App\Support\AuditLog;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\TablePagination;
 use App\Support\WorkspaceOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -339,6 +341,93 @@ class AppointmentController extends Controller
             'notes' => $notes !== '' ? "Follow-up from: {$notes}" : '',
             'suggestedDate' => $suggestedDate,
         ];
+    }
+
+    public function checkOverlap(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        AppointmentOverlapService $overlaps,
+    ): JsonResponse {
+        $organization = $workspace->requireModel();
+        Gate::authorize('viewAny', [Appointment::class, $organization]);
+
+        $validated = $request->validate([
+            'scheduled_start_at' => ['nullable', 'string', 'max:64'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'time' => ['nullable', 'regex:/^\d{2}:\d{2}$/'],
+            'scheduled_end_at' => ['nullable', 'string', 'max:64'],
+            'duration_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'service_catalog_item_id' => ['nullable', 'string', 'ulid'],
+            'exclude_appointment_id' => ['nullable', 'string', 'ulid'],
+        ]);
+
+        $empty = [
+            'hasOverlap' => false,
+            'totalCount' => 0,
+            'conflicts' => [],
+        ];
+
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $startLocal = null;
+
+        $rawStart = isset($validated['scheduled_start_at']) && is_string($validated['scheduled_start_at'])
+            ? trim($validated['scheduled_start_at'])
+            : '';
+
+        if ($rawStart !== '') {
+            try {
+                $startLocal = CarbonImmutable::parse($rawStart, $timezone);
+            } catch (\Throwable) {
+                return response()->json($empty);
+            }
+        } elseif (
+            isset($validated['date']) && is_string($validated['date']) && $validated['date'] !== ''
+            && isset($validated['time']) && is_string($validated['time']) && $validated['time'] !== ''
+        ) {
+            $parsed = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$validated['date']} {$validated['time']}", $timezone);
+            if (! $parsed instanceof CarbonImmutable) {
+                return response()->json($empty);
+            }
+            $startLocal = $parsed;
+        }
+
+        if (! $startLocal instanceof CarbonImmutable) {
+            return response()->json($empty);
+        }
+
+        $rawEnd = isset($validated['scheduled_end_at']) && is_string($validated['scheduled_end_at'])
+            ? trim($validated['scheduled_end_at'])
+            : '';
+
+        if ($rawEnd !== '') {
+            try {
+                $endLocal = CarbonImmutable::parse($rawEnd, $timezone);
+            } catch (\Throwable) {
+                return response()->json($empty);
+            }
+        } elseif (isset($validated['duration_minutes'])) {
+            $endLocal = $startLocal->addMinutes((int) $validated['duration_minutes']);
+        } elseif (isset($validated['service_catalog_item_id']) && is_string($validated['service_catalog_item_id']) && $validated['service_catalog_item_id'] !== '') {
+            $catalogItem = ServiceCatalogItem::query()
+                ->whereKey($validated['service_catalog_item_id'])
+                ->first(['id', 'default_duration_minutes']);
+            $duration = $catalogItem !== null ? ($catalogItem->default_duration_minutes ?? 30) : 30;
+            $endLocal = $startLocal->addMinutes($duration);
+        } else {
+            $endLocal = $startLocal->addMinutes(30);
+        }
+
+        if ($endLocal->lte($startLocal)) {
+            return response()->json($empty);
+        }
+
+        $excludeId = isset($validated['exclude_appointment_id']) && is_string($validated['exclude_appointment_id']) && $validated['exclude_appointment_id'] !== ''
+            ? $validated['exclude_appointment_id']
+            : null;
+
+        return response()->json(
+            $overlaps->check($organization, $startLocal->utc(), $endLocal->utc(), $excludeId),
+        );
     }
 
     public function store(UpsertAppointmentRequest $request, WorkspaceOrganization $workspace): RedirectResponse

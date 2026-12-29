@@ -164,6 +164,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->group(function () {
             Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
             Route::get('appointments/print', [AppointmentController::class, 'print'])->name('appointments.print');
+            Route::get('appointments/check-overlap', [AppointmentController::class, 'checkOverlap'])->name('appointments.check-overlap');
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
             Route::patch('appointments/{appointment}', [AppointmentController::class, 'update'])->name('appointments.update');
             Route::post('appointments/{appointment}/transition', [AppointmentController::class, 'transition'])->name('appointments.transition');

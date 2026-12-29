@@ -50,6 +50,7 @@ import {
     type ClientSearchResult,
 } from '@/components/client-combobox';
 import { AppointmentDetailSheet } from '@/components/workspace/appointment-detail-sheet';
+import { AppointmentOverlapWarning } from '@/components/workspace/appointment-overlap-warning';
 import { isModifiedClick } from '@/components/workspace/client-quick-view-sheet';
 import {
     LogServiceRecordDialog,
@@ -530,6 +531,10 @@ export default function AppointmentsIndex({
     const watchedApptStartAt = useWatch({
         control: appointmentForm.control,
         name: 'scheduled_start_at',
+    });
+    const watchedApptEndAt = useWatch({
+        control: appointmentForm.control,
+        name: 'scheduled_end_at',
     });
     const watchedApptCatalogId = useWatch({
         control: appointmentForm.control,
@@ -2526,6 +2531,16 @@ export default function AppointmentsIndex({
                                         )}
                                     />
                                 </div>
+
+                                <AppointmentOverlapWarning
+                                    open={dialogOpen}
+                                    scheduledStartAt={watchedApptStartAt}
+                                    scheduledEndAt={watchedApptEndAt}
+                                    serviceCatalogItemId={watchedApptCatalogId}
+                                    excludeAppointmentId={
+                                        editingItem?.id ?? null
+                                    }
+                                />
 
                                 {isLocalDatetimeInPast(
                                     watchedApptStartAt,
