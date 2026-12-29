@@ -100,7 +100,22 @@ export default function OnlineBookingIndexPage({
     const [activeTab, setActiveTab] = useState(initialTab);
     const [bookingUrl, setBookingUrl] = useState(initialBookingUrl);
     const [isEnabled, setIsEnabled] = useState(initialSetting.is_enabled);
+    const [draftState, setDraftState] = useState<{
+        dirty: boolean;
+        draftEnabled: boolean;
+    }>({
+        dirty: false,
+        draftEnabled: initialSetting.is_enabled,
+    });
     const [busyId, setBusyId] = useState<string | null>(null);
+
+    useEffect(() => {
+        setIsEnabled(initialSetting.is_enabled);
+    }, [initialSetting.is_enabled]);
+
+    useEffect(() => {
+        setBookingUrl(initialBookingUrl);
+    }, [initialBookingUrl]);
 
     const [rescheduleTarget, setRescheduleTarget] =
         useState<OnlineBookingRequestItem | null>(null);
@@ -259,6 +274,17 @@ export default function OnlineBookingIndexPage({
                             >
                                 {isEnabled ? 'Live' : 'Paused'}
                             </Badge>
+                            {draftState.dirty &&
+                                draftState.draftEnabled !== isEnabled && (
+                                    <Badge
+                                        variant="outline"
+                                        className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                    >
+                                        {draftState.draftEnabled
+                                            ? 'Unsaved — click Save to go live'
+                                            : 'Unsaved — click Save to pause'}
+                                    </Badge>
+                                )}
                         </div>
                         <p className="text-sm text-muted-foreground">
                             Manage incoming online requests, share your booking
@@ -313,6 +339,12 @@ export default function OnlineBookingIndexPage({
                             <TabsTrigger value="settings">
                                 <Settings className="mr-1.5 size-3.5" />
                                 Settings
+                                {draftState.dirty && (
+                                    <span
+                                        aria-label="Unsaved changes"
+                                        className="ml-1.5 size-2 rounded-full bg-amber-500"
+                                    />
+                                )}
                             </TabsTrigger>
                         )}
                     </TabsList>
@@ -665,11 +697,16 @@ export default function OnlineBookingIndexPage({
                                 initialSetting={initialSetting}
                                 initialServices={services}
                                 currency={currency}
+                                onDraftStatusChange={setDraftState}
                                 onSaved={(_slug, nextUrl, nextEnabled) => {
                                     setBookingUrl(nextUrl);
                                     setIsEnabled(nextEnabled);
                                     router.reload({
-                                        only: ['setting', 'bookingUrl'],
+                                        only: [
+                                            'setting',
+                                            'bookingUrl',
+                                            'services',
+                                        ],
                                     });
                                 }}
                             />

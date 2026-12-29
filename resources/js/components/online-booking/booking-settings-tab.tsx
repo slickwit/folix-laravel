@@ -1,14 +1,15 @@
 import {
     CalendarOff,
     CheckCircle2,
-    Copy,
+    ListChecks,
     Loader2,
     Plus,
+    RotateCcw,
     Save,
     X,
     XCircle,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
     checkSlug as checkSlugRoute,
@@ -49,18 +50,88 @@ type BookingSettingsTabProps = {
     initialSetting: OnlineBookingSettingData;
     initialServices: OnlineBookingServiceRow[];
     currency: string;
+    onDraftStatusChange?: (state: {
+        dirty: boolean;
+        draftEnabled: boolean;
+    }) => void;
     onSaved: (slug: string, bookingUrl: string, isEnabled: boolean) => void;
 };
+
+function cloneSetting(
+    setting: OnlineBookingSettingData,
+): OnlineBookingSettingData {
+    const clonedHours: WeeklyHoursMap = {};
+    for (const [key, rule] of Object.entries(setting.weekly_hours)) {
+        clonedHours[key] = { ...rule };
+    }
+    return {
+        ...setting,
+        weekly_hours: clonedHours,
+        blocked_dates: [...setting.blocked_dates].sort(),
+    };
+}
+
+function serializeSetting(setting: OnlineBookingSettingData): string {
+    const orderedHours: WeeklyHoursMap = {};
+    for (const { key } of WEEKDAY_LABELS) {
+        const rule = setting.weekly_hours[key];
+        if (rule) {
+            orderedHours[key] = {
+                enabled: Boolean(rule.enabled),
+                start: rule.start,
+                end: rule.end,
+                break_start: rule.break_start || null,
+                break_end: rule.break_end || null,
+            };
+        }
+    }
+    return JSON.stringify({
+        ...setting,
+        slug: setting.slug.trim().toLowerCase(),
+        accent_color: setting.accent_color.trim().toLowerCase(),
+        weekly_hours: orderedHours,
+        blocked_dates: [...setting.blocked_dates].sort(),
+    });
+}
+
+function serializeServices(rows: OnlineBookingServiceRow[]): string {
+    return JSON.stringify(
+        rows.map((item) => ({
+            id: item.id,
+            is_bookable_online: Boolean(item.is_bookable_online),
+            booking_duration_minutes: item.booking_duration_minutes ?? null,
+        })),
+    );
+}
+
+function formatAdvanceDaysReadout(days: number): string {
+    if (days <= 14) {
+        return `${days} day${days === 1 ? '' : 's'} (~${Math.max(1, Math.round(days / 7))} wk)`;
+    }
+    const months = Math.round((days / 30) * 10) / 10;
+    return `${days} days (~${months} month${months === 1 ? '' : 's'})`;
+}
 
 export function BookingSettingsTab({
     initialSetting,
     initialServices,
     currency,
+    onDraftStatusChange,
     onSaved,
 }: BookingSettingsTabProps) {
-    const [form, setForm] = useState<OnlineBookingSettingData>(initialSetting);
-    const [services, setServices] =
-        useState<OnlineBookingServiceRow[]>(initialServices);
+    const [savedSetting, setSavedSetting] = useState<OnlineBookingSettingData>(
+        () => cloneSetting(initialSetting),
+    );
+    const [form, setForm] = useState<OnlineBookingSettingData>(() =>
+        cloneSetting(initialSetting),
+    );
+    const [savedServices, setSavedServices] = useState<
+        OnlineBookingServiceRow[]
+    >(() => initialServices.map((item) => ({ ...item })));
+    const [services, setServices] = useState<OnlineBookingServiceRow[]>(() =>
+        initialServices.map((item) => ({ ...item })),
+    );
+
     const [blockedDateInput, setBlockedDateInput] = useState('');
     const [savingSettings, setSavingSettings] = useState(false);
     const [savingServices, setSavingServices] = useState(false);
@@ -70,9 +141,27 @@ export function BookingSettingsTab({
         reason: string | null;
     }>({ checking: false, available: true, reason: null });
 
+    const isSettingsDirty = useMemo(
+        () => serializeSetting(form) !== serializeSetting(savedSetting),
+        [form, savedSetting],
+    );
+    const isServicesDirty = useMemo(
+        () => serializeServices(services) !== serializeServices(savedServices),
+        [savedServices, services],
+    );
+    const isAnyDirty = isSettingsDirty || isServicesDirty;
+    const isEnableStateDirty = form.is_enabled !== savedSetting.is_enabled;
+
+    useEffect(() => {
+        onDraftStatusChange?.({
+            dirty: isAnyDirty,
+            draftEnabled: form.is_enabled,
+        });
+    }, [form.is_enabled, isAnyDirty, onDraftStatusChange]);
+
     useEffect(() => {
         const trimmed = form.slug.trim().toLowerCase();
-        if (trimmed === initialSetting.slug) {
+        if (trimmed === savedSetting.slug) {
             setSlugState({ checking: false, available: true, reason: null });
             return;
         }
@@ -115,7 +204,7 @@ export function BookingSettingsTab({
         }, 350);
 
         return () => window.clearTimeout(timer);
-    }, [form.slug, initialSetting.slug]);
+    }, [form.slug, savedSetting.slug]);
 
     function updateDay(
         key: string,
@@ -133,19 +222,50 @@ export function BookingSettingsTab({
         }));
     }
 
-    function copyMondayTo(targetKeys: string[]): void {
+    function applyMondayToWeekdays(): void {
         const monday = form.weekly_hours.mon;
         if (!monday) {
             return;
         }
-        setForm((prev) => {
-            const next = { ...prev.weekly_hours };
-            for (const key of targetKeys) {
-                next[key] = { ...monday };
-            }
-            return { ...prev, weekly_hours: next };
+        const targetKeys = ['tue', 'wed', 'thu', 'fri'] as const;
+        const alreadyMatches = targetKeys.every((key) => {
+            const current = form.weekly_hours[key];
+            return (
+                current &&
+                current.enabled === monday.enabled &&
+                current.start === monday.start &&
+                current.end === monday.end &&
+                (current.break_start || null) ===
+                    (monday.break_start || null) &&
+                (current.break_end || null) === (monday.break_end || null)
+            );
         });
-        toast.success('Copied Monday hours.');
+
+        if (alreadyMatches) {
+            toast.info("Tue–Fri already match Monday's hours.");
+            return;
+        }
+
+        setForm((prev) => {
+            const nextHours: WeeklyHoursMap = {};
+            for (const [k, rule] of Object.entries(prev.weekly_hours)) {
+                nextHours[k] = { ...rule };
+            }
+            for (const key of targetKeys) {
+                nextHours[key] = {
+                    enabled: monday.enabled,
+                    start: monday.start,
+                    end: monday.end,
+                    break_start: monday.break_start || null,
+                    break_end: monday.break_end || null,
+                };
+            }
+            return { ...prev, weekly_hours: nextHours };
+        });
+
+        toast.success(
+            "Applied Monday's hours to Tue–Fri. Click Save Settings to keep changes.",
+        );
     }
 
     function addBlockedDate(): void {
@@ -172,17 +292,22 @@ export function BookingSettingsTab({
         }));
     }
 
-    async function handleSaveSettings(event: FormEvent) {
-        event.preventDefault();
-        setSavingSettings(true);
+    function handleDiscardChanges(): void {
+        setForm(cloneSetting(savedSetting));
+        setServices(savedServices.map((item) => ({ ...item })));
+        toast.info('Discarded unsaved changes.');
+    }
 
+    async function persistSettings(): Promise<boolean> {
+        setSavingSettings(true);
+        const normalizedSlug = form.slug.trim().toLowerCase();
         const result = await patchJson<{
             message: string;
             slug: string;
             bookingUrl: string;
         }>(updateSettingsRoute.url(), {
             ...form,
-            slug: form.slug.trim().toLowerCase(),
+            slug: normalizedSlug,
         });
         setSavingSettings(false);
 
@@ -191,14 +316,20 @@ export function BookingSettingsTab({
             toast.error(
                 firstErr ?? result.message ?? 'Could not save settings.',
             );
-            return;
+            return false;
         }
 
-        toast.success(result.data.message);
-        onSaved(result.data.slug, result.data.bookingUrl, form.is_enabled);
+        const nextSaved = cloneSetting({
+            ...form,
+            slug: result.data.slug,
+        });
+        setSavedSetting(nextSaved);
+        setForm(cloneSetting(nextSaved));
+        onSaved(result.data.slug, result.data.bookingUrl, nextSaved.is_enabled);
+        return true;
     }
 
-    async function handleSaveServices() {
+    async function persistServices(): Promise<boolean> {
         setSavingServices(true);
         const result = await patchJson<{ message: string }>(
             updateServicesRoute.url(),
@@ -214,14 +345,63 @@ export function BookingSettingsTab({
 
         if (!result.ok) {
             toast.error(result.message ?? 'Could not update services.');
+            return false;
+        }
+
+        setSavedServices(services.map((item) => ({ ...item })));
+        return true;
+    }
+
+    async function handleSaveSettings(event: FormEvent) {
+        event.preventDefault();
+        const ok = await persistSettings();
+        if (ok) {
+            toast.success('Online booking settings saved.');
+        }
+    }
+
+    async function handleSaveServices() {
+        const ok = await persistServices();
+        if (ok) {
+            toast.success('Service online visibility updated.');
+        }
+    }
+
+    async function handleSaveDirtyFromBar() {
+        const needSettings = isSettingsDirty;
+        const needServices = isServicesDirty;
+
+        if (needSettings && needServices) {
+            const [settingsOk, servicesOk] = await Promise.all([
+                persistSettings(),
+                persistServices(),
+            ]);
+            if (settingsOk && servicesOk) {
+                toast.success('Booking settings and services saved.');
+            }
             return;
         }
 
-        toast.success(result.data?.message ?? 'Service visibility updated.');
+        if (needSettings) {
+            const ok = await persistSettings();
+            if (ok) {
+                toast.success('Online booking settings saved.');
+            }
+            return;
+        }
+
+        if (needServices) {
+            const ok = await persistServices();
+            if (ok) {
+                toast.success('Service online visibility updated.');
+            }
+        }
     }
 
+    const isSavingAny = savingSettings || savingServices;
+
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 pb-4">
             <form onSubmit={handleSaveSettings} className="space-y-6">
                 <Card className="border-border/80">
                     <CardHeader className="border-b border-dashed border-border/70 pb-4">
@@ -236,23 +416,35 @@ export function BookingSettingsTab({
                                     automatically or wait for staff approval.
                                 </CardDescription>
                             </div>
-                            <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2">
-                                <Switch
-                                    id="ob-enable"
-                                    checked={form.is_enabled}
-                                    onCheckedChange={(checked) =>
-                                        setForm((prev) => ({
-                                            ...prev,
-                                            is_enabled: checked,
-                                        }))
-                                    }
-                                />
-                                <Label
-                                    htmlFor="ob-enable"
-                                    className="cursor-pointer text-xs font-semibold"
-                                >
-                                    {form.is_enabled ? 'Live' : 'Paused'}
-                                </Label>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {isEnableStateDirty && (
+                                    <Badge
+                                        variant="outline"
+                                        className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                    >
+                                        {form.is_enabled
+                                            ? 'Unsaved — click Save to go live'
+                                            : 'Unsaved — click Save to pause'}
+                                    </Badge>
+                                )}
+                                <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 py-2">
+                                    <Switch
+                                        id="ob-enable"
+                                        checked={form.is_enabled}
+                                        onCheckedChange={(checked) =>
+                                            setForm((prev) => ({
+                                                ...prev,
+                                                is_enabled: checked,
+                                            }))
+                                        }
+                                    />
+                                    <Label
+                                        htmlFor="ob-enable"
+                                        className="cursor-pointer text-xs font-semibold"
+                                    >
+                                        {form.is_enabled ? 'Live' : 'Paused'}
+                                    </Label>
+                                </div>
                             </div>
                         </div>
                     </CardHeader>
@@ -542,12 +734,11 @@ export function BookingSettingsTab({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() =>
-                                    copyMondayTo(['tue', 'wed', 'thu', 'fri'])
-                                }
+                                title="Copies Monday's open/closed status, hours, and break into Tuesday–Friday in this form."
+                                onClick={applyMondayToWeekdays}
                             >
-                                <Copy className="mr-1.5 size-3.5" />
-                                Copy Mon → Fri
+                                <ListChecks className="mr-1.5 size-3.5 text-emerald-500" />
+                                Apply Mon to Tue–Fri
                             </Button>
                         </div>
                     </CardHeader>
@@ -561,9 +752,9 @@ export function BookingSettingsTab({
                                 return (
                                     <div
                                         key={key}
-                                        className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border/60 p-3 md:grid-cols-12"
+                                        className="flex flex-col gap-3 rounded-lg border border-border/60 p-3.5 lg:flex-row lg:items-center lg:justify-between"
                                     >
-                                        <div className="flex items-center gap-2.5 md:col-span-3">
+                                        <div className="flex w-36 shrink-0 items-center gap-2.5">
                                             <Switch
                                                 checked={rule.enabled}
                                                 onCheckedChange={(checked) =>
@@ -577,68 +768,84 @@ export function BookingSettingsTab({
                                             </span>
                                         </div>
                                         {rule.enabled ? (
-                                            <div className="flex flex-wrap items-center gap-2 md:col-span-9">
-                                                <Input
-                                                    type="time"
-                                                    value={rule.start}
-                                                    onChange={(e) =>
-                                                        updateDay(key, {
-                                                            start: e.target
-                                                                .value,
-                                                        })
-                                                    }
-                                                    className="h-8 w-28 text-xs"
-                                                />
-                                                <span className="text-xs text-muted-foreground">
-                                                    to
-                                                </span>
-                                                <Input
-                                                    type="time"
-                                                    value={rule.end}
-                                                    onChange={(e) =>
-                                                        updateDay(key, {
-                                                            end: e.target.value,
-                                                        })
-                                                    }
-                                                    className="h-8 w-28 text-xs"
-                                                />
-                                                <span className="ml-1 text-[11px] text-muted-foreground">
-                                                    Break:
-                                                </span>
-                                                <Input
-                                                    type="time"
-                                                    value={
-                                                        rule.break_start ?? ''
-                                                    }
-                                                    onChange={(e) =>
-                                                        updateDay(key, {
-                                                            break_start:
-                                                                e.target
-                                                                    .value ||
-                                                                null,
-                                                        })
-                                                    }
-                                                    className="h-8 w-28 text-xs"
-                                                />
-                                                <span className="text-xs text-muted-foreground">
-                                                    –
-                                                </span>
-                                                <Input
-                                                    type="time"
-                                                    value={rule.break_end ?? ''}
-                                                    onChange={(e) =>
-                                                        updateDay(key, {
-                                                            break_end:
-                                                                e.target
-                                                                    .value ||
-                                                                null,
-                                                        })
-                                                    }
-                                                    className="h-8 w-28 text-xs"
-                                                />
+                                            <div className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2.5">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="w-11 text-[11px] font-medium text-muted-foreground">
+                                                        Hours
+                                                    </span>
+                                                    <Input
+                                                        type="time"
+                                                        aria-label={`${label} opening time`}
+                                                        value={rule.start}
+                                                        onChange={(e) =>
+                                                            updateDay(key, {
+                                                                start: e.target
+                                                                    .value,
+                                                            })
+                                                        }
+                                                        className="h-9 w-[140px] min-w-[138px] shrink-0 px-2.5 text-xs tabular-nums dark:[color-scheme:dark]"
+                                                    />
+                                                    <span className="text-xs text-muted-foreground">
+                                                        to
+                                                    </span>
+                                                    <Input
+                                                        type="time"
+                                                        aria-label={`${label} closing time`}
+                                                        value={rule.end}
+                                                        onChange={(e) =>
+                                                            updateDay(key, {
+                                                                end: e.target
+                                                                    .value,
+                                                            })
+                                                        }
+                                                        className="h-9 w-[140px] min-w-[138px] shrink-0 px-2.5 text-xs tabular-nums dark:[color-scheme:dark]"
+                                                    />
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="w-11 text-[11px] font-medium text-muted-foreground">
+                                                        Break
+                                                    </span>
+                                                    <Input
+                                                        type="time"
+                                                        aria-label={`${label} break start`}
+                                                        value={
+                                                            rule.break_start ??
+                                                            ''
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateDay(key, {
+                                                                break_start:
+                                                                    e.target
+                                                                        .value ||
+                                                                    null,
+                                                            })
+                                                        }
+                                                        className="h-9 w-[140px] min-w-[138px] shrink-0 px-2.5 text-xs tabular-nums dark:[color-scheme:dark]"
+                                                    />
+                                                    <span className="text-xs text-muted-foreground">
+                                                        –
+                                                    </span>
+                                                    <Input
+                                                        type="time"
+                                                        aria-label={`${label} break end`}
+                                                        value={
+                                                            rule.break_end ?? ''
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateDay(key, {
+                                                                break_end:
+                                                                    e.target
+                                                                        .value ||
+                                                                    null,
+                                                            })
+                                                        }
+                                                        className="h-9 w-[140px] min-w-[138px] shrink-0 px-2.5 text-xs tabular-nums dark:[color-scheme:dark]"
+                                                    />
+                                                </div>
                                             </div>
                                         ) : (
-                                            <p className="text-xs text-muted-foreground md:col-span-9">
+                                            <p className="flex-1 text-xs text-muted-foreground">
                                                 Closed
                                             </p>
                                         )}
@@ -659,7 +866,7 @@ export function BookingSettingsTab({
                                     onChange={(e) =>
                                         setBlockedDateInput(e.target.value)
                                     }
-                                    className="h-9 w-44 text-xs"
+                                    className="h-9 w-44 text-xs dark:[color-scheme:dark]"
                                 />
                                 <Button
                                     type="button"
@@ -703,7 +910,7 @@ export function BookingSettingsTab({
                             Slot &amp; Capacity Rules
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="grid grid-cols-2 gap-4 pt-5 md:grid-cols-3">
+                    <CardContent className="grid grid-cols-1 gap-4 pt-5 sm:grid-cols-2 md:grid-cols-3">
                         <div className="space-y-1.5">
                             <Label className="text-xs">Slot Interval</Label>
                             <Select
@@ -800,7 +1007,16 @@ export function BookingSettingsTab({
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-xs">Max Advance Days</Label>
+                            <div className="flex items-center justify-between gap-2">
+                                <Label className="text-xs">
+                                    Max Advance Days
+                                </Label>
+                                <span className="text-[11px] text-muted-foreground tabular-nums">
+                                    {formatAdvanceDaysReadout(
+                                        form.max_advance_days,
+                                    )}
+                                </span>
+                            </div>
                             <Input
                                 type="number"
                                 min={1}
@@ -809,12 +1025,38 @@ export function BookingSettingsTab({
                                 onChange={(e) =>
                                     setForm((prev) => ({
                                         ...prev,
-                                        max_advance_days:
-                                            Number(e.target.value) || 30,
+                                        max_advance_days: Math.min(
+                                            180,
+                                            Math.max(
+                                                1,
+                                                Number(e.target.value) || 30,
+                                            ),
+                                        ),
                                     }))
                                 }
                                 className="tabular-nums"
                             />
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                                {[14, 30, 60, 90].map((preset) => (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        onClick={() =>
+                                            setForm((prev) => ({
+                                                ...prev,
+                                                max_advance_days: preset,
+                                            }))
+                                        }
+                                        className={`rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors ${
+                                            form.max_advance_days === preset
+                                                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                : 'border-border bg-muted/30 text-muted-foreground hover:text-foreground'
+                                        }`}
+                                    >
+                                        {preset}d
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </CardContent>
                 </Card>
@@ -822,7 +1064,11 @@ export function BookingSettingsTab({
                 <div className="flex justify-end">
                     <Button
                         type="submit"
-                        disabled={savingSettings || !slugState.available}
+                        disabled={
+                            savingSettings ||
+                            !isSettingsDirty ||
+                            !slugState.available
+                        }
                         className="bg-emerald-600 text-white hover:bg-emerald-700"
                     >
                         {savingSettings ? (
@@ -846,17 +1092,31 @@ export function BookingSettingsTab({
                             booking page and optionally override duration.
                         </CardDescription>
                     </div>
-                    <Button
-                        type="button"
-                        size="sm"
-                        disabled={savingServices || services.length === 0}
-                        onClick={() => void handleSaveServices()}
-                    >
-                        {savingServices && (
-                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                    <div className="flex items-center gap-2">
+                        {isServicesDirty && (
+                            <Badge
+                                variant="outline"
+                                className="border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            >
+                                Unsaved
+                            </Badge>
                         )}
-                        Save Services
-                    </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={
+                                savingServices ||
+                                !isServicesDirty ||
+                                services.length === 0
+                            }
+                            onClick={() => void handleSaveServices()}
+                        >
+                            {savingServices && (
+                                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                            )}
+                            Save Services
+                        </Button>
+                    </div>
                 </CardHeader>
                 <CardContent className="p-0">
                     {services.length === 0 ? (
@@ -975,6 +1235,59 @@ export function BookingSettingsTab({
                     )}
                 </CardContent>
             </Card>
+
+            {isAnyDirty && (
+                <div
+                    role="region"
+                    aria-label="Unsaved changes"
+                    className="sticky bottom-4 z-30 flex flex-col gap-3 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-xl shadow-black/25 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                        <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-amber-400" />
+                        <span className="font-medium">
+                            {isSettingsDirty && isServicesDirty
+                                ? 'You have unsaved booking settings and service visibility changes.'
+                                : isSettingsDirty
+                                  ? 'You have unsaved booking changes.'
+                                  : 'You have unsaved service visibility changes.'}
+                        </span>
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end gap-2">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={isSavingAny}
+                            onClick={handleDiscardChanges}
+                            className="text-slate-300 hover:bg-slate-800 hover:text-white"
+                        >
+                            <RotateCcw className="mr-1.5 size-3.5" />
+                            Discard
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={
+                                isSavingAny ||
+                                (isSettingsDirty && !slugState.available)
+                            }
+                            onClick={() => void handleSaveDirtyFromBar()}
+                            className="bg-emerald-600 text-white hover:bg-emerald-500"
+                        >
+                            {isSavingAny ? (
+                                <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                            ) : (
+                                <Save className="mr-1.5 size-3.5" />
+                            )}
+                            {isSettingsDirty && isServicesDirty
+                                ? 'Save All Changes'
+                                : isSettingsDirty
+                                  ? 'Save Settings'
+                                  : 'Save Services'}
+                        </Button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
