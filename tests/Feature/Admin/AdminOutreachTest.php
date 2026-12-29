@@ -1,0 +1,518 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\OrganizationRole;
+use App\Jobs\SendOutreachEmailJob;
+use App\Mail\OutreachEmail;
+use App\Models\Organization;
+use App\Models\OutreachCampaign;
+use App\Models\OutreachRecipient;
+use App\Models\OutreachSender;
+use App\Models\OutreachTemplate;
+use App\Models\SuppressedEmail;
+use App\Models\User;
+use App\Services\OutreachCampaignService;
+use App\Services\OutreachMailerService;
+use App\Services\OutreachTemplateRenderer;
+use Carbon\CarbonImmutable;
+use Database\Seeders\OutreachDefaultsSeeder;
+use Illuminate\Bus\PendingBatch;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
+use Tests\TestCase;
+
+class AdminOutreachTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function createSuperAdmin(): User
+    {
+        $admin = User::factory()->create([
+            'name' => 'Super Admin',
+            'email' => 'admin@folixdesk.com',
+        ]);
+        $admin->forceFill(['is_super_admin' => true])->save();
+
+        return $admin;
+    }
+
+    private function createRegularOwner(): User
+    {
+        $org = Organization::query()->create([
+            'name' => 'Regular Workspace',
+            'slug' => 'regular-'.Str::lower(Str::random(6)),
+            'timezone' => 'Asia/Manila',
+            'default_currency' => 'PHP',
+            'onboarding_completed_at' => now(),
+            'plan_tier' => Organization::PLAN_PILOT,
+            'subscription_status' => Organization::SUBSCRIPTION_ACTIVE,
+        ]);
+
+        return User::factory()->memberOf($org, OrganizationRole::Owner->value)->create();
+    }
+
+    private function createDefaultSender(array $overrides = []): OutreachSender
+    {
+        return OutreachSender::query()->create([
+            'label' => 'Kenneth (Personal)',
+            'from_name' => 'Kenneth Ryan Dy',
+            'from_email' => 'kennethryandy@folixdesk.com',
+            'reply_to_email' => 'kennethryandy@folixdesk.com',
+            'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+            'daily_limit' => 30,
+            'is_default' => true,
+            'is_active' => true,
+            ...$overrides,
+        ]);
+    }
+
+    public function test_non_super_admin_receives_403_on_all_outreach_routes(): void
+    {
+        $owner = $this->createRegularOwner();
+        $sender = $this->createDefaultSender();
+        $template = OutreachTemplate::query()->create([
+            'name' => 'Intro',
+            'category' => OutreachTemplate::CATEGORY_CLINIC,
+            'subject' => 'Hi',
+            'body_text' => 'Hello',
+        ]);
+        $suppression = SuppressedEmail::query()->create([
+            'email' => 'stop@example.com',
+            'reason' => SuppressedEmail::REASON_MANUAL,
+        ]);
+        $campaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Private Campaign',
+            'subject' => 'Hello',
+            'body_text' => 'Body',
+            'delay_seconds' => 45,
+            'status' => OutreachCampaign::STATUS_QUEUED,
+            'total_count' => 1,
+            'created_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get('/admin/outreach')->assertForbidden();
+        $this->actingAs($owner)->postJson('/admin/outreach/parse', ['raw_text' => 'a@b.com'])->assertForbidden();
+        $this->actingAs($owner)->postJson('/admin/outreach/test', [
+            'sender_id' => $sender->id,
+            'subject' => 'Test',
+            'body_text' => 'Body',
+        ])->assertForbidden();
+        $this->actingAs($owner)->post('/admin/outreach/campaigns', [
+            'name' => 'Nope',
+            'sender_id' => $sender->id,
+            'subject' => 'Hi',
+            'body_text' => 'Body',
+            'delay_seconds' => 45,
+            'recipients' => [['email' => 'test@clinic.ph']],
+        ])->assertForbidden();
+        $this->actingAs($owner)->get("/admin/outreach/campaigns/{$campaign->id}")->assertForbidden();
+        $this->actingAs($owner)->getJson("/admin/outreach/campaigns/{$campaign->id}/progress")->assertForbidden();
+        $this->actingAs($owner)->postJson("/admin/outreach/campaigns/{$campaign->id}/cancel")->assertForbidden();
+        $this->actingAs($owner)->postJson("/admin/outreach/campaigns/{$campaign->id}/retry-failed")->assertForbidden();
+        $this->actingAs($owner)->postJson('/admin/outreach/senders', [])->assertForbidden();
+        $this->actingAs($owner)->patchJson("/admin/outreach/senders/{$sender->id}", [])->assertForbidden();
+        $this->actingAs($owner)->deleteJson("/admin/outreach/senders/{$sender->id}")->assertForbidden();
+        $this->actingAs($owner)->postJson('/admin/outreach/templates', [])->assertForbidden();
+        $this->actingAs($owner)->patchJson("/admin/outreach/templates/{$template->id}", [])->assertForbidden();
+        $this->actingAs($owner)->deleteJson("/admin/outreach/templates/{$template->id}")->assertForbidden();
+        $this->actingAs($owner)->postJson('/admin/outreach/suppressions', ['email' => 'x@y.com'])->assertForbidden();
+        $this->actingAs($owner)->deleteJson("/admin/outreach/suppressions/{$suppression->id}")->assertForbidden();
+    }
+
+    public function test_recipient_parsing_handles_formats_duplicates_invalids_suppressed_and_contacted(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $sender = $this->createDefaultSender();
+
+        SuppressedEmail::query()->create([
+            'email' => 'optout@clinic.ph',
+            'reason' => SuppressedEmail::REASON_REPLIED_STOP,
+        ]);
+
+        $pastCampaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Past Wave',
+            'subject' => 'Hi',
+            'body_text' => 'Body',
+            'delay_seconds' => 45,
+            'status' => OutreachCampaign::STATUS_COMPLETED,
+            'total_count' => 1,
+            'sent_count' => 1,
+            'created_by' => $admin->id,
+        ]);
+        OutreachRecipient::query()->create([
+            'campaign_id' => $pastCampaign->id,
+            'email' => 'already@clinic.ph',
+            'status' => OutreachRecipient::STATUS_SENT,
+            'sent_at' => now()->subDays(5),
+        ]);
+
+        $raw = implode("\n", [
+            'email, business_name, city',
+            'one@clinic.ph',
+            'two@dental.ph, Smile Craft, Davao City',
+            'Glow Salon <THREE@SALON.PH>, Cebu City',
+            'one@clinic.ph, Duplicate Entry',
+            'not-an-email',
+            'optout@clinic.ph, Suppressed Clinic',
+            'already@clinic.ph, Already Sent Clinic',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson('/admin/outreach/parse', [
+                'raw_text' => $raw,
+                'skip_previously_contacted' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('summary.valid_count', 3)
+            ->assertJsonPath('summary.duplicate_count', 1)
+            ->assertJsonPath('summary.invalid_count', 1)
+            ->assertJsonPath('summary.suppressed_count', 1)
+            ->assertJsonPath('summary.already_contacted_count', 1)
+            ->assertJsonPath('valid.0.email', 'one@clinic.ph')
+            ->assertJsonPath('valid.1.business_name', 'Smile Craft')
+            ->assertJsonPath('valid.1.city', 'Davao City')
+            ->assertJsonPath('valid.2.email', 'three@salon.ph')
+            ->assertJsonPath('valid.2.business_name', 'Glow Salon');
+
+        // Re-parse with skip_previously_contacted = false
+        $this->actingAs($admin)
+            ->postJson('/admin/outreach/parse', [
+                'raw_text' => $raw,
+                'skip_previously_contacted' => false,
+            ])
+            ->assertOk()
+            ->assertJsonPath('summary.valid_count', 4)
+            ->assertJsonPath('summary.already_contacted_count', 0);
+
+        // CSV upload parsing
+        $csvContent = "Email,Business,City\nalpha@vet.ph,PawCare Vet,Davao\nbad-row,Nope,Manila\n";
+        $file = UploadedFile::fake()->createWithContent('leads.csv', $csvContent);
+
+        $this->actingAs($admin)
+            ->post('/admin/outreach/parse', [
+                'csv_file' => $file,
+                'skip_previously_contacted' => true,
+            ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('summary.valid_count', 1)
+            ->assertJsonPath('summary.invalid_count', 1)
+            ->assertJsonPath('valid.0.email', 'alpha@vet.ph')
+            ->assertJsonPath('valid.0.business_name', 'PawCare Vet')
+            ->assertJsonPath('valid.0.city', 'Davao');
+    }
+
+    public function test_template_renderer_substitutes_variables_uses_fallbacks_and_strips_header_injection(): void
+    {
+        $renderer = app(OutreachTemplateRenderer::class);
+
+        $rendered = $renderer->render(
+            "Hello {{business_name}}\r\nBcc: evil@attacker.com",
+            "Hi {{business_name}},\n\nVisiting {{city}}? Check {{site_url}}.\n\nBest,\n{{sender_name}}",
+            [
+                'business_name' => 'Bright Smile Dental',
+                'city' => 'Davao City',
+                'sender_name' => 'Kenneth',
+            ],
+        );
+
+        $this->assertStringNotContainsString("\r", $rendered['subject']);
+        $this->assertStringNotContainsString("\n", $rendered['subject']);
+        $this->assertStringContainsString('Bright Smile Dental', $rendered['subject']);
+        $this->assertStringContainsString('Hi Bright Smile Dental,', $rendered['text']);
+        $this->assertStringContainsString('Visiting Davao City?', $rendered['text']);
+        $this->assertStringContainsString('https://folixdesk.com', $rendered['text']);
+        $this->assertStringContainsString('Best,'."\n".'Kenneth', $rendered['text']);
+        $this->assertStringContainsString('<a href="https://folixdesk.com"', $rendered['html']);
+
+        $fallback = $renderer->render(
+            'Hi {{business_name}}',
+            'Hi {{business_name}} in {{city}}',
+            ['business_name' => '', 'city' => null],
+        );
+
+        $this->assertSame('Hi there', $fallback['subject']);
+        $this->assertSame('Hi there in your area', $fallback['text']);
+    }
+
+    public function test_campaign_creation_dispatches_batch_with_staggered_delays_on_default_queue(): void
+    {
+        Bus::fake();
+
+        $admin = $this->createSuperAdmin();
+        $sender = $this->createDefaultSender();
+
+        $response = $this->actingAs($admin)->post('/admin/outreach/campaigns', [
+            'name' => 'Davao Clinics Wave 1',
+            'sender_id' => $sender->id,
+            'subject' => 'Quick tool for {{business_name}}',
+            'body_text' => 'Hi {{business_name}}, check {{site_url}}.',
+            'delay_seconds' => 45,
+            'skip_previously_contacted' => true,
+            'recipients' => [
+                ['email' => 'first@clinic.ph', 'business_name' => 'First Clinic', 'city' => 'Davao'],
+                ['email' => 'second@clinic.ph', 'business_name' => 'Second Clinic', 'city' => 'Davao'],
+                ['email' => 'third@clinic.ph', 'business_name' => 'Third Clinic', 'city' => 'Cebu'],
+            ],
+        ]);
+
+        $campaign = OutreachCampaign::query()->firstOrFail();
+        $response->assertRedirect("/admin/outreach/campaigns/{$campaign->id}");
+        $this->assertSame(3, $campaign->total_count);
+        $this->assertSame(OutreachCampaign::STATUS_QUEUED, $campaign->status);
+
+        Bus::assertBatched(static function (PendingBatch $batch): bool {
+            if (! $batch->allowsFailures() || $batch->jobs->count() !== 3) {
+                return false;
+            }
+
+            /** @var array<int, SendOutreachEmailJob> $jobs */
+            $jobs = $batch->jobs->all();
+            foreach ($jobs as $job) {
+                if (! $job instanceof SendOutreachEmailJob) {
+                    return false;
+                }
+                if ($job->queue !== null) {
+                    return false;
+                }
+            }
+
+            $delay0 = $jobs[0]->delay;
+            $delay1 = $jobs[1]->delay;
+            $delay2 = $jobs[2]->delay;
+
+            if ($delay0 !== null || ! $delay1 instanceof \DateTimeInterface || ! $delay2 instanceof \DateTimeInterface) {
+                return false;
+            }
+
+            $diff = $delay2->getTimestamp() - $delay1->getTimestamp();
+
+            return $diff === 45;
+        });
+    }
+
+    public function test_send_job_sends_mail_respects_suppression_enforces_daily_cap_and_sanitizes_errors(): void
+    {
+        Mail::fake();
+
+        $admin = $this->createSuperAdmin();
+        $sender = $this->createDefaultSender([
+            'mailer_mode' => OutreachSender::MAILER_CUSTOM_SMTP,
+            'smtp_host' => 'smtp.hostinger.com',
+            'smtp_port' => 587,
+            'smtp_encryption' => OutreachSender::ENCRYPTION_TLS,
+            'smtp_username' => 'kennethryandy@folixdesk.com',
+            'smtp_password' => 'SuperSecretSmtpPass!99',
+            'daily_limit' => 2,
+        ]);
+
+        $campaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Cap Test Campaign',
+            'subject' => 'Hi {{business_name}}',
+            'body_text' => 'Hello {{business_name}} in {{city}}',
+            'delay_seconds' => 45,
+            'status' => OutreachCampaign::STATUS_QUEUED,
+            'total_count' => 4,
+            'created_by' => $admin->id,
+        ]);
+
+        $r1 = OutreachRecipient::query()->create([
+            'campaign_id' => $campaign->id,
+            'email' => 'one@clinic.ph',
+            'business_name' => 'One Clinic',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+        $r2 = OutreachRecipient::query()->create([
+            'campaign_id' => $campaign->id,
+            'email' => 'suppressed@clinic.ph',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+        $r3 = OutreachRecipient::query()->create([
+            'campaign_id' => $campaign->id,
+            'email' => 'two@clinic.ph',
+            'business_name' => 'Two Clinic',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+        $r4 = OutreachRecipient::query()->create([
+            'campaign_id' => $campaign->id,
+            'email' => 'three@clinic.ph',
+            'business_name' => 'Three Clinic',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+
+        // Add r2 to suppression AFTER queueing
+        SuppressedEmail::query()->create([
+            'email' => 'suppressed@clinic.ph',
+            'reason' => SuppressedEmail::REASON_UNSUBSCRIBED,
+        ]);
+
+        $mailerService = app(OutreachMailerService::class);
+        $renderer = app(OutreachTemplateRenderer::class);
+        $campaignService = app(OutreachCampaignService::class);
+
+        (new SendOutreachEmailJob($r1->id))->handle($mailerService, $renderer, $campaignService);
+        (new SendOutreachEmailJob($r2->id))->handle($mailerService, $renderer, $campaignService);
+        (new SendOutreachEmailJob($r3->id))->handle($mailerService, $renderer, $campaignService);
+        (new SendOutreachEmailJob($r4->id))->handle($mailerService, $renderer, $campaignService);
+
+        Mail::assertSent(OutreachEmail::class, 2);
+        Mail::assertSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('one@clinic.ph'));
+        Mail::assertSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('two@clinic.ph'));
+        Mail::assertNotSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('suppressed@clinic.ph'));
+        Mail::assertNotSent(OutreachEmail::class, static fn (OutreachEmail $mail): bool => $mail->hasTo('three@clinic.ph'));
+
+        $campaign->refresh();
+        $this->assertSame(OutreachCampaign::STATUS_COMPLETED, $campaign->status);
+        $this->assertSame(2, $campaign->sent_count);
+        $this->assertSame(2, $campaign->skipped_count);
+        $this->assertSame(OutreachRecipient::SKIP_SUPPRESSED, $r2->fresh()?->skip_reason);
+        $this->assertSame(OutreachRecipient::SKIP_DAILY_LIMIT, $r4->fresh()?->skip_reason);
+
+        // Verify failed() sanitizes SMTP password out of error_message
+        $rFail = OutreachRecipient::query()->create([
+            'campaign_id' => $campaign->id,
+            'email' => 'fail@clinic.ph',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+        (new SendOutreachEmailJob($rFail->id))->failed(
+            new RuntimeException('AUTH failed with password SuperSecretSmtpPass!99 on smtp.hostinger.com'),
+        );
+
+        $rFail->refresh();
+        $this->assertSame(OutreachRecipient::STATUS_FAILED, $rFail->status);
+        $this->assertStringNotContainsString('SuperSecretSmtpPass!99', (string) $rFail->error_message);
+        $this->assertStringContainsString('[redacted]', (string) $rFail->error_message);
+        $this->assertSame(1, $campaign->fresh()?->failed_count);
+    }
+
+    public function test_smtp_password_is_encrypted_at_rest_and_never_serialized_to_inertia_or_json(): void
+    {
+        $admin = $this->createSuperAdmin();
+        $plainSecret = 'MyUltraSecretSmtpPass!2026';
+
+        $response = $this->actingAs($admin)->postJson('/admin/outreach/senders', [
+            'label' => 'Hostinger Outreach',
+            'from_name' => 'Kenneth Ryan Dy',
+            'from_email' => 'kennethryandy@folixdesk.com',
+            'reply_to_email' => 'kennethryandy@folixdesk.com',
+            'mailer_mode' => OutreachSender::MAILER_CUSTOM_SMTP,
+            'smtp_host' => 'smtp.hostinger.com',
+            'smtp_port' => 587,
+            'smtp_encryption' => OutreachSender::ENCRYPTION_TLS,
+            'smtp_username' => 'kennethryandy@folixdesk.com',
+            'smtp_password' => $plainSecret,
+            'daily_limit' => 25,
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('sender.has_smtp_password', true)
+            ->assertJsonMissingPath('sender.smtp_password');
+        $this->assertStringNotContainsString($plainSecret, $response->getContent() ?: '');
+
+        $sender = OutreachSender::query()->firstOrFail();
+        $rawDbPassword = (string) DB::table('outreach_senders')->where('id', $sender->id)->value('smtp_password');
+
+        $this->assertNotSame($plainSecret, $rawDbPassword);
+        $this->assertNotEmpty($rawDbPassword);
+        $this->assertSame($plainSecret, $sender->smtp_password);
+
+        // Verify Inertia page never exposes smtp_password or plaintext secret
+        $pageResponse = $this->actingAs($admin)->get('/admin/outreach');
+        $pageResponse->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/outreach/index')
+                ->where('senders.0.has_smtp_password', true)
+                ->missing('senders.0.smtp_password')
+            );
+        $this->assertStringNotContainsString($plainSecret, $pageResponse->getContent() ?: '');
+    }
+
+    public function test_cancel_and_retry_failed_endpoints_and_seeder_idempotency(): void
+    {
+        Bus::fake();
+
+        $this->seed(OutreachDefaultsSeeder::class);
+        $this->seed(OutreachDefaultsSeeder::class);
+
+        $this->assertSame(1, OutreachSender::query()->count());
+        $this->assertSame(3, OutreachTemplate::query()->count());
+
+        $admin = $this->createSuperAdmin();
+        $sender = OutreachSender::query()->firstOrFail();
+
+        // Cancel test
+        $activeCampaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Active Cancel Test',
+            'subject' => 'Hi',
+            'body_text' => 'Body',
+            'delay_seconds' => 45,
+            'status' => OutreachCampaign::STATUS_QUEUED,
+            'total_count' => 2,
+            'created_by' => $admin->id,
+        ]);
+        $sentRow = OutreachRecipient::query()->create([
+            'campaign_id' => $activeCampaign->id,
+            'email' => 'sent@clinic.ph',
+            'status' => OutreachRecipient::STATUS_SENT,
+            'sent_at' => CarbonImmutable::now(),
+        ]);
+        $queuedRow = OutreachRecipient::query()->create([
+            'campaign_id' => $activeCampaign->id,
+            'email' => 'queued@clinic.ph',
+            'status' => OutreachRecipient::STATUS_QUEUED,
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson("/admin/outreach/campaigns/{$activeCampaign->id}/cancel")
+            ->assertOk()
+            ->assertJsonPath('campaign.status', OutreachCampaign::STATUS_CANCELLED)
+            ->assertJsonPath('campaign.sent_count', 1)
+            ->assertJsonPath('campaign.skipped_count', 1);
+
+        $this->assertSame(OutreachRecipient::STATUS_SENT, $sentRow->fresh()?->status);
+        $this->assertSame(OutreachRecipient::SKIP_CANCELLED, $queuedRow->fresh()?->skip_reason);
+
+        // Retry failed test
+        $failedCampaign = OutreachCampaign::query()->create([
+            'sender_id' => $sender->id,
+            'name' => 'Retry Test',
+            'subject' => 'Hi',
+            'body_text' => 'Body',
+            'delay_seconds' => 30,
+            'status' => OutreachCampaign::STATUS_FAILED,
+            'total_count' => 1,
+            'failed_count' => 1,
+            'created_by' => $admin->id,
+        ]);
+        $failedRow = OutreachRecipient::query()->create([
+            'campaign_id' => $failedCampaign->id,
+            'email' => 'retry@clinic.ph',
+            'status' => OutreachRecipient::STATUS_FAILED,
+            'error_message' => 'Temporary timeout',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson("/admin/outreach/campaigns/{$failedCampaign->id}/retry-failed")
+            ->assertOk()
+            ->assertJsonPath('campaign.status', OutreachCampaign::STATUS_QUEUED)
+            ->assertJsonPath('campaign.failed_count', 0)
+            ->assertJsonPath('campaign.pending_count', 1);
+
+        $this->assertSame(OutreachRecipient::STATUS_QUEUED, $failedRow->fresh()?->status);
+        $this->assertNull($failedRow->fresh()?->error_message);
+
+        Bus::assertBatched(static fn (PendingBatch $batch): bool => $batch->jobs->count() === 1);
+    }
+}
