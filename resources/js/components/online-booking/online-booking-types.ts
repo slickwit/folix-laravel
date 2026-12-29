@@ -53,6 +53,9 @@ export type OnlineBookingRequestItem = {
     staff_note: string | null;
     source_channel: string | null;
     has_conflict: boolean;
+    conflict_type: 'none' | 'overlap' | 'buffer';
+    conflict_message: string | null;
+    conflict_gap_minutes: number | null;
     created_at: string | null;
     handled_at: string | null;
     replies: {

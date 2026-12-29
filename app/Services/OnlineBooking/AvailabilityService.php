@@ -293,6 +293,131 @@ final class AvailabilityService
     }
 
     /**
+     * Evaluate conflicts for a booking window using strict half-open [start, end)
+     * math and applying buffer_minutes exactly 1x to distinguish hard overlaps
+     * from turnaround buffer-gap proximities.
+     *
+     * @return array{
+     *     has_conflict: bool,
+     *     conflict_type: 'none'|'overlap'|'buffer',
+     *     conflict_message: string|null,
+     *     conflict_gap_minutes: int|null
+     * }
+     */
+    public function describeConflict(
+        Organization $organization,
+        OnlineBookingSetting $setting,
+        CarbonImmutable $startUtc,
+        CarbonImmutable $endUtc,
+        ?string $ignoreBookingRequestId = null,
+        ?string $ignoreAppointmentId = null,
+    ): array {
+        $none = [
+            'has_conflict' => false,
+            'conflict_type' => 'none',
+            'conflict_message' => null,
+            'conflict_gap_minutes' => null,
+        ];
+
+        $buffer = max(0, (int) $setting->buffer_minutes);
+        $maxConcurrent = $setting->effectiveMaxConcurrentBookings();
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+
+        $windowStartUtc = $startUtc->subMinutes($buffer);
+        $windowEndUtc = $endUtc->addMinutes($buffer);
+
+        $entries = $this->loadOccupiedEntries(
+            $organization->id,
+            $windowStartUtc,
+            $windowEndUtc,
+            $ignoreBookingRequestId,
+            $ignoreAppointmentId,
+        );
+
+        if ($entries === []) {
+            return $none;
+        }
+
+        $candidateStartLocal = $startUtc->setTimezone($timezone);
+
+        /** @var list<array{gap: int, message: string}> $hardOverlaps */
+        $hardOverlaps = [];
+        /** @var list<array{gap: int, message: string}> $bufferConflicts */
+        $bufferConflicts = [];
+
+        foreach ($entries as $entry) {
+            $occStartUtc = $entry['start'];
+            $occEndUtc = $entry['end'];
+            $kindLabel = $entry['kind'] === 'appointment' ? 'appointment' : 'pending request';
+
+            $occStartLocal = $occStartUtc->setTimezone($timezone);
+            $occEndLocal = $occEndUtc->setTimezone($timezone);
+
+            $startFmt = $occStartLocal->isSameDay($candidateStartLocal)
+                ? $occStartLocal->format('g:i A')
+                : $occStartLocal->format('M j, g:i A');
+            $endFmt = $occEndLocal->isSameDay($occStartLocal)
+                ? $occEndLocal->format('g:i A')
+                : $occEndLocal->format('M j, g:i A');
+            $range = "{$startFmt}–{$endFmt}";
+
+            if ($occStartUtc->lt($endUtc) && $occEndUtc->gt($startUtc)) {
+                $overlapSeconds = min($endUtc->getTimestamp(), $occEndUtc->getTimestamp())
+                    - max($startUtc->getTimestamp(), $occStartUtc->getTimestamp());
+                $overlapMinutes = max(1, (int) round($overlapSeconds / 60));
+
+                $hardOverlaps[] = [
+                    'gap' => -$overlapMinutes,
+                    'message' => "Overlaps with {$range} {$kindLabel}",
+                ];
+
+                continue;
+            }
+
+            if ($buffer > 0 && $occStartUtc->lt($windowEndUtc) && $occEndUtc->gt($windowStartUtc)) {
+                $gapSeconds = max(
+                    $occStartUtc->getTimestamp() - $endUtc->getTimestamp(),
+                    $startUtc->getTimestamp() - $occEndUtc->getTimestamp(),
+                );
+                $gapMinutes = max(0, (int) round($gapSeconds / 60));
+
+                $message = $gapMinutes === 0
+                    ? "Back-to-back with {$range} {$kindLabel} (inside {$buffer}-min buffer)"
+                    : "{$gapMinutes} min from {$range} {$kindLabel} (inside {$buffer}-min buffer)";
+
+                $bufferConflicts[] = [
+                    'gap' => $gapMinutes,
+                    'message' => $message,
+                ];
+            }
+        }
+
+        if (count($hardOverlaps) >= $maxConcurrent) {
+            usort($hardOverlaps, static fn (array $a, array $b): int => $a['gap'] <=> $b['gap']);
+
+            return [
+                'has_conflict' => true,
+                'conflict_type' => 'overlap',
+                'conflict_message' => $hardOverlaps[0]['message'],
+                'conflict_gap_minutes' => $hardOverlaps[0]['gap'],
+            ];
+        }
+
+        if ($buffer > 0 && (count($hardOverlaps) + count($bufferConflicts)) >= $maxConcurrent) {
+            usort($bufferConflicts, static fn (array $a, array $b): int => $a['gap'] <=> $b['gap']);
+
+            return [
+                'has_conflict' => true,
+                'conflict_type' => 'buffer',
+                'conflict_message' => $bufferConflicts[0]['message'],
+                'conflict_gap_minutes' => $bufferConflicts[0]['gap'],
+            ];
+        }
+
+        return $none;
+    }
+
+    /**
      * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>
      */
     private function loadOccupiedIntervals(
@@ -302,7 +427,29 @@ final class AvailabilityService
         ?string $ignoreBookingRequestId = null,
         ?string $ignoreAppointmentId = null,
     ): array {
-        $intervals = [];
+        return array_map(
+            static fn (array $entry): array => [$entry['start'], $entry['end']],
+            $this->loadOccupiedEntries(
+                $organizationId,
+                $rangeStartUtc,
+                $rangeEndUtc,
+                $ignoreBookingRequestId,
+                $ignoreAppointmentId,
+            ),
+        );
+    }
+
+    /**
+     * @return list<array{kind: 'appointment'|'pending_request', start: CarbonImmutable, end: CarbonImmutable}>
+     */
+    private function loadOccupiedEntries(
+        string $organizationId,
+        CarbonImmutable $rangeStartUtc,
+        CarbonImmutable $rangeEndUtc,
+        ?string $ignoreBookingRequestId = null,
+        ?string $ignoreAppointmentId = null,
+    ): array {
+        $entries = [];
 
         $appointmentQuery = Appointment::withoutGlobalScopes()
             ->where('organization_id', $organizationId)
@@ -316,9 +463,10 @@ final class AvailabilityService
 
         $appointments = $appointmentQuery->get(['scheduled_start_at', 'scheduled_end_at']);
         foreach ($appointments as $appointment) {
-            $intervals[] = [
-                CarbonImmutable::instance($appointment->scheduled_start_at)->utc(),
-                CarbonImmutable::instance($appointment->scheduled_end_at)->utc(),
+            $entries[] = [
+                'kind' => 'appointment',
+                'start' => CarbonImmutable::instance($appointment->scheduled_start_at)->utc(),
+                'end' => CarbonImmutable::instance($appointment->scheduled_end_at)->utc(),
             ];
         }
 
@@ -335,13 +483,14 @@ final class AvailabilityService
 
         $pendingRequests = $pendingQuery->get(['requested_start_at', 'requested_end_at']);
         foreach ($pendingRequests as $pending) {
-            $intervals[] = [
-                $pending->requested_start_at->utc(),
-                $pending->requested_end_at->utc(),
+            $entries[] = [
+                'kind' => 'pending_request',
+                'start' => $pending->requested_start_at->utc(),
+                'end' => $pending->requested_end_at->utc(),
             ];
         }
 
-        return $intervals;
+        return $entries;
     }
 
     private function parseLocalTime(CarbonImmutable $dayLocal, string $timeHm): ?CarbonImmutable

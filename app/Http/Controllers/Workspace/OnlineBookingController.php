@@ -90,16 +90,25 @@ class OnlineBookingController extends Controller
                 ? 'Today'
                 : ($startLocal->isSameDay($tomorrowLocal) ? 'Tomorrow' : null);
 
-            $bufferMinutes = max(0, $setting->buffer_minutes);
-            $hasConflict = $booking->status === OnlineBookingRequest::STATUS_PENDING
-                && $availability->hasOverlapConflict(
-                    $organization->id,
-                    $booking->requested_start_at->utc()->subMinutes($bufferMinutes),
-                    $booking->requested_end_at->utc()->addMinutes($bufferMinutes),
-                    $setting->effectiveMaxConcurrentBookings(),
+            $conflict = $booking->status === OnlineBookingRequest::STATUS_PENDING
+                ? $availability->describeConflict(
+                    $organization,
+                    $setting,
+                    $booking->requested_start_at->utc(),
+                    $booking->requested_end_at->utc(),
                     ignoreBookingRequestId: $booking->id,
                     ignoreAppointmentId: $booking->appointment_id,
-                );
+                )
+                : [
+                    'has_conflict' => false,
+                    'conflict_type' => 'none',
+                    'conflict_message' => null,
+                    'conflict_gap_minutes' => null,
+                ];
+
+            $timeLabel = $startLocal->isSameDay($endLocal)
+                ? $startLocal->format('g:i A').' – '.$endLocal->format('g:i A')
+                : $startLocal->format('g:i A').' – '.$endLocal->format('M j, g:i A');
 
             return [
                 'id' => $booking->id,
@@ -116,12 +125,15 @@ class OnlineBookingController extends Controller
                 'requested_date' => $startLocal->format('Y-m-d'),
                 'requested_time' => $startLocal->format('H:i'),
                 'date_label' => $startLocal->format('D, M j, Y'),
-                'time_label' => $startLocal->format('g:i A').' – '.$endLocal->format('g:i A'),
+                'time_label' => $timeLabel,
                 'day_tag' => $dayTag,
                 'status' => $booking->status,
                 'staff_note' => $booking->staff_note,
                 'source_channel' => $booking->source_channel,
-                'has_conflict' => $hasConflict,
+                'has_conflict' => $conflict['has_conflict'],
+                'conflict_type' => $conflict['conflict_type'],
+                'conflict_message' => $conflict['conflict_message'],
+                'conflict_gap_minutes' => $conflict['conflict_gap_minutes'],
                 'created_at' => $booking->created_at?->toIso8601String(),
                 'handled_at' => $booking->handled_at?->toIso8601String(),
                 'replies' => $management->buildReplySnippets($organization, $setting, $booking),
