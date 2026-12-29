@@ -77,6 +77,14 @@ type FaqItem = {
     audience: string;
 };
 
+type OnlineBookingWorkflowSection = {
+    key: string;
+    title: string;
+    audience: string;
+    summary: string;
+    steps: string[];
+};
+
 type DocumentationPayload = {
     docs_version: string;
     last_updated: string;
@@ -89,6 +97,7 @@ type DocumentationPayload = {
     eopt_summary?: string;
     labels: Record<string, string>;
     workflow: WorkflowStep[];
+    online_booking_workflow?: OnlineBookingWorkflowSection[];
     status_groups: StatusGroup[];
     pages: PageGuide[];
     permissions_matrix: PermissionRow[];
@@ -143,6 +152,15 @@ export default function HelpIndex({
                 step.actions.some(matches),
         );
 
+        const onlineBookingWorkflow = (
+            docs.online_booking_workflow ?? []
+        ).filter(
+            (section) =>
+                matches(section.title) ||
+                matches(section.summary) ||
+                section.steps.some(matches),
+        );
+
         const statuses = docs.status_groups.flatMap((group) =>
             group.items
                 .filter(
@@ -176,12 +194,21 @@ export default function HelpIndex({
 
         const total =
             workflow.length +
+            onlineBookingWorkflow.length +
             statuses.length +
             pages.length +
             permissions.length +
             faqs.length;
 
-        return { workflow, statuses, pages, permissions, faqs, total };
+        return {
+            workflow,
+            onlineBookingWorkflow,
+            statuses,
+            pages,
+            permissions,
+            faqs,
+            total,
+        };
     }, [docs, isSearching, normalizedQuery]);
 
     return (
@@ -411,6 +438,45 @@ export default function HelpIndex({
                                                         </CardHeader>
                                                         <CardContent className="text-xs text-muted-foreground">
                                                             {step.summary}
+                                                        </CardContent>
+                                                    </Card>
+                                                ),
+                                            )}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {searchResults.onlineBookingWorkflow.length >
+                                    0 && (
+                                    <section className="space-y-2.5">
+                                        <h2 className="text-sm font-semibold text-foreground">
+                                            Online Booking Workflow (
+                                            {
+                                                searchResults
+                                                    .onlineBookingWorkflow
+                                                    .length
+                                            }
+                                            )
+                                        </h2>
+                                        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                                            {searchResults.onlineBookingWorkflow.map(
+                                                (section) => (
+                                                    <Card
+                                                        key={section.key}
+                                                        className="py-4"
+                                                    >
+                                                        <CardHeader className="pb-2">
+                                                            <CardTitle className="text-sm">
+                                                                {section.title}
+                                                            </CardTitle>
+                                                            <CardDescription className="text-xs">
+                                                                {
+                                                                    section.audience
+                                                                }
+                                                            </CardDescription>
+                                                        </CardHeader>
+                                                        <CardContent className="text-xs text-muted-foreground">
+                                                            {section.summary}
                                                         </CardContent>
                                                     </Card>
                                                 ),
@@ -686,6 +752,70 @@ export default function HelpIndex({
                                 ))}
                             </div>
 
+                            {(docs.online_booking_workflow ?? []).length >
+                                0 && (
+                                <section className="space-y-3 pt-2">
+                                    <div className="space-y-0.5">
+                                        <h2 className="text-base font-semibold tracking-tight text-foreground">
+                                            Online Booking Setup &amp; Daily
+                                            Workflow
+                                        </h2>
+                                        <p className="text-xs text-muted-foreground">
+                                            One-time Settings steps (1–6), daily
+                                            request handling, and expired or
+                                            past-due recovery.
+                                        </p>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                                        {(
+                                            docs.online_booking_workflow ?? []
+                                        ).map((section) => (
+                                            <Card
+                                                key={section.key}
+                                                className="py-4"
+                                            >
+                                                <CardHeader className="pb-2">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <CardTitle className="text-sm">
+                                                            {section.title}
+                                                        </CardTitle>
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="shrink-0 text-[10px]"
+                                                        >
+                                                            {section.audience}
+                                                        </Badge>
+                                                    </div>
+                                                    <CardDescription className="text-xs">
+                                                        {section.summary}
+                                                    </CardDescription>
+                                                </CardHeader>
+                                                <CardContent className="space-y-1.5 text-xs text-foreground/90">
+                                                    <ul className="space-y-1.5">
+                                                        {section.steps.map(
+                                                            (step) => (
+                                                                <li
+                                                                    key={step}
+                                                                    className="flex items-start gap-2"
+                                                                >
+                                                                    <CheckCircle2
+                                                                        aria-hidden="true"
+                                                                        className="mt-0.5 size-3.5 shrink-0 text-primary"
+                                                                    />
+                                                                    <span>
+                                                                        {step}
+                                                                    </span>
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                </CardContent>
+                                            </Card>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <Card className="py-4">
                                     <CardHeader className="pb-2">
@@ -781,6 +911,70 @@ export default function HelpIndex({
                         </TabsContent>
 
                         <TabsContent value="features">
+                            {(docs.online_booking_workflow ?? []).length >
+                                0 && (
+                                <section className="space-y-3 pt-2">
+                                    <div className="space-y-0.5">
+                                        <h2 className="text-base font-semibold tracking-tight text-foreground">
+                                            Online Booking Setup &amp; Daily
+                                            Workflow
+                                        </h2>
+                                        <p className="text-xs text-muted-foreground">
+                                            One-time Settings steps (1–6), daily
+                                            request handling, and expired or
+                                            past-due recovery.
+                                        </p>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                                        {(
+                                            docs.online_booking_workflow ?? []
+                                        ).map((section) => (
+                                            <Card
+                                                key={section.key}
+                                                className="py-4"
+                                            >
+                                                <CardHeader className="pb-2">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <CardTitle className="text-sm">
+                                                            {section.title}
+                                                        </CardTitle>
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="shrink-0 text-[10px]"
+                                                        >
+                                                            {section.audience}
+                                                        </Badge>
+                                                    </div>
+                                                    <CardDescription className="text-xs">
+                                                        {section.summary}
+                                                    </CardDescription>
+                                                </CardHeader>
+                                                <CardContent className="space-y-1.5 text-xs text-foreground/90">
+                                                    <ul className="space-y-1.5">
+                                                        {section.steps.map(
+                                                            (step) => (
+                                                                <li
+                                                                    key={step}
+                                                                    className="flex items-start gap-2"
+                                                                >
+                                                                    <CheckCircle2
+                                                                        aria-hidden="true"
+                                                                        className="mt-0.5 size-3.5 shrink-0 text-primary"
+                                                                    />
+                                                                    <span>
+                                                                        {step}
+                                                                    </span>
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                </CardContent>
+                                            </Card>
+                                        ))}
+                                    </div>
+                                </section>
+                            )}
+
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 {docs.pages.map((page, index) => (
                                     <Card

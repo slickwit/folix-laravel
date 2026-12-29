@@ -157,6 +157,21 @@
         </div>
     @endforeach
 
+    @if(!empty($docs['online_booking_workflow']))
+        <h3>Online Booking Setup &amp; Daily Workflow</h3>
+        @foreach($docs['online_booking_workflow'] as $section)
+            <div class="card">
+                <h3>{{ $section['title'] }} <span style="font-size:8pt; font-weight:normal; color:#6b7280;">({{ $section['audience'] }})</span></h3>
+                <p>{{ $section['summary'] }}</p>
+                <ul>
+                    @foreach($section['steps'] as $obStep)
+                        <li>{{ $obStep }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endforeach
+    @endif
+
     <h2>3. Status, Badge &amp; Warning Glossary</h2>
     @foreach($docs['status_groups'] as $group)
         <h3>{{ $group['module'] }}</h3>

@@ -44,6 +44,7 @@ final class WorkspaceDocumentationService
         $orgLabel = $labels['organization'];
 
         $workflow = $this->workflowSteps($client, $clientLower, $record, $records, $recordLower, $receivables, $providerLower, $acceptsPayers, $counterCheckoutActive);
+        $onlineBookingWorkflow = $this->onlineBookingWorkflow($clientLower, $clientsLower);
         $statusGroups = $this->statusGroups($client, $clientLower, $record, $recordLower, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive);
         $pages = $this->pageGuides($client, $clients, $clientLower, $clientsLower, $record, $records, $recordLower, $recordsLower, $receivables, $provider, $orgLabel, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive, $forOwner);
         $permissionsMatrix = $this->permissionsMatrix($clients, $records, $receivables, $acceptsPayers, $retailInventoryActive, $counterCheckoutActive, $communicationLogActive);
@@ -63,6 +64,7 @@ final class WorkspaceDocumentationService
             'eopt_summary' => CounterCheckoutService::EOPT_SUB_NOTICE,
             'labels' => $labels,
             'workflow' => $workflow,
+            'online_booking_workflow' => $onlineBookingWorkflow,
             'status_groups' => $statusGroups,
             'pages' => $pages,
             'permissions_matrix' => $permissionsMatrix,
@@ -213,6 +215,11 @@ final class WorkspaceDocumentationService
                     ['label' => 'Pending', 'variant' => 'warning', 'meaning' => 'Online booking request awaiting front-desk review before it becomes a scheduled appointment.', 'next_action' => 'Click Confirm to add it to Appointments, Reschedule to offer another time, or Decline with a quick reply.'],
                     ['label' => 'Confirmed', 'variant' => 'success', 'meaning' => 'Approved booking (or Instant Confirm) linked to an Appointment on your schedule.', 'next_action' => 'Copy the ready-made confirmation reply or send the client their calendar invite.'],
                     ['label' => 'Rescheduled', 'variant' => 'info', 'meaning' => 'Booking moved to a new date and time with the linked Appointment updated automatically.', 'next_action' => 'Share the updated reply snippet so the '.$clientLower.' confirms the new slot.'],
+                    ['label' => 'Expired', 'variant' => 'danger', 'meaning' => 'Unanswered Pending booking request passed its scheduled end time plus grace period and released the slot.', 'next_action' => 'Use Reschedule or copy the follow-up reply to invite the '.$clientLower.' to book a new slot.'],
+                    ['label' => 'Needs rescheduling', 'variant' => 'warning', 'meaning' => 'Separate indicator shown beside Expired requests so your team can follow up with a new time option.', 'next_action' => 'Reschedule to a fresh open slot or decline with a polite note.'],
+                    ['label' => 'Past due', 'variant' => 'warning', 'meaning' => 'Separate indicator shown beside Confirmed or Rescheduled bookings that have passed their window without closeout.', 'next_action' => 'Mark Completed, Mark No-Show, or Reschedule. Confirmed bookings are never auto-marked No-Show.'],
+                    ['label' => 'Overlap', 'variant' => 'danger', 'meaning' => 'Hard schedule conflict where a pending request directly overlaps an existing appointment or another pending request.', 'next_action' => 'Reschedule before confirming unless overlapping bookings are intentionally allowed.'],
+                    ['label' => 'Buffer gap', 'variant' => 'warning', 'meaning' => 'Timing proximity warning where a pending request sits inside your configured turnaround buffer minutes.', 'next_action' => 'Leave space for prep/cleanup or reschedule if your team needs the full gap.'],
                     ['label' => 'Declined', 'variant' => 'danger', 'meaning' => 'Request could not be accommodated; any linked scheduled appointment is cancelled and the slot opens back up.', 'next_action' => 'Share the decline reply link so the '.$clientLower.' can pick another open slot.'],
                 ],
             ],
@@ -370,9 +377,10 @@ final class WorkspaceDocumentationService
                 'access' => 'Requests & Replies: Owner & Staff · Link, Hours & Settings: Owner only',
                 'summary' => 'Your public mobile-first booking storefront for Facebook Page "Book Now" buttons, Instagram bios, Messenger/Viber/SMS links, and printed desk standees.',
                 'highlights' => [
+                    'Includes an in-app Go-Live Checklist and numbered Settings (1–6): Link & Go Live, Booking Mode, Hours, Breaks & Booking Window, Bookable Services, Slot Rules & Safety, and Missed & Expired Alerts.',
                     'Features a 7-column Sun–Sat month calendar bounded by your Max Advance Days setting in your workspace timezone.',
-                    'Choose Request to Book (front-desk review) or Instant Confirm (creates the Appointment immediately). Overlapping bookings are blocked by default unless explicitly enabled.',
-                    'Review pending requests with conflict alerts, 1-click SMS/Messenger/Viber reply templates, Confirm/Reschedule/Decline actions, and intake form linking.',
+                    'Choose Request to Book (recommended to start) or Instant Confirm (creates the Appointment immediately). Allow overlapping bookings is OFF by default so double-bookings stay blocked unless your business has multiple chairs, rooms, or staff.',
+                    'Review pending requests in a paginated table with distinct Overlap and Buffer gap warnings, 1-click SMS/Messenger/Viber reply templates, Confirm/Reschedule/Decline actions, Expired and Past due recovery actions, and intake form linking.',
                     'Includes calendar file and Google Calendar handoff for '.$clientsLower.', plus a Book Online QR Studio desk card preset.',
                 ],
             ],
@@ -977,6 +985,54 @@ final class WorkspaceDocumentationService
         return [
             'owner' => $owner,
             'staff' => $staff,
+        ];
+    }
+
+    /**
+     * Dedicated structured guide for Online Booking setup, daily review, and missed/expired recovery.
+     *
+     * @return list<array{key: string, title: string, audience: string, summary: string, steps: list<string>}>
+     */
+    private function onlineBookingWorkflow(string $clientLower, string $clientsLower): array
+    {
+        return [
+            [
+                'key' => 'setup',
+                'title' => 'A. One-Time Settings Setup (Steps 1–6)',
+                'audience' => 'Owner Only',
+                'summary' => 'Follow the numbered Settings cards in order—your Go-Live Checklist tracks progress automatically and collapses once all 5 required steps are ready.',
+                'steps' => [
+                    '1. Link & Go Live: confirm your booking slug, set a notification email for team alerts, and leave the switch Paused until steps 2–4 are ready.',
+                    '2. Booking Mode: pick Request to Book (recommended to start so your front desk reviews slots first) or Instant Confirm (adds open slots directly to Appointments).',
+                    '3. Hours, Breaks & Booking Window: enable open days, add midday breaks and blocked dates, and set Max Advance Days for your public calendar.',
+                    '4. Bookable Services: toggle which active services appear online and optionally override booking durations (use the Services link to manage your catalog).',
+                    '5. Slot Rules & Safety: keep Allow overlapping bookings OFF unless you have multiple chairs, rooms, or staff handling the same slot; set Buffer minutes and Lead Time / Min Notice.',
+                    '6. Missed & Expired Alerts: choose the grace period and team alert toggle—only your team is emailed, never '.$clientsLower.', and confirmed bookings are never auto-marked No-Show. Then toggle Live in Step 1, open Share & Embed, and print your Book Online QR card in QR Studio.',
+                ],
+            ],
+            [
+                'key' => 'daily',
+                'title' => 'B. Daily Booking Handling',
+                'audience' => 'Owner & Staff',
+                'summary' => 'Review incoming requests from the paginated Requests table without leaving your workflow.',
+                'steps' => [
+                    'Filter by Pending to review new submissions alongside source tags (Facebook, Instagram, SMS, Viber, QR Card, or Direct).',
+                    'Check the Schedule column for separate conflict badges: Overlap means a direct time collision with an existing appointment or pending request; Buffer gap means the slot falls inside your turnaround gap.',
+                    'Click Confirm to create the linked Appointment, Reschedule to pick a new open slot, or Decline with a brief note to release the slot.',
+                    'Use 1-click Send SMS or Copy Reply for Messenger / Viber so the '.$clientLower.' receives instant confirmation with their details.',
+                ],
+            ],
+            [
+                'key' => 'recovery',
+                'title' => 'C. Expired & Past-Due Recovery',
+                'audience' => 'Owner & Staff',
+                'summary' => 'Separate badges clearly distinguish unanswered expired requests from confirmed visits awaiting closeout.',
+                'steps' => [
+                    'Expired + Needs rescheduling (separate badges): an unanswered Pending request passed its scheduled end time plus grace period and freed the slot automatically. Use Reschedule or copy the follow-up reply to invite the '.$clientLower.' to rebook.',
+                    'Confirmed / Rescheduled + Past due (separate badges): a confirmed booking passed its scheduled window and still needs closing out. It is never auto-marked No-Show.',
+                    'Open the row menu to Mark Completed, Mark No-Show, or Reschedule—updates stay linked to the Appointment and keep your schedule accurate.',
+                ],
+            ],
         ];
     }
 }
