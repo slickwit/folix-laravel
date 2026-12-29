@@ -50,11 +50,16 @@ export type AppointmentDetailItem = {
     clientName: string;
     clientPhone: string | null;
     title: string;
+    dateLocal?: string;
     dayLabel: string;
+    fullDateLabel?: string;
     startTimeLocal: string;
     endTimeLocal: string;
     bookingType: 'scheduled' | 'walk_in';
     status: AppointmentDetailStatus;
+    isPastDue?: boolean;
+    isPastDate?: boolean;
+    isOlderRecord?: boolean;
     notes: string | null;
     lastRemindedAt?: string | null;
     canLogService: boolean;
@@ -68,6 +73,8 @@ export type AppointmentDetailSheetProps<T extends AppointmentDetailItem> = {
     onOpenChange: (open: boolean) => void;
     onReopen?: () => void;
     onTransition: (id: string, nextStatus: AppointmentDetailStatus) => void;
+    onRequestCheckIn?: (item: T) => void;
+    onRequestComplete?: (item: T) => void;
     onEdit: (item: T) => void;
     onLinkClient: (item: T) => void;
     onLogService: (item: T) => void;
@@ -101,6 +108,8 @@ export function AppointmentDetailSheet<T extends AppointmentDetailItem>({
     onOpenChange,
     onReopen,
     onTransition,
+    onRequestCheckIn,
+    onRequestComplete,
     onEdit,
     onLinkClient,
     onLogService,
@@ -344,19 +353,60 @@ export function AppointmentDetailSheet<T extends AppointmentDetailItem>({
     const detailsFooter = appointment ? (
         <div className="flex w-full flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-                {appointment.status === 'scheduled' && (
-                    <Button
-                        type="button"
-                        size="sm"
-                        disabled={isBusy}
-                        onClick={() =>
-                            onTransition(appointment.id, 'checked_in')
-                        }
-                    >
-                        <UserCheck aria-hidden="true" />
-                        <span>Check In</span>
-                    </Button>
-                )}
+                {appointment.status === 'scheduled' &&
+                    appointment.isPastDate && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => {
+                                if (onRequestComplete) {
+                                    closeThen(onRequestComplete);
+                                    return;
+                                }
+                                onTransition(appointment.id, 'completed');
+                            }}
+                        >
+                            <Check aria-hidden="true" />
+                            <span>Mark Completed</span>
+                        </Button>
+                    )}
+                {appointment.status === 'scheduled' &&
+                    !appointment.isPastDate && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant={
+                                appointment.isPastDue ? 'outline' : 'default'
+                            }
+                            disabled={isBusy}
+                            onClick={() =>
+                                onTransition(appointment.id, 'checked_in')
+                            }
+                        >
+                            <UserCheck aria-hidden="true" />
+                            <span>Check In</span>
+                        </Button>
+                    )}
+                {appointment.status === 'scheduled' &&
+                    appointment.isPastDue &&
+                    !appointment.isPastDate && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => {
+                                if (onRequestComplete) {
+                                    closeThen(onRequestComplete);
+                                    return;
+                                }
+                                onTransition(appointment.id, 'completed');
+                            }}
+                        >
+                            <Check aria-hidden="true" />
+                            <span>Mark Completed</span>
+                        </Button>
+                    )}
                 {appointment.status === 'checked_in' && (
                     <Button
                         type="button"
@@ -453,6 +503,26 @@ export function AppointmentDetailSheet<T extends AppointmentDetailItem>({
                         <span>Rebook Msg</span>
                     </Button>
                 )}
+                {appointment.status === 'scheduled' &&
+                    appointment.isPastDate && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 text-xs"
+                            disabled={isBusy}
+                            onClick={() => {
+                                if (onRequestCheckIn) {
+                                    closeThen(onRequestCheckIn);
+                                    return;
+                                }
+                                onTransition(appointment.id, 'checked_in');
+                            }}
+                        >
+                            <UserCheck aria-hidden="true" />
+                            <span>Check In</span>
+                        </Button>
+                    )}
                 {(appointment.status === 'scheduled' ||
                     appointment.status === 'checked_in') && (
                     <>
@@ -502,6 +572,14 @@ export function AppointmentDetailSheet<T extends AppointmentDetailItem>({
                         <Badge variant={statusMeta.variant}>
                             {statusMeta.label}
                         </Badge>
+                        {appointment.isPastDue && (
+                            <Badge
+                                variant="outline"
+                                className="border-amber-500/40 bg-amber-500/15 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                            >
+                                Past due
+                            </Badge>
+                        )}
                         {appointment.bookingType === 'walk_in' && (
                             <Badge variant="tag">Walk-In</Badge>
                         )}

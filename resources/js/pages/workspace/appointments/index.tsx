@@ -12,6 +12,8 @@ import {
     ChevronLeft,
     ChevronRight,
     ClipboardCheck,
+    Clock,
+    Info,
     Link2,
     Loader2,
     MoreHorizontal,
@@ -24,6 +26,7 @@ import {
     UserCheck,
     UserPlus,
     UserX,
+    X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -167,12 +170,16 @@ type AppointmentItem = {
     scheduledEndAt: string;
     dateLocal: string;
     dayLabel: string;
+    fullDateLabel: string;
     startTimeLocal: string;
     endTimeLocal: string;
     startInputLocal: string;
     endInputLocal: string;
     bookingType: 'scheduled' | 'walk_in';
     status: AppointmentStatus;
+    isPastDue: boolean;
+    isPastDate: boolean;
+    isOlderRecord: boolean;
     notes: string | null;
     lastRemindedAt?: string | null;
     reminderMessages?: {
@@ -226,6 +233,15 @@ type AppointmentsIndexProps = {
     catalogItems: ServiceCatalogItem[];
     recentUnlinkedCheckIns: RecentCheckInOption[];
     bookingPrefill?: BookingPrefill | null;
+    reconciliation: {
+        missedGraceMinutes: number;
+        pastDueCount: number;
+        isPastPeriod: boolean;
+        pastPeriodKind: 'day' | 'week' | null;
+        pastPeriodLabel: string | null;
+        selectedDateOpenCount: number;
+        selectedDateTotalCount: number;
+    };
 };
 
 const STATUS_META: Record<
@@ -313,6 +329,7 @@ export default function AppointmentsIndex({
     catalogItems,
     recentUnlinkedCheckIns,
     bookingPrefill = null,
+    reconciliation,
 }: AppointmentsIndexProps) {
     const { organization, labels } = useWorkspaceOrganization();
     const providerLabel = labels.provider ?? 'Provider';
@@ -437,6 +454,13 @@ export default function AppointmentsIndex({
     };
     const [confirmCancelItem, setConfirmCancelItem] =
         useState<AppointmentItem | null>(null);
+    const [confirmPastCheckInItem, setConfirmPastCheckInItem] =
+        useState<AppointmentItem | null>(null);
+    const [confirmOlderCompleteItem, setConfirmOlderCompleteItem] =
+        useState<AppointmentItem | null>(null);
+    const [dismissedNeedsUpdateCount, setDismissedNeedsUpdateCount] = useState<
+        number | null
+    >(null);
     const [linkingItem, setLinkingItem] = useState<AppointmentItem | null>(
         null,
     );
@@ -667,8 +691,10 @@ export default function AppointmentsIndex({
             key: 'status',
             label: 'Status',
             value:
-                STATUS_META[filters.status as AppointmentStatus]?.label ??
-                filters.status,
+                filters.status === 'past_due'
+                    ? 'Past due'
+                    : (STATUS_META[filters.status as AppointmentStatus]
+                          ?.label ?? filters.status),
             onRemove: () => {
                 setStatusInput('all');
                 visitWithFilters({ status: 'all' });
@@ -1023,6 +1049,8 @@ export default function AppointmentsIndex({
                 preserveScroll: true,
                 onSuccess: () => {
                     setConfirmCancelItem(null);
+                    setConfirmPastCheckInItem(null);
+                    setConfirmOlderCompleteItem(null);
 
                     if (
                         currentItem &&
@@ -1043,6 +1071,82 @@ export default function AppointmentsIndex({
                     }
                 },
                 onFinish: () => setTransitioningId(null),
+            },
+        );
+    };
+
+    const requestComplete = (item: AppointmentItem) => {
+        if (item.isOlderRecord) {
+            setConfirmOlderCompleteItem(item);
+            return;
+        }
+        handleTransition(item.id, 'completed');
+    };
+
+    const requestPastCheckIn = (item: AppointmentItem) => {
+        if (item.isPastDate) {
+            setConfirmPastCheckInItem(item);
+            return;
+        }
+        handleTransition(item.id, 'checked_in');
+    };
+
+    const isNeedsUpdateDismissed =
+        dismissedNeedsUpdateCount !== null &&
+        reconciliation.pastDueCount <= dismissedNeedsUpdateCount;
+    const showNeedsUpdateStrip =
+        reconciliation.pastDueCount > 0 &&
+        !isNeedsUpdateDismissed &&
+        filters.status !== 'past_due' &&
+        !(
+            reconciliation.isPastPeriod &&
+            reconciliation.selectedDateOpenCount > 0
+        );
+    const showPastDueActiveStrip = filters.status === 'past_due';
+    const showPastPeriodOpenBanner =
+        reconciliation.isPastPeriod && reconciliation.selectedDateOpenCount > 0;
+    const showPastPeriodCleanBanner =
+        reconciliation.isPastPeriod &&
+        reconciliation.selectedDateOpenCount === 0 &&
+        reconciliation.selectedDateTotalCount > 0;
+    const showPastPeriodEmptyState =
+        reconciliation.isPastPeriod &&
+        reconciliation.selectedDateTotalCount === 0;
+    const pastPeriodPrefix =
+        reconciliation.pastPeriodKind === 'week'
+            ? `Viewing past dates (${reconciliation.pastPeriodLabel})`
+            : `Viewing ${reconciliation.pastPeriodLabel} (past date)`;
+
+    const navigateToToday = () => {
+        setStatusInput('all');
+        router.get(
+            appointmentsIndex.url({
+                query: { date: navigation.todayDate },
+            }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
+            },
+        );
+    };
+
+    const navigateToPastDue = () => {
+        setStatusInput('past_due');
+        router.get(
+            appointmentsIndex.url({
+                query: { view: 'all_time', status: 'past_due' },
+            }),
+            {},
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onStart: () => setIsFetching(true),
+                onFinish: () => setIsFetching(false),
             },
         );
     };
@@ -1261,6 +1365,9 @@ export default function AppointmentsIndex({
                                         <SelectItem value="all">
                                             All statuses
                                         </SelectItem>
+                                        <SelectItem value="past_due">
+                                            Past Due (Needs Update)
+                                        </SelectItem>
                                         <SelectItem value="scheduled">
                                             Scheduled
                                         </SelectItem>
@@ -1351,23 +1458,202 @@ export default function AppointmentsIndex({
                     </CardContent>
                 </Card>
 
+                {/* Needs Update / Past-Due Review Strip */}
+                {showNeedsUpdateStrip && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-sm">
+                        <div className="flex min-w-0 items-center gap-2.5 text-amber-900 dark:text-amber-200">
+                            <Clock
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                            />
+                            <span>
+                                <strong className="font-semibold tabular-nums">
+                                    {reconciliation.pastDueCount}
+                                </strong>{' '}
+                                past{' '}
+                                {reconciliation.pastDueCount === 1
+                                    ? 'appointment still needs'
+                                    : 'appointments still need'}{' '}
+                                a status update
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="border-amber-500/40 bg-background/60 text-amber-900 hover:bg-amber-500/15 dark:text-amber-100"
+                                onClick={navigateToPastDue}
+                            >
+                                Review
+                            </Button>
+                            <Button
+                                type="button"
+                                size="icon-sm"
+                                variant="ghost"
+                                aria-label="Dismiss past-due reminder"
+                                className="text-amber-800/80 hover:bg-amber-500/15 hover:text-amber-950 dark:text-amber-200/80 dark:hover:text-amber-100"
+                                onClick={() =>
+                                    setDismissedNeedsUpdateCount(
+                                        reconciliation.pastDueCount,
+                                    )
+                                }
+                            >
+                                <X aria-hidden="true" className="size-4" />
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {showPastDueActiveStrip && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-2.5 text-sm">
+                        <div className="flex min-w-0 items-center gap-2 text-amber-900 dark:text-amber-200">
+                            <Info
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                            />
+                            <span>
+                                Showing past-due appointments that still need a
+                                status update.
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={navigateToToday}
+                        >
+                            Clear filter
+                        </Button>
+                    </div>
+                )}
+
+                {/* Contextual Past-Date Filter Banner */}
+                {showPastPeriodOpenBanner && (
+                    <div className="flex flex-col justify-between gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 items-start gap-2.5 text-amber-950 dark:text-amber-100">
+                            <Clock
+                                aria-hidden="true"
+                                className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                            />
+                            <p className="leading-relaxed">
+                                {pastPeriodPrefix} —{' '}
+                                <strong className="font-semibold tabular-nums">
+                                    {reconciliation.selectedDateOpenCount}
+                                </strong>{' '}
+                                {reconciliation.selectedDateOpenCount === 1
+                                    ? 'appointment is'
+                                    : 'appointments are'}{' '}
+                                still open. If you forgot to close them out, you
+                                can mark them Completed, No-Show, or Cancelled
+                                in one click.
+                            </p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {filters.status === 'scheduled' ? (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-500/40 bg-background/60"
+                                    onClick={() => {
+                                        setStatusInput('all');
+                                        visitWithFilters({ status: 'all' });
+                                    }}
+                                >
+                                    Show all
+                                </Button>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="border-amber-500/40 bg-background/60"
+                                    onClick={() => {
+                                        setStatusInput('scheduled');
+                                        visitWithFilters({
+                                            status: 'scheduled',
+                                        });
+                                    }}
+                                >
+                                    Show open only
+                                </Button>
+                            )}
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={navigateToToday}
+                            >
+                                Back to Today
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {showPastPeriodCleanBanner && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm">
+                        <div className="flex min-w-0 items-center gap-2.5 text-muted-foreground">
+                            <CheckCircle2
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            />
+                            <span>
+                                {pastPeriodPrefix} — all appointments are
+                                already updated.
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={navigateToToday}
+                        >
+                            Back to Today
+                        </Button>
+                    </div>
+                )}
+
                 {/* Schedule Table */}
                 <Card className="overflow-hidden py-0">
                     <CardContent className="p-0">
                         {appointments.length === 0 && !showTourSample ? (
                             <EmptyState
                                 icon={Calendar}
-                                title={`No appointments for this ${filters.view === 'week' ? 'week' : 'day'}`}
-                                description="Schedule an upcoming visit or log a walk-in to start tracking your daily queue."
+                                title={
+                                    filters.status === 'past_due'
+                                        ? 'No past-due appointments'
+                                        : `No appointments for this ${filters.view === 'week' ? 'week' : 'day'}`
+                                }
+                                description={
+                                    showPastPeriodEmptyState
+                                        ? `${pastPeriodPrefix} — no appointments were recorded.`
+                                        : filters.status === 'past_due'
+                                          ? 'Every past appointment has already been closed out.'
+                                          : 'Schedule an upcoming visit or log a walk-in to start tracking your daily queue.'
+                                }
                                 action={
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        onClick={openCreate}
-                                    >
-                                        <Plus aria-hidden="true" />
-                                        <span>New Appointment</span>
-                                    </Button>
+                                    <div className="flex flex-wrap items-center justify-center gap-2">
+                                        {(showPastPeriodEmptyState ||
+                                            filters.status === 'past_due') && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={navigateToToday}
+                                            >
+                                                Back to Today
+                                            </Button>
+                                        )}
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={openCreate}
+                                        >
+                                            <Plus aria-hidden="true" />
+                                            <span>New Appointment</span>
+                                        </Button>
+                                    </div>
                                 }
                             />
                         ) : (
@@ -1816,38 +2102,156 @@ export default function AppointmentsIndex({
                                                     <td
                                                         className={`${cellPaddingClass} whitespace-nowrap`}
                                                     >
-                                                        <Badge
-                                                            variant={
-                                                                statusMeta.variant
-                                                            }
-                                                        >
-                                                            {statusMeta.label}
-                                                        </Badge>
+                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                            <Badge
+                                                                variant={
+                                                                    statusMeta.variant
+                                                                }
+                                                            >
+                                                                {
+                                                                    statusMeta.label
+                                                                }
+                                                            </Badge>
+                                                            {item.isPastDue && (
+                                                                <Badge
+                                                                    variant="outline"
+                                                                    className="border-amber-500/40 bg-amber-500/15 text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                                                                >
+                                                                    Past due
+                                                                </Badge>
+                                                            )}
+                                                        </div>
                                                     </td>
                                                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                                                             {item.status ===
-                                                                'scheduled' && (
-                                                                <Button
-                                                                    type="button"
-                                                                    size="sm"
-                                                                    variant="outline"
-                                                                    disabled={
-                                                                        isBusy
-                                                                    }
-                                                                    onClick={() =>
-                                                                        handleTransition(
-                                                                            item.id,
-                                                                            'checked_in',
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <UserCheck aria-hidden="true" />
-                                                                    <span>
-                                                                        Check In
-                                                                    </span>
-                                                                </Button>
-                                                            )}
+                                                                'scheduled' &&
+                                                                item.isPastDate && (
+                                                                    <>
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                            onClick={() =>
+                                                                                requestComplete(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Check aria-hidden="true" />
+                                                                            <span>
+                                                                                Mark
+                                                                                Completed
+                                                                            </span>
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                            onClick={() =>
+                                                                                handleTransition(
+                                                                                    item.id,
+                                                                                    'no_show',
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <UserX aria-hidden="true" />
+                                                                            <span>
+                                                                                No-Show
+                                                                            </span>
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                            onClick={() =>
+                                                                                setConfirmCancelItem(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Ban aria-hidden="true" />
+                                                                            <span>
+                                                                                Cancel
+                                                                            </span>
+                                                                        </Button>
+                                                                        <Button
+                                                                            type="button"
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            disabled={
+                                                                                isBusy
+                                                                            }
+                                                                            onClick={() =>
+                                                                                openEdit(
+                                                                                    item,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <Pencil aria-hidden="true" />
+                                                                            <span>
+                                                                                Reschedule
+                                                                            </span>
+                                                                        </Button>
+                                                                    </>
+                                                                )}
+
+                                                            {item.status ===
+                                                                'scheduled' &&
+                                                                !item.isPastDate && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        disabled={
+                                                                            isBusy
+                                                                        }
+                                                                        onClick={() =>
+                                                                            handleTransition(
+                                                                                item.id,
+                                                                                'checked_in',
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <UserCheck aria-hidden="true" />
+                                                                        <span>
+                                                                            Check
+                                                                            In
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
+
+                                                            {item.status ===
+                                                                'scheduled' &&
+                                                                item.isPastDue &&
+                                                                !item.isPastDate && (
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        disabled={
+                                                                            isBusy
+                                                                        }
+                                                                        onClick={() =>
+                                                                            requestComplete(
+                                                                                item,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Check aria-hidden="true" />
+                                                                        <span>
+                                                                            Mark
+                                                                            Completed
+                                                                        </span>
+                                                                    </Button>
+                                                                )}
 
                                                             {item.status ===
                                                                 'checked_in' && (
@@ -1935,6 +2339,27 @@ export default function AppointmentsIndex({
                                                                     align="end"
                                                                     className="w-48"
                                                                 >
+                                                                    {item.status ===
+                                                                        'scheduled' &&
+                                                                        item.isPastDate && (
+                                                                            <DropdownMenuItem
+                                                                                disabled={
+                                                                                    isBusy
+                                                                                }
+                                                                                onSelect={() =>
+                                                                                    requestPastCheckIn(
+                                                                                        item,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <UserCheck
+                                                                                    aria-hidden="true"
+                                                                                    className="mr-2 size-4"
+                                                                                />
+                                                                                Check
+                                                                                In
+                                                                            </DropdownMenuItem>
+                                                                        )}
                                                                     {item.status ===
                                                                         'scheduled' && (
                                                                         <DropdownMenuItem
@@ -3062,6 +3487,116 @@ export default function AppointmentsIndex({
                 </DialogContent>
             </Dialog>
 
+            {/* Past-Date Check-In Confirmation Dialog */}
+            <Dialog
+                open={confirmPastCheckInItem !== null}
+                onOpenChange={(open) => {
+                    if (!open && transitioningId === null) {
+                        setConfirmPastCheckInItem(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Check in past-date appointment?
+                        </DialogTitle>
+                        <DialogDescription>
+                            {confirmPastCheckInItem
+                                ? `This appointment was scheduled for ${confirmPastCheckInItem.fullDateLabel}. Mark Completed if the client was already served, or continue to check them in for ${confirmPastCheckInItem.fullDateLabel}.`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setConfirmPastCheckInItem(null)}
+                            disabled={transitioningId !== null}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={transitioningId !== null}
+                            onClick={() => {
+                                if (confirmPastCheckInItem) {
+                                    handleTransition(
+                                        confirmPastCheckInItem.id,
+                                        'checked_in',
+                                    );
+                                }
+                            }}
+                        >
+                            {confirmPastCheckInItem
+                                ? `Check In for ${confirmPastCheckInItem.fullDateLabel}`
+                                : 'Check In'}
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={transitioningId !== null}
+                            onClick={() => {
+                                if (confirmPastCheckInItem) {
+                                    const target = confirmPastCheckInItem;
+                                    setConfirmPastCheckInItem(null);
+                                    requestComplete(target);
+                                }
+                            }}
+                        >
+                            Mark Completed
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Older Record (>30 days) Completion Confirmation Dialog */}
+            <Dialog
+                open={confirmOlderCompleteItem !== null}
+                onOpenChange={(open) => {
+                    if (!open && transitioningId === null) {
+                        setConfirmOlderCompleteItem(null);
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Confirm older appointment completion
+                        </DialogTitle>
+                        <DialogDescription>
+                            {confirmOlderCompleteItem
+                                ? `This appointment is from ${confirmOlderCompleteItem.fullDateLabel} (over 30 days ago). Confirm marking it Completed?`
+                                : ''}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setConfirmOlderCompleteItem(null)}
+                            disabled={transitioningId !== null}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={transitioningId !== null}
+                            onClick={() => {
+                                if (confirmOlderCompleteItem) {
+                                    handleTransition(
+                                        confirmOlderCompleteItem.id,
+                                        'completed',
+                                    );
+                                }
+                            }}
+                        >
+                            Mark Completed
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <SendClientMessageDialog
                 open={messageTarget !== null}
                 onOpenChange={(open) => {
@@ -3210,6 +3745,8 @@ export default function AppointmentsIndex({
                     setDetailAppointment(null);
                     handleTransition(id, nextStatus);
                 }}
+                onRequestCheckIn={(item) => requestPastCheckIn(item)}
+                onRequestComplete={(item) => requestComplete(item)}
                 onEdit={(item) => openEdit(item)}
                 onLinkClient={(item) => openLinkDialog(item)}
                 onLogService={(item) => {
