@@ -12,6 +12,7 @@
         <meta property="og:site_name" content="{{ config('app.name', 'Folix') }}">
         <meta property="og:image" content="{{ asset('images/folix-logo.png') }}">
         <link rel="manifest" href="/site.webmanifest">
+        <meta name="robots" content="noindex, nofollow" />
 
         {{-- Inline script to apply persisted UI preferences immediately (prevents FOUC) --}}
         <script>
