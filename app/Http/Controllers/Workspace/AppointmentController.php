@@ -15,6 +15,7 @@ use App\Models\ServiceCatalogItem;
 use App\Models\User;
 use App\Services\AppointmentReminderService;
 use App\Services\Appointments\AppointmentOverlapService;
+use App\Services\Appointments\AppointmentReconciliationService;
 use App\Support\AuditLog;
 use App\Support\IntakeSubmissionPresenter;
 use App\Support\TablePagination;
@@ -41,6 +42,7 @@ class AppointmentController extends Controller
         Request $request,
         WorkspaceOrganization $workspace,
         AppointmentReminderService $reminderService,
+        AppointmentReconciliationService $reconciliation,
     ): Response {
         $organization = $workspace->requireModel();
         Gate::authorize('viewAny', [Appointment::class, $organization]);
@@ -48,7 +50,8 @@ class AppointmentController extends Controller
         $validated = $request->validate([
             'view' => ['nullable', Rule::in(self::VIEWS)],
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
+            'status' => ['nullable', Rule::in(['all', 'past_due', ...Appointment::STATUSES])],
+            'past_due' => ['nullable', 'boolean'],
             'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
             'provider' => ['nullable', 'string', 'max:36'],
             'search' => ['nullable', 'string', 'max:120'],
@@ -57,12 +60,24 @@ class AppointmentController extends Controller
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $currency = $organization->default_currency ?? 'PHP';
         $nowLocal = CarbonImmutable::now($timezone);
+        $todayStartLocal = $nowLocal->startOfDay();
         $todayDateLocal = $nowLocal->format('Y-m-d');
+        $graceMinutes = $reconciliation->graceMinutesFor($organization);
+        $pastDueCutoffUtc = $nowLocal->subMinutes($graceMinutes)->utc();
+
+        $status = $request->boolean('past_due')
+            ? 'past_due'
+            : (is_string($validated['status'] ?? null) ? $validated['status'] : 'all');
 
         $view = is_string($validated['view'] ?? null) ? $validated['view'] : 'day';
-        $anchorDateStr = is_string($validated['date'] ?? null) ? $validated['date'] : $todayDateLocal;
+        $hasExplicitDate = is_string($validated['date'] ?? null) && $validated['date'] !== '';
+        $anchorDateStr = $hasExplicitDate ? (string) $validated['date'] : $todayDateLocal;
         $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
-            ?? $nowLocal->startOfDay();
+            ?? $todayStartLocal;
+
+        if ($status === 'past_due' && ! $hasExplicitDate && ! isset($validated['view'])) {
+            $view = 'all_time';
+        }
 
         if ($view === 'all_time') {
             $periodStartLocal = null;
@@ -71,7 +86,7 @@ class AppointmentController extends Controller
             $nextDate = $todayDateLocal;
             $periodLabel = 'All time';
         } elseif ($view === 'all') {
-            $periodStartLocal = $nowLocal->startOfDay();
+            $periodStartLocal = $todayStartLocal;
             $periodEndLocal = null;
             $prevDate = $todayDateLocal;
             $nextDate = $todayDateLocal;
@@ -97,7 +112,6 @@ class AppointmentController extends Controller
             $periodLabel = $anchorLocal->format('l, M j, Y');
         }
 
-        $status = is_string($validated['status'] ?? null) ? $validated['status'] : 'all';
         $bookingType = is_string($validated['booking_type'] ?? null) ? $validated['booking_type'] : 'all';
         $provider = is_string($validated['provider'] ?? null) && $validated['provider'] !== '' ? $validated['provider'] : 'all';
         $search = trim((string) ($validated['search'] ?? ''));
@@ -110,7 +124,10 @@ class AppointmentController extends Controller
             $query->where('scheduled_start_at', '>=', $periodStartLocal->utc());
         }
 
-        if ($status !== 'all') {
+        if ($status === 'past_due') {
+            $query->where('status', Appointment::STATUS_SCHEDULED)
+                ->where('scheduled_end_at', '<=', $pastDueCutoffUtc);
+        } elseif ($status !== 'all') {
             $query->where('status', $status);
         }
 
@@ -135,6 +152,17 @@ class AppointmentController extends Controller
             });
         }
 
+        $isPastPeriod = ($view === 'day' && $anchorLocal->lt($todayStartLocal))
+            || ($view === 'week' && $anchorLocal->endOfWeek()->lt($todayStartLocal));
+        $pastPeriodKind = $isPastPeriod ? $view : null;
+        $periodCounts = $isPastPeriod
+            ? $reconciliation->periodOpenAndTotalCounts(
+                $view === 'week' ? $anchorLocal->startOfWeek() : $anchorLocal->startOfDay(),
+                $view === 'week' ? $anchorLocal->endOfWeek() : $anchorLocal->endOfDay(),
+            )
+            : ['open' => 0, 'total' => 0];
+        $pastDueCount = $reconciliation->pastDueCount($nowLocal, $graceMinutes);
+
         $appointments = $query
             ->with([
                 'client' => static fn ($clientQuery) => $clientQuery
@@ -145,9 +173,10 @@ class AppointmentController extends Controller
             ->orderBy('scheduled_start_at')
             ->orderBy('id')
             ->get()
-            ->map(static function (Appointment $appointment) use ($organization, $reminderService, $timezone): array {
+            ->map(static function (Appointment $appointment) use ($organization, $reminderService, $reconciliation, $nowLocal, $graceMinutes, $timezone): array {
                 $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
                 $endLocal = $appointment->scheduled_end_at->setTimezone($timezone);
+                $flags = $reconciliation->flagsFor($appointment, $nowLocal, $graceMinutes, $timezone);
                 $clientEmail = $appointment->relationLoaded('client') ? $appointment->client?->email : null;
                 $clientImportantAlerts = $appointment->relationLoaded('client') ? $appointment->client?->important_alerts : null;
                 $reminder = $reminderService->buildDefaultMessage($organization, $appointment, AppointmentReminderService::KIND_REMINDER);
@@ -173,12 +202,16 @@ class AppointmentController extends Controller
                     'scheduledEndAt' => $appointment->scheduled_end_at->toIso8601String(),
                     'dateLocal' => $startLocal->format('Y-m-d'),
                     'dayLabel' => $startLocal->format('D, M j'),
+                    'fullDateLabel' => $startLocal->format('M j, Y'),
                     'startTimeLocal' => $startLocal->format('g:i A'),
                     'endTimeLocal' => $endLocal->format('g:i A'),
                     'startInputLocal' => $startLocal->format('Y-m-d\TH:i'),
                     'endInputLocal' => $endLocal->format('Y-m-d\TH:i'),
                     'bookingType' => $appointment->booking_type,
                     'status' => $appointment->status,
+                    'isPastDue' => $flags['isPastDue'],
+                    'isPastDate' => $flags['isPastDate'],
+                    'isOlderRecord' => $flags['isOlderRecord'],
                     'notes' => $appointment->notes,
                     'lastRemindedAt' => $appointment->last_reminded_at?->toIso8601String(),
                     'reminderMessages' => [
@@ -275,6 +308,15 @@ class AppointmentController extends Controller
             'catalogItems' => $catalogItems,
             'recentUnlinkedCheckIns' => $recentUnlinkedCheckIns,
             'bookingPrefill' => $bookingPrefill,
+            'reconciliation' => [
+                'missedGraceMinutes' => $graceMinutes,
+                'pastDueCount' => $pastDueCount,
+                'isPastPeriod' => $isPastPeriod,
+                'pastPeriodKind' => $pastPeriodKind,
+                'pastPeriodLabel' => $isPastPeriod ? $periodLabel : null,
+                'selectedDateOpenCount' => $periodCounts['open'],
+                'selectedDateTotalCount' => $periodCounts['total'],
+            ],
         ]);
     }
 
@@ -502,8 +544,11 @@ class AppointmentController extends Controller
         return back();
     }
 
-    public function transition(Request $request, Appointment $appointment): RedirectResponse
-    {
+    public function transition(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        Appointment $appointment,
+    ): RedirectResponse {
         Gate::authorize('manage', $appointment);
 
         $validated = $request->validate([
@@ -516,31 +561,62 @@ class AppointmentController extends Controller
             ])],
         ]);
 
+        $organization = $workspace->requireModel();
+        $timezone = $organization->timezone ?: 'Asia/Manila';
+        $startLocal = $appointment->scheduled_start_at->setTimezone($timezone);
+        $isPastDate = $startLocal->format('Y-m-d') < CarbonImmutable::now($timezone)->format('Y-m-d');
+
         $previousStatus = $appointment->status;
         $nextStatus = (string) $validated['status'];
 
         $appointment->forceFill(['status' => $nextStatus])->save();
 
+        $isRetroactive = $isPastDate && in_array($nextStatus, [
+            Appointment::STATUS_COMPLETED,
+            Appointment::STATUS_CHECKED_IN,
+            Appointment::STATUS_NO_SHOW,
+            Appointment::STATUS_CANCELLED,
+        ], true);
+
         $event = $nextStatus === Appointment::STATUS_CANCELLED
             ? 'appointment_cancelled'
             : 'appointment_status_changed';
 
+        $description = "Changed appointment status for {$appointment->client_name} from {$previousStatus} to {$nextStatus}.";
+        $properties = [
+            'from_status' => $previousStatus,
+            'to_status' => $nextStatus,
+        ];
+
+        if ($isRetroactive) {
+            $dateLabel = $startLocal->format('M j, Y');
+            $description = "Changed appointment status for {$appointment->client_name} from {$previousStatus} to {$nextStatus} (retroactive reconciliation for {$dateLabel}).";
+            $properties = [
+                ...$properties,
+                'retroactive' => true,
+                'reconciled_retroactively_at' => now()->toIso8601String(),
+                'scheduled_date_local' => $startLocal->format('Y-m-d'),
+                'reconciled_by_user_id' => $request->user()?->id,
+            ];
+        }
+
         AuditLog::record(
             'services',
             $event,
-            "Changed appointment status for {$appointment->client_name} from {$previousStatus} to {$nextStatus}.",
+            $description,
             $appointment,
-            [
-                'from_status' => $previousStatus,
-                'to_status' => $nextStatus,
-            ],
+            $properties,
         );
+
+        $toastMessage = match (true) {
+            $nextStatus === Appointment::STATUS_CHECKED_IN && $isRetroactive => "{$appointment->client_name} checked in for {$startLocal->format('M j, Y')}.",
+            $nextStatus === Appointment::STATUS_CHECKED_IN => "{$appointment->client_name} checked in.",
+            default => 'Appointment status updated.',
+        };
 
         $toast = [
             'type' => $nextStatus === Appointment::STATUS_CANCELLED ? 'info' : 'success',
-            'message' => $nextStatus === Appointment::STATUS_CHECKED_IN
-                ? "{$appointment->client_name} checked in."
-                : 'Appointment status updated.',
+            'message' => $toastMessage,
         ];
 
         if ($nextStatus === Appointment::STATUS_CHECKED_IN && $previousStatus === Appointment::STATUS_SCHEDULED) {
@@ -709,15 +785,18 @@ class AppointmentController extends Controller
         return back();
     }
 
-    public function print(Request $request, WorkspaceOrganization $workspace): Response
-    {
+    public function print(
+        Request $request,
+        WorkspaceOrganization $workspace,
+        AppointmentReconciliationService $reconciliation,
+    ): Response {
         $organization = $workspace->requireModel();
         Gate::authorize('viewAny', [Appointment::class, $organization]);
 
         $validated = $request->validate([
             'view' => ['nullable', Rule::in(self::VIEWS)],
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', Rule::in(['all', ...Appointment::STATUSES])],
+            'status' => ['nullable', Rule::in(['all', 'past_due', ...Appointment::STATUSES])],
             'booking_type' => ['nullable', Rule::in(['all', ...Appointment::BOOKING_TYPES])],
             'provider' => ['nullable', 'string', 'max:36'],
             'search' => ['nullable', 'string', 'max:120'],
@@ -726,6 +805,8 @@ class AppointmentController extends Controller
         $timezone = $organization->timezone ?: 'Asia/Manila';
         $nowLocal = CarbonImmutable::now($timezone);
         $todayDateLocal = $nowLocal->format('Y-m-d');
+        $graceMinutes = $reconciliation->graceMinutesFor($organization);
+        $pastDueCutoffUtc = $nowLocal->subMinutes($graceMinutes)->utc();
         $view = is_string($validated['view'] ?? null) ? $validated['view'] : 'day';
         $anchorDateStr = is_string($validated['date'] ?? null) ? $validated['date'] : $todayDateLocal;
         $anchorLocal = CarbonImmutable::createFromFormat('Y-m-d', $anchorDateStr, $timezone)?->startOfDay()
@@ -757,7 +838,10 @@ class AppointmentController extends Controller
                 $query->whereBetween('scheduled_start_at', [$periodStartLocal->utc(), $periodEndLocal->utc()]);
             }
 
-            if ($status !== 'all') {
+            if ($status === 'past_due') {
+                $query->where('status', Appointment::STATUS_SCHEDULED)
+                    ->where('scheduled_end_at', '<=', $pastDueCutoffUtc);
+            } elseif ($status !== 'all') {
                 $query->where('status', $status);
             }
 
