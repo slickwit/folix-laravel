@@ -17,12 +17,34 @@ export type OutreachSender = {
     is_active: boolean;
 };
 
+export const DEFAULT_OUTREACH_CTA_LABEL = 'Try Free for 30 Days';
+
+export function isValidHttpUrl(url: string | null | undefined): boolean {
+    if (!url) {
+        return false;
+    }
+
+    const trimmed = url.trim();
+    if (!/^https?:\/\/[^\s"'<>]+$/i.test(trimmed)) {
+        return false;
+    }
+
+    try {
+        const parsed = new URL(trimmed);
+
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
 export type OutreachTemplate = {
     id: string;
     name: string;
     category: 'clinic' | 'dental' | 'salon' | 'follow_up' | 'custom';
     subject: string;
     body_text: string;
+    cta_label: string | null;
     is_default: boolean;
     updated_at: string | null;
 };
@@ -71,6 +93,7 @@ export type OutreachProgressPayload = {
         name: string;
         subject: string;
         body_text: string;
+        cta_label: string | null;
         delay_seconds: number;
         status:
             | 'draft'

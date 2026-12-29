@@ -17,6 +17,7 @@ import {
     Upload,
 } from 'lucide-react';
 import {
+    Fragment,
     useEffect,
     useMemo,
     useRef,
@@ -40,8 +41,10 @@ import {
 import { index as adminSentMailIndex } from '@/actions/App/Http/Controllers/Admin/AdminSentMailController';
 import {
     campaignStatusBadgeClass,
+    DEFAULT_OUTREACH_CTA_LABEL,
     formatDateTime,
     formatDuration,
+    isValidHttpUrl,
     PACING_OPTIONS,
     renderOutreachPreviewText,
     SUPPRESSION_REASON_LABELS,
@@ -96,12 +99,86 @@ type AdminOutreachIndexProps = {
     suppressions: SuppressedEmail[];
     defaultTestEmail: string;
     siteUrl: string;
+    defaultCtaLabel?: string;
     supportedVariables: string[];
     devMailOverride?: {
         mailer: string;
         from_email: string;
     } | null;
 };
+
+function renderSafeLinkedLine(line: string, lineKey: string) {
+    const parts = line.split(/(https?:\/\/[^\s<>"']+)/gi);
+
+    return parts.map((part, index) => {
+        if (!/^https?:\/\//i.test(part)) {
+            return <Fragment key={`${lineKey}-${index}`}>{part}</Fragment>;
+        }
+
+        let url = part;
+        let trailing = '';
+        while (url.length > 0 && /[.,!?;:)\]]$/.test(url)) {
+            trailing = `${url.slice(-1)}${trailing}`;
+            url = url.slice(0, -1);
+        }
+
+        if (!isValidHttpUrl(url)) {
+            return <Fragment key={`${lineKey}-${index}`}>{part}</Fragment>;
+        }
+
+        return (
+            <Fragment key={`${lineKey}-${index}`}>
+                <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#047857] underline"
+                >
+                    {url}
+                </a>
+                {trailing}
+            </Fragment>
+        );
+    });
+}
+
+function renderSafeHtmlPreviewParagraphs(text: string) {
+    const blocks = text
+        .split(/\n{2,}/)
+        .map((block) => block.trim())
+        .filter((block) => block.length > 0);
+
+    if (blocks.length === 0) {
+        return (
+            <p className="m-0 text-slate-400">Start typing your message...</p>
+        );
+    }
+
+    return blocks.map((block, blockIndex) => {
+        const lines = block.split('\n');
+
+        return (
+            <p
+                key={`p-${blockIndex}`}
+                className={
+                    blockIndex === blocks.length - 1
+                        ? 'm-0 leading-[1.55]'
+                        : 'm-0 mb-[14px] leading-[1.55]'
+                }
+            >
+                {lines.map((line, lineIndex) => (
+                    <Fragment key={`l-${blockIndex}-${lineIndex}`}>
+                        {renderSafeLinkedLine(
+                            line,
+                            `${blockIndex}-${lineIndex}`,
+                        )}
+                        {lineIndex < lines.length - 1 && <br />}
+                    </Fragment>
+                ))}
+            </p>
+        );
+    });
+}
 
 export default function AdminOutreachIndexPage({
     senders: initialSenders,
@@ -110,6 +187,7 @@ export default function AdminOutreachIndexPage({
     suppressions: initialSuppressions,
     defaultTestEmail,
     siteUrl,
+    defaultCtaLabel = DEFAULT_OUTREACH_CTA_LABEL,
     supportedVariables,
     devMailOverride = null,
 }: AdminOutreachIndexProps) {
@@ -168,6 +246,9 @@ export default function AdminOutreachIndexPage({
         defaultTemplate?.body_text ??
             'Hi {{business_name}},\n\nI built Folix Desk in Davao for local clinics and salons.\n\nBest,\n{{sender_name}}\n{{site_url}}',
     );
+    const [ctaLabel, setCtaLabel] = useState(
+        defaultTemplate?.cta_label ?? defaultCtaLabel,
+    );
     const [delaySeconds, setDelaySeconds] = useState('45');
     const [skipPreviouslyContacted, setSkipPreviouslyContacted] =
         useState(true);
@@ -185,6 +266,7 @@ export default function AdminOutreachIndexPage({
     const [parsing, setParsing] = useState(false);
 
     const [previewFallback, setPreviewFallback] = useState(false);
+    const [previewMode, setPreviewMode] = useState<'html' | 'text'>('html');
     const [rightTab, setRightTab] = useState<
         'campaigns' | 'senders' | 'templates' | 'suppressions'
     >('campaigns');
@@ -257,6 +339,15 @@ export default function AdminOutreachIndexPage({
         sender_name: selectedSender?.from_name,
         site_url: siteUrl,
     });
+    const safePreviewUrl = isValidHttpUrl(siteUrl)
+        ? siteUrl.trim()
+        : 'https://folixdesk.com';
+    const previewCtaLabel = renderOutreachPreviewText(ctaLabel.trim(), {
+        business_name: previewBusiness,
+        city: previewCity,
+        sender_name: selectedSender?.from_name,
+        site_url: safePreviewUrl,
+    }).trim();
 
     const filteredSuppressions = useMemo(() => {
         const q = suppFilter.trim().toLowerCase();
@@ -279,6 +370,7 @@ export default function AdminOutreachIndexPage({
         setSelectedTemplateId(found.id);
         setSubject(found.subject);
         setBodyText(found.body_text);
+        setCtaLabel(found.cta_label ?? '');
         toast.success(`Loaded template "${found.name}".`);
     }
 
@@ -395,6 +487,7 @@ export default function AdminOutreachIndexPage({
                 recipient_email: testEmail.trim() || defaultTestEmail,
                 subject,
                 body_text: bodyText,
+                cta_label: ctaLabel.trim() || null,
                 sample_business_name: previewBusiness ?? 'Smile Craft Dental',
                 sample_city: previewCity ?? 'Davao City',
             },
@@ -420,6 +513,7 @@ export default function AdminOutreachIndexPage({
                 template_id: selectedTemplateId || null,
                 subject,
                 body_text: bodyText,
+                cta_label: ctaLabel.trim() || null,
                 delay_seconds: Number(delaySeconds),
                 skip_previously_contacted: skipPreviouslyContacted,
                 recipients: parsed.valid,
@@ -766,6 +860,28 @@ export default function AdminOutreachIndexPage({
                                             }
                                             className="font-mono text-xs leading-relaxed"
                                         />
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="outreach-cta-label">
+                                            CTA Button Label (optional)
+                                        </Label>
+                                        <Input
+                                            id="outreach-cta-label"
+                                            value={ctaLabel}
+                                            onChange={(e) =>
+                                                setCtaLabel(e.target.value)
+                                            }
+                                            maxLength={80}
+                                            placeholder="Try Free for 30 Days"
+                                        />
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Renders one clean emerald button
+                                            linking to{' '}
+                                            <code>{`{{site_url}}`}</code>. Leave
+                                            blank to send link-only without a
+                                            button.
+                                        </p>
                                     </div>
                                 </div>
 
@@ -1227,29 +1343,59 @@ export default function AdminOutreachIndexPage({
 
                     <div className="min-w-0 space-y-6 xl:col-span-5">
                         <Card className="border-border/80">
-                            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-dashed border-border/70 pb-3">
+                            <CardHeader className="flex flex-col gap-3 border-b border-dashed border-border/70 pb-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <CardTitle className="text-sm font-semibold">
-                                        Live Plain-Text Preview
+                                        Live Email Preview
                                     </CardTitle>
                                     <CardDescription className="text-xs">
-                                        Exactly what hits the inbox (light mode,
-                                        zero trackers).
+                                        Light-mode minimal HTML + plain-text
+                                        fallback (zero trackers).
                                     </CardDescription>
                                 </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 text-xs"
-                                    onClick={() =>
-                                        setPreviewFallback((prev) => !prev)
-                                    }
-                                >
-                                    {previewFallback
-                                        ? 'Show Sample'
-                                        : 'Test Fallback'}
-                                </Button>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                    <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setPreviewMode('html')
+                                            }
+                                            className={`rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                                                previewMode === 'html'
+                                                    ? 'bg-background text-foreground shadow-2xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            HTML
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setPreviewMode('text')
+                                            }
+                                            className={`rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                                                previewMode === 'text'
+                                                    ? 'bg-background text-foreground shadow-2xs'
+                                                    : 'text-muted-foreground hover:text-foreground'
+                                            }`}
+                                        >
+                                            Plain text
+                                        </button>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2 text-xs"
+                                        onClick={() =>
+                                            setPreviewFallback((prev) => !prev)
+                                        }
+                                    >
+                                        {previewFallback
+                                            ? 'Show Sample'
+                                            : 'Test Fallback'}
+                                    </Button>
+                                </div>
                             </CardHeader>
                             <CardContent className="space-y-3 pt-4">
                                 <div className="space-y-1 rounded-lg border border-border/60 bg-muted/25 p-3 text-xs">
@@ -1280,10 +1426,30 @@ export default function AdminOutreachIndexPage({
                                         </span>
                                     </div>
                                 </div>
-                                <div className="max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-[13.5px] leading-relaxed whitespace-pre-wrap text-slate-800 shadow-2xs">
-                                    {previewBody ||
-                                        'Start typing your message...'}
-                                </div>
+                                {previewMode === 'html' ? (
+                                    <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 font-sans text-[14px] leading-[1.55] text-slate-800 shadow-2xs">
+                                        {renderSafeHtmlPreviewParagraphs(
+                                            previewBody,
+                                        )}
+                                        {previewCtaLabel !== '' && (
+                                            <div className="mt-5 mb-2">
+                                                <a
+                                                    href={safePreviewUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-block rounded-[8px] bg-[#059669] px-[18px] py-[10px] text-[14px] leading-[1.4] font-semibold text-white no-underline hover:bg-[#047857]"
+                                                >
+                                                    {previewCtaLabel}
+                                                </a>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre-wrap text-slate-800 shadow-2xs">
+                                        {previewBody ||
+                                            'Start typing your message...'}
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
 

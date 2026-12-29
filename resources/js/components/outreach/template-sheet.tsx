@@ -6,6 +6,7 @@ import {
     updateTemplate,
 } from '@/actions/App/Http/Controllers/Admin/AdminOutreachController';
 import {
+    DEFAULT_OUTREACH_CTA_LABEL,
     TEMPLATE_CATEGORY_LABELS,
     type OutreachTemplate,
 } from '@/components/outreach/outreach-types';
@@ -51,6 +52,7 @@ export function TemplateSheet({
         useState<OutreachTemplate['category']>('clinic');
     const [subject, setSubject] = useState('');
     const [bodyText, setBodyText] = useState('');
+    const [ctaLabel, setCtaLabel] = useState(DEFAULT_OUTREACH_CTA_LABEL);
     const [isDefault, setIsDefault] = useState(false);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -66,6 +68,7 @@ export function TemplateSheet({
             setCategory(template.category);
             setSubject(template.subject);
             setBodyText(template.body_text);
+            setCtaLabel(template.cta_label ?? '');
             setIsDefault(template.is_default);
         } else {
             setName('');
@@ -74,6 +77,7 @@ export function TemplateSheet({
             setBodyText(
                 'Hi {{business_name}},\n\nI built Folix Desk for businesses in {{city}}...\n\nBest,\n{{sender_name}}\n{{site_url}}\n\nReply "no thanks" anytime if this isn\'t relevant.',
             );
+            setCtaLabel(DEFAULT_OUTREACH_CTA_LABEL);
             setIsDefault(false);
         }
     }, [open, template]);
@@ -106,6 +110,7 @@ export function TemplateSheet({
             category,
             subject,
             body_text: bodyText,
+            cta_label: ctaLabel.trim() || null,
             is_default: isDefault,
         };
 
@@ -243,6 +248,28 @@ export function TemplateSheet({
                             {errors.body_text && (
                                 <p className="text-xs text-destructive">
                                     {errors.body_text[0]}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="tpl-cta-label">
+                                CTA Button Label (optional)
+                            </Label>
+                            <Input
+                                id="tpl-cta-label"
+                                value={ctaLabel}
+                                onChange={(e) => setCtaLabel(e.target.value)}
+                                maxLength={80}
+                                placeholder="Try Free for 30 Days"
+                            />
+                            <p className="text-[11px] text-muted-foreground">
+                                Links to <code>{`{{site_url}}`}</code>. Leave
+                                blank to send link-only without a button.
+                            </p>
+                            {errors.cta_label && (
+                                <p className="text-xs text-destructive">
+                                    {errors.cta_label[0]}
                                 </p>
                             )}
                         </div>

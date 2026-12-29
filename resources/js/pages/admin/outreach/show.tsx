@@ -390,7 +390,15 @@ export default function AdminOutreachShowPage({
                         </div>
                     </CardHeader>
                     {showCopy && (
-                        <CardContent className="border-t border-dashed border-border/70 pt-4">
+                        <CardContent className="space-y-3 border-t border-dashed border-border/70 pt-4">
+                            {campaign.cta_label && (
+                                <Badge
+                                    variant="outline"
+                                    className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                >
+                                    CTA Button: {campaign.cta_label}
+                                </Badge>
+                            )}
                             <div className="rounded-lg border border-slate-200 bg-white p-4 text-[13.5px] leading-relaxed whitespace-pre-wrap text-slate-800">
                                 {campaign.body_text}
                             </div>
