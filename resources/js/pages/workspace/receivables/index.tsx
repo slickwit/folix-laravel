@@ -346,7 +346,12 @@ export default function ReceivablesIndex({
         activeFilterChips.push({
             key: 'aging',
             label: 'Aging',
-            value: filters.aging === 'over_7' ? 'Over 7 Days' : 'Over 30 Days',
+            value:
+                filters.aging === 'over_7'
+                    ? 'Over 7 Days'
+                    : filters.aging === 'over_14'
+                      ? 'Over 14 Days'
+                      : 'Over 30 Days',
             onRemove: () => {
                 setAgingInput('all');
                 navigateFilters({ aging: 'all' });
@@ -724,6 +729,9 @@ export default function ReceivablesIndex({
                                     </SelectItem>
                                     <SelectItem value="over_7">
                                         Over 7 Days
+                                    </SelectItem>
+                                    <SelectItem value="over_14">
+                                        Over 14 Days
                                     </SelectItem>
                                     <SelectItem value="over_30">
                                         Over 30 Days

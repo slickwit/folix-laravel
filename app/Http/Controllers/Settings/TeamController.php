@@ -87,11 +87,14 @@ class TeamController extends Controller
             OrganizationRole::cases(),
         );
 
+        $highlightedMemberId = $request->integer('highlight');
+
         return Inertia::render('settings/team', [
             'members' => $members,
             'invitations' => $invitations,
             'ownerCount' => $ownerCount,
             'availableRoles' => $availableRoles,
+            'highlightedMemberId' => $highlightedMemberId > 0 ? $highlightedMemberId : null,
         ]);
     }
 

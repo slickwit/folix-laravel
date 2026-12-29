@@ -48,11 +48,18 @@ final class NewIntakeSubmissionNotification extends WorkspaceNotification
 
     public function actionUrl(): string
     {
-        return route('workspace.check-ins.index', absolute: false);
+        $params = array_filter([
+            'inspect' => $this->submissionId,
+            'search' => ($this->respondentName !== '' && $this->respondentName !== 'A new client')
+                ? $this->respondentName
+                : null,
+        ], static fn (?string $value): bool => $value !== null);
+
+        return route('workspace.check-ins.index', $params, absolute: false);
     }
 
     public function actionLabel(): string
     {
-        return 'Open Intake Queue';
+        return 'Inspect Submission';
     }
 }

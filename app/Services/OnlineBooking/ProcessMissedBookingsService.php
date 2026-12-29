@@ -216,6 +216,7 @@ final class ProcessMissedBookingsService
                     serviceName: $booking->service_name_snapshot,
                     whenFormatted: $whenFormatted,
                     kind: $kind,
+                    referenceCode: $booking->reference_code,
                 ));
                 $notificationsSent++;
             }
@@ -230,8 +231,6 @@ final class ProcessMissedBookingsService
         }
 
         if ($recipientEmail !== '') {
-            $statusParam = $kind === 'expired' ? 'expired' : 'past_due';
-
             Mail::to($recipientEmail)->send(new MissedOnlineBookingAlertMail(
                 kind: $kind,
                 details: [
@@ -243,7 +242,10 @@ final class ProcessMissedBookingsService
                     'service_name' => $booking->service_name_snapshot,
                     'duration_minutes' => $booking->duration_minutes,
                     'when_formatted' => $whenFormatted,
-                    'dashboard_url' => route('workspace.online-booking.index', ['status' => $statusParam]),
+                    'dashboard_url' => route('workspace.online-booking.index', [
+                        'status' => 'all',
+                        'search' => $booking->reference_code,
+                    ]),
                 ],
             ));
             $emailsQueued++;

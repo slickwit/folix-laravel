@@ -12,6 +12,7 @@ final class TeamInviteAcceptedNotification extends WorkspaceNotification
         private readonly string $inviteId,
         private readonly string $memberName,
         private readonly string $roleLabel,
+        private readonly ?int $memberUserId = null,
     ) {
         parent::__construct($organizationId, ['database']);
     }
@@ -48,7 +49,11 @@ final class TeamInviteAcceptedNotification extends WorkspaceNotification
 
     public function actionUrl(): string
     {
-        return route('team.index', absolute: false);
+        return route(
+            'team.index',
+            $this->memberUserId !== null ? ['highlight' => $this->memberUserId] : [],
+            absolute: false,
+        );
     }
 
     public function actionLabel(): string

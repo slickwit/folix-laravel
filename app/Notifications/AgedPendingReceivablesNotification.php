@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\Payment;
 use App\Services\EmailTemplateService;
 use Illuminate\Notifications\Messages\MailMessage;
 
@@ -61,7 +62,10 @@ final class AgedPendingReceivablesNotification extends WorkspaceNotification
 
     public function actionUrl(): string
     {
-        return route('workspace.receivables.index', absolute: false);
+        return route('workspace.receivables.index', [
+            'status' => Payment::STATUS_PENDING,
+            'aging' => 'over_14',
+        ], absolute: false);
     }
 
     public function actionLabel(): string
@@ -93,7 +97,10 @@ final class AgedPendingReceivablesNotification extends WorkspaceNotification
                 'receivables_label' => $this->receivablesLabel,
                 'app_name' => (string) config('app.name', 'Folix'),
             ],
-            actionUrl: route('workspace.receivables.index'),
+            actionUrl: route('workspace.receivables.index', [
+                'status' => Payment::STATUS_PENDING,
+                'aging' => 'over_14',
+            ]),
             organizationLogoUrl: $orgLogoUrl,
             organizationName: $this->organizationName,
         );

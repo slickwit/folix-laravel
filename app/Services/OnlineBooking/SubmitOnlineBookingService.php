@@ -313,6 +313,7 @@ final class SubmitOnlineBookingService
                     serviceName: $booking->service_name_snapshot,
                     whenFormatted: $whenFormatted,
                     isInstantConfirmed: $isConfirmed,
+                    referenceCode: $booking->reference_code,
                 ));
             }
         }
@@ -339,7 +340,10 @@ final class SubmitOnlineBookingService
                 'when_formatted' => $whenFormatted,
                 'status_label' => $isConfirmed ? 'Confirmed Booking' : 'Pending Request',
                 'source_channel' => $booking->source_channel,
-                'dashboard_url' => route('workspace.online-booking.index'),
+                'dashboard_url' => route('workspace.online-booking.index', [
+                    'status' => 'all',
+                    'search' => $booking->reference_code,
+                ]),
             ]));
         }
 

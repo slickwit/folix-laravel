@@ -14,6 +14,7 @@ final class NewOnlineBookingNotification extends WorkspaceNotification
         private readonly string $serviceName,
         private readonly string $whenFormatted,
         private readonly bool $isInstantConfirmed = false,
+        private readonly string $referenceCode = '',
     ) {
         parent::__construct($organizationId, ['database']);
     }
@@ -47,16 +48,27 @@ final class NewOnlineBookingNotification extends WorkspaceNotification
 
     public function body(): string
     {
-        return "{$this->clientName} booked {$this->serviceName} for {$this->whenFormatted}.";
+        $prefix = $this->referenceCode !== '' ? "[{$this->referenceCode}] " : '';
+
+        return "{$prefix}{$this->clientName} booked {$this->serviceName} for {$this->whenFormatted}.";
     }
 
     public function actionUrl(): string
     {
-        return route('workspace.online-booking.index', absolute: false);
+        if ($this->referenceCode !== '') {
+            return route('workspace.online-booking.index', [
+                'status' => 'all',
+                'search' => $this->referenceCode,
+            ], absolute: false);
+        }
+
+        return route('workspace.online-booking.index', [
+            'status' => $this->isInstantConfirmed ? 'confirmed' : 'pending',
+        ], absolute: false);
     }
 
     public function actionLabel(): string
     {
-        return 'Review Bookings';
+        return $this->referenceCode !== '' ? "Open {$this->referenceCode}" : 'Review Bookings';
     }
 }

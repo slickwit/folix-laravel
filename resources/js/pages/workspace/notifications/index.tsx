@@ -392,22 +392,53 @@ export default function NotificationsIndex({
 
                                             {item.action_url && (
                                                 <Button
-                                                    asChild
                                                     variant="secondary"
                                                     size="sm"
+                                                    disabled={
+                                                        busyAction !== null
+                                                    }
+                                                    onClick={() => {
+                                                        const targetUrl =
+                                                            item.action_url;
+                                                        if (!targetUrl) {
+                                                            return;
+                                                        }
+                                                        if (isUnread) {
+                                                            setBusyAction(
+                                                                `open-${item.id}`,
+                                                            );
+                                                            router.post(
+                                                                markNotificationRead.url(
+                                                                    item.id,
+                                                                ),
+                                                                {},
+                                                                {
+                                                                    preserveScroll: true,
+                                                                    onSuccess:
+                                                                        () =>
+                                                                            router.visit(
+                                                                                targetUrl,
+                                                                            ),
+                                                                    onFinish:
+                                                                        () =>
+                                                                            setBusyAction(
+                                                                                null,
+                                                                            ),
+                                                                },
+                                                            );
+                                                            return;
+                                                        }
+                                                        router.visit(targetUrl);
+                                                    }}
                                                 >
-                                                    <Link
-                                                        href={item.action_url}
-                                                    >
-                                                        <span>
-                                                            {item.action_label ||
-                                                                'Open'}
-                                                        </span>
-                                                        <ArrowUpRight
-                                                            aria-hidden="true"
-                                                            className="size-3.5"
-                                                        />
-                                                    </Link>
+                                                    <span>
+                                                        {item.action_label ||
+                                                            'Open'}
+                                                    </span>
+                                                    <ArrowUpRight
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
                                                 </Button>
                                             )}
                                         </div>

@@ -663,10 +663,13 @@ export default function CheckInsIndex({
                                                     }}
                                                     className={cn(
                                                         'cursor-pointer align-middle transition-colors hover:bg-muted/35',
-                                                        isSelected(
-                                                            submission.id,
-                                                        ) &&
-                                                            'bg-primary/[0.04]',
+                                                        inspectedSubmission?.id ===
+                                                            submission.id
+                                                            ? 'border-l-2 border-l-emerald-500 bg-emerald-500/[0.06]'
+                                                            : isSelected(
+                                                                  submission.id,
+                                                              ) &&
+                                                                  'bg-primary/[0.04]',
                                                     )}
                                                 >
                                                     <td

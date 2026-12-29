@@ -35,7 +35,7 @@ class ReceivablesController extends Controller
     /**
      * @var list<string>
      */
-    private const AGING = ['all', 'over_7', 'over_30'];
+    private const AGING = ['all', 'over_7', 'over_14', 'over_30'];
 
     public function index(Request $request, WorkspaceOrganization $workspace): Response
     {
@@ -145,6 +145,9 @@ class ReceivablesController extends Controller
 
         if ($aging === 'over_7') {
             $cutoff = $todayLocalStart->subDays(7)->utc();
+            $query->where('created_at', '<=', $cutoff);
+        } elseif ($aging === 'over_14') {
+            $cutoff = $todayLocalStart->subDays(14)->utc();
             $query->where('created_at', '<=', $cutoff);
         } elseif ($aging === 'over_30') {
             $cutoff = $todayLocalStart->subDays(30)->utc();

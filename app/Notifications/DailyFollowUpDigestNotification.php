@@ -61,11 +61,21 @@ final class DailyFollowUpDigestNotification extends WorkspaceNotification
 
     public function actionUrl(): string
     {
-        return route('workspace.follow-ups.index', absolute: false);
+        $tab = match (true) {
+            $this->overdueCount > 0 => 'overdue',
+            $this->dueTodayCount > 0 => 'due_today',
+            default => 'all_open',
+        };
+
+        return route('workspace.follow-ups.index', ['tab' => $tab], absolute: false);
     }
 
     public function actionLabel(): string
     {
-        return 'Open Follow-Ups';
+        return match (true) {
+            $this->overdueCount > 0 => 'Review Overdue',
+            $this->dueTodayCount > 0 => 'Review Due Today',
+            default => 'Open Follow-Ups',
+        };
     }
 }

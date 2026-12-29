@@ -381,6 +381,7 @@ final class ScheduledAlertDispatchService
                 inviteId: $invitation->id,
                 memberName: $acceptedUser->name,
                 roleLabel: $roleLabel,
+                memberUserId: $acceptedUser->id,
             ));
         }
     }

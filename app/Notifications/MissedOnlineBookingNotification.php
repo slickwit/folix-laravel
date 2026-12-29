@@ -18,6 +18,7 @@ final class MissedOnlineBookingNotification extends WorkspaceNotification
         private readonly string $serviceName,
         private readonly string $whenFormatted,
         private readonly string $kind,
+        private readonly string $referenceCode = '',
     ) {
         parent::__construct($organizationId, ['database']);
     }
@@ -51,15 +52,24 @@ final class MissedOnlineBookingNotification extends WorkspaceNotification
 
     public function body(): string
     {
+        $prefix = $this->referenceCode !== '' ? "[{$this->referenceCode}] " : '';
+
         if ($this->kind === 'expired') {
-            return "{$this->clientName}'s {$this->serviceName} request ({$this->whenFormatted}) expired without confirmation. Reschedule or send a rebook reply.";
+            return "{$prefix}{$this->clientName}'s {$this->serviceName} request ({$this->whenFormatted}) expired without confirmation. Reschedule or send a rebook reply.";
         }
 
-        return "{$this->clientName}'s {$this->serviceName} booking ({$this->whenFormatted}) is past its scheduled time. Mark Completed, No-Show, or Reschedule.";
+        return "{$prefix}{$this->clientName}'s {$this->serviceName} booking ({$this->whenFormatted}) is past its scheduled time. Mark Completed, No-Show, or Reschedule.";
     }
 
     public function actionUrl(): string
     {
+        if ($this->referenceCode !== '') {
+            return route('workspace.online-booking.index', [
+                'status' => 'all',
+                'search' => $this->referenceCode,
+            ], absolute: false);
+        }
+
         $status = $this->kind === 'expired' ? 'expired' : 'past_due';
 
         return route('workspace.online-booking.index', ['status' => $status], absolute: false);
@@ -67,6 +77,10 @@ final class MissedOnlineBookingNotification extends WorkspaceNotification
 
     public function actionLabel(): string
     {
+        if ($this->referenceCode !== '') {
+            return "Open {$this->referenceCode}";
+        }
+
         return $this->kind === 'expired' ? 'Review Expired' : 'Review Past Due';
     }
 }

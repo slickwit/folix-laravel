@@ -97,6 +97,7 @@ import {
 import { postJson } from '@/lib/csrf-fetch';
 import { useWorkspaceOrganization } from '@/hooks/use-workspace-organization';
 import { buildSmsHref } from '@/lib/sms-link';
+import { cn } from '@/lib/utils';
 import {
     getVerticalSampleService,
     notifyTourSampleAction,
@@ -1197,10 +1198,22 @@ export default function OnlineBookingIndexPage({
                                                     item.appointment_status ===
                                                     'no_show';
 
+                                                const isFocusedRef =
+                                                    filters.search.trim() !==
+                                                        '' &&
+                                                    item.reference_code.toLowerCase() ===
+                                                        filters.search
+                                                            .trim()
+                                                            .toLowerCase();
+
                                                 return (
                                                     <tr
                                                         key={item.id}
-                                                        className="transition-colors hover:bg-muted/25"
+                                                        className={cn(
+                                                            'transition-colors hover:bg-muted/25',
+                                                            isFocusedRef &&
+                                                                'border-l-2 border-l-emerald-500 bg-emerald-500/[0.06]',
+                                                        )}
                                                     >
                                                         {/* Ref / Source */}
                                                         <td

@@ -38,6 +38,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormattedTimestamp } from '@/components/workspace/format-date';
+import { cn } from '@/lib/utils';
 import type {
     OrganizationRoleValue,
     RoleOption,
@@ -50,12 +51,14 @@ type TeamPageProps = {
     invitations: TeamInvitationItem[];
     ownerCount: number;
     availableRoles: RoleOption[];
+    highlightedMemberId?: number | null;
 };
 
 export default function TeamSettings({
     members,
     invitations,
     availableRoles,
+    highlightedMemberId = null,
 }: TeamPageProps) {
     const [copiedId, setCopiedId] = useState<string | null>(null);
     const [removeTarget, setRemoveTarget] = useState<TeamMemberItem | null>(
@@ -376,7 +379,11 @@ export default function TeamSettings({
                             {members.map((member) => (
                                 <li
                                     key={member.id}
-                                    className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                                    className={cn(
+                                        'flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between',
+                                        highlightedMemberId === member.id &&
+                                            'rounded-lg border border-emerald-500/40 bg-emerald-500/[0.06] px-3 py-3 first:pt-3 last:pb-3',
+                                    )}
                                 >
                                     <div className="min-w-0 space-y-0.5">
                                         <div className="flex flex-wrap items-center gap-2">
