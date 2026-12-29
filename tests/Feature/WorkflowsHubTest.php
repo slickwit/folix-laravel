@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\OrganizationRole;
 use App\Models\Client;
 use App\Models\CounterSale;
+use App\Models\OnlineBookingRequest;
+use App\Models\OnlineBookingSetting;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\Product;
@@ -85,6 +87,8 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.counter_checkout_active', false)
                 ->where('readiness.has_products', false)
                 ->where('readiness.has_counter_sales', false)
+                ->where('readiness.online_booking_live', false)
+                ->where('readiness.has_online_bookings', false)
                 ->where('readiness.user_role', 'owner')
             );
 
@@ -112,6 +116,8 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.counter_checkout_active', false)
                 ->where('readiness.has_products', false)
                 ->where('readiness.has_counter_sales', false)
+                ->where('readiness.online_booking_live', false)
+                ->where('readiness.has_online_bookings', false)
             );
     }
 
@@ -128,7 +134,28 @@ class WorkflowsHubTest extends TestCase
             'enabled_modules' => ['retail_inventory', 'counter_checkout'],
         ]);
 
-        app(OrganizationContext::class)->run($retailOrg->id, function () use ($retailOwner): void {
+        app(OrganizationContext::class)->run($retailOrg->id, function () use ($retailOrg, $retailOwner): void {
+            OnlineBookingSetting::query()->create([
+                'organization_id' => $retailOrg->id,
+                'is_enabled' => true,
+                'slug' => 'retail-live-ob',
+                'booking_mode' => OnlineBookingSetting::MODE_REQUEST,
+                'weekly_hours' => OnlineBookingSetting::defaultWeeklyHours(),
+            ]);
+
+            OnlineBookingRequest::query()->create([
+                'organization_id' => $retailOrg->id,
+                'reference_code' => 'FLX-2612-WF01',
+                'service_name_snapshot' => 'Consultation',
+                'service_price_minor' => 50000,
+                'duration_minutes' => 30,
+                'client_name' => 'Workflow Client',
+                'client_phone' => '+63 917 000 1234',
+                'requested_start_at' => now()->addDay(),
+                'requested_end_at' => now()->addDay()->addMinutes(30),
+                'status' => OnlineBookingRequest::STATUS_PENDING,
+            ]);
+
             Product::query()->create([
                 'name' => 'Whitening Toothpaste',
                 'selling_price_centavos' => 25000,
@@ -160,6 +187,8 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.counter_checkout_active', true)
                 ->where('readiness.has_products', true)
                 ->where('readiness.has_counter_sales', true)
+                ->where('readiness.online_booking_live', true)
+                ->where('readiness.has_online_bookings', true)
             );
 
         $this->actingAs($otherOwner)
@@ -171,6 +200,8 @@ class WorkflowsHubTest extends TestCase
                 ->where('readiness.counter_checkout_active', true)
                 ->where('readiness.has_products', false)
                 ->where('readiness.has_counter_sales', false)
+                ->where('readiness.online_booking_live', false)
+                ->where('readiness.has_online_bookings', false)
             );
     }
 

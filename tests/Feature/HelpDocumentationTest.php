@@ -187,7 +187,8 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringContainsString('12 hours', $encoded);
         $this->assertStringContainsString('Remember Me', $encoded);
         $this->assertStringContainsString('Resources → Workflows', $encoded);
-        $this->assertStringContainsString('7 role-filtered', $encoded);
+        $this->assertStringContainsString('8 role-filtered', $encoded);
+        $this->assertStringContainsString('Set Up & Run Online Booking', $encoded);
         $this->assertStringContainsString('Past due', $encoded);
         $this->assertStringContainsString('Mark Completed', $encoded);
         $this->assertStringContainsString('never auto-marks missed appointments as No-Show', $encoded);
@@ -231,7 +232,7 @@ class HelpDocumentationTest extends TestCase
         $this->assertStringContainsString('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX.', $encoded);
         $this->assertStringContainsString('Retail → Inventory', $encoded);
         $this->assertStringContainsString('Retail → Counter Checkout', $encoded);
-        $this->assertStringContainsString('9 role-filtered', $encoded);
+        $this->assertStringContainsString('10 role-filtered', $encoded);
         $this->assertStringContainsString('Manage Retail Inventory & Stock', $encoded);
         $this->assertStringContainsString('Run Counter Checkout & Order Slips', $encoded);
         $this->assertStringNotContainsString('403', $encoded);

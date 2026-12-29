@@ -107,6 +107,7 @@ class OnboardingChecklistAndTourRoutesTest extends TestCase
             ['name' => 'dashboard', 'component' => 'dashboard'],
             ['name' => 'workspace.check-ins.index', 'component' => 'workspace/check-ins/index'],
             ['name' => 'workspace.appointments.index', 'component' => 'workspace/appointments/index'],
+            ['name' => 'workspace.online-booking.index', 'component' => 'workspace/online-booking/index'],
             ['name' => 'workspace.clients.index', 'component' => 'workspace/clients/index'],
             ['name' => 'workspace.service-records.index', 'component' => 'workspace/service-records/index'],
             ['name' => 'workspace.payments.index', 'component' => 'workspace/payments/index'],
