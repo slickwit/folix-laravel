@@ -47,6 +47,56 @@ class OutreachDefaultsSeeder extends Seeder
                 'is_default' => false,
                 'is_active' => true,
             ],
+            [
+                'from_email' => 'kenneth@folixdesk.com',
+                'label' => 'Kenneth (Alias)',
+                'from_name' => 'Kenneth Ryan Dy',
+                'reply_to_email' => 'kenneth@folixdesk.com',
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+            [
+                'from_email' => 'michael@folixdesk.com',
+                'label' => 'Michael (Alias)',
+                'from_name' => 'Michael',
+                'reply_to_email' => 'michael@folixdesk.com',
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+            [
+                'from_email' => 'support@folixdesk.com',
+                'label' => 'Folix Support',
+                'from_name' => 'Folix Desk Support',
+                'reply_to_email' => $defaultEmail,
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+            [
+                'from_email' => 'kenneth@folixdesk.com',
+                'label' => 'Kenneth (Alias)',
+                'from_name' => 'Kenneth Ryan Dy',
+                'reply_to_email' => 'kenneth@folixdesk.com',
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
+            [
+                'from_email' => 'michael@folixdesk.com',
+                'label' => 'Michael (Alias)',
+                'from_name' => 'Michael',
+                'reply_to_email' => 'michael@folixdesk.com',
+                'mailer_mode' => OutreachSender::MAILER_DEFAULT_SMTP,
+                'daily_limit' => 30,
+                'is_default' => false,
+                'is_active' => true,
+            ],
         ];
 
         foreach ($defaultSenders as $sender) {
@@ -126,15 +176,18 @@ TEXT,
                 'body_text' => <<<'TEXT'
 Hi {{business_name}},
 
-I built Folix Desk in Davao to help local businesses handle online booking, appointments, client records, and billing/receipts in one clean workspace. It's a great fit for {{business_name}} — and you can try it free for 30 days here: {{site_url}}
+This is Kenneth from Folix. We're focusing on sharing our app around {{city}} to help local businesses go digital—covering online booking, appointments, and client records—and help improve our city along the way.
 
-Maayong adlaw! Nagbuhat ko ug Folix Desk diri sa Davao para sa online booking, appointments, client records, ug billing/receipts sa usa ra ka limpyo nga app. Bagay kaayo ni sa {{business_name}}, ug pwede ninyo ma-try nga libre sulod sa 30 days diri: {{site_url}}
+We'd love for you to try it free for 30 days and share any honest feedback. If you want anything customized for your business or need help setting it up, just reply straight to this email anytime.
+
+No pressure at all—if you're already using a system that works well for you, feel free to pass on this.
+
+Maayong adlaw, {{business_name}}! Si Kenneth ni gikan sa Folix. Nag-focus mi karon sa pag-share sa among app diri sa {{city}} para matabangan ang mga local businesses nga mag-digital—sama sa online booking, appointments, ug client records—ug makatabang pud sa pagpalambo sa atong syudad. Malipay kaayo mi kung ma-try ninyo ni (free for 30 days) ug makahatag mo og feedback. Kung gusto mo magpa-customize o magpatabang og setup, pwede kaayo mo mo-reply lang ani nga email. Walay pressure—kung naa na moy gigamit nga system nga ok na para sa inyo, okay ra kaayo nga i-skip lang ni.
+
+{{site_url}}
 
 Best,
 {{sender_name}}
-Folix Desk
-
-Just reply "no thanks" if this isn't relevant right now.
 TEXT,
                 'cta_label' => OutreachTemplateRenderer::DEFAULT_CTA_LABEL,
                 'is_default' => false,

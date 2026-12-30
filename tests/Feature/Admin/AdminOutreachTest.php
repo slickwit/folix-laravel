@@ -445,18 +445,20 @@ class AdminOutreachTest extends TestCase
         $this->seed(OutreachDefaultsSeeder::class);
         $this->seed(OutreachDefaultsSeeder::class);
 
-        $this->assertSame(3, OutreachSender::query()->count());
+        $this->assertSame(5, OutreachSender::query()->count());
         $this->assertSame(4, OutreachTemplate::query()->count());
         $this->assertTrue(OutreachSender::query()->where('from_email', 'hello@folixdesk.com')->exists());
         $this->assertTrue(OutreachSender::query()->where('from_email', 'support@folixdesk.com')->exists());
+        $this->assertTrue(OutreachSender::query()->where('from_email', 'kenneth@folixdesk.com')->exists());
+        $this->assertTrue(OutreachSender::query()->where('from_email', 'michael@folixdesk.com')->exists());
 
         $bisayaTemplate = OutreachTemplate::query()->where('name', 'Quick Local Intro (EN + Bisaya)')->first();
         $this->assertNotNull($bisayaTemplate);
         $this->assertSame(OutreachTemplateRenderer::DEFAULT_CTA_LABEL, $bisayaTemplate->cta_label);
         $this->assertStringContainsString('{{business_name}}', $bisayaTemplate->body_text);
         $this->assertStringContainsString('{{site_url}}', $bisayaTemplate->body_text);
-        $this->assertStringContainsString('Maayong adlaw!', $bisayaTemplate->body_text);
-        $this->assertStringContainsString("\n\nMaayong adlaw!", $bisayaTemplate->body_text);
+        $this->assertStringContainsString('Maayong adlaw, {{business_name}}!', $bisayaTemplate->body_text);
+        $this->assertStringContainsString("\n\nMaayong adlaw, {{business_name}}!", $bisayaTemplate->body_text);
 
         $admin = $this->createSuperAdmin();
         $sender = OutreachSender::query()->firstOrFail();
